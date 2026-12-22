@@ -1,0 +1,33 @@
+"use client";
+import { ArrowLeftRight, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { MoneyInput, Select } from "@/components/ui/field";
+import { useToday } from "@/components/user-provider";
+import { api } from "@/lib/api";
+import type { WalletDto } from "@/lib/types";
+import { useAction } from "@/lib/use-action";
+
+export function TransferForm({ wallets }: { wallets: WalletDto[] }) {
+  const today = useToday();
+  const [from, setFrom] = useState(wallets[0].id);
+  const [to, setTo] = useState(wallets[1].id);
+  const [amount, setAmount] = useState(0);
+  const send = useAction(() => api.post("/transactions", { type: "transfer", amount, date: today, note: "", walletId: from, toWalletId: to }), { done: "Đã chuyển tiền", onDone: () => setAmount(0) });
+  const options = wallets.map((w) => <option key={w.id} value={w.id}>{w.name}</option>);
+  const source = wallets.find((w) => w.id === from);
+  const swap = () => { setFrom(to); setTo(from); };
+  return (
+    <form noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); send.run(); }}>
+      <h2>Chuyển tiền giữa các ví</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] items-end gap-1.5">
+        <Select label="Từ ví" value={from} onChange={(e) => { const id = Number(e.target.value); if (id === to) setTo(from); setFrom(id); }}>{options}</Select>
+        <button type="button" aria-label="Đổi chiều chuyển" onClick={swap} className="grid h-12 place-items-center rounded-xl text-mut hover:bg-soft"><ArrowLeftRight className="size-5" /></button>
+        <Select label="Sang ví" value={to} onChange={(e) => { const id = Number(e.target.value); if (id === from) setFrom(to); setTo(id); }}>{options}</Select>
+      </div>
+      <MoneyInput label="Số tiền" value={amount} onValue={setAmount} error={send.errorOf("amount")} />
+      {source && amount > source.balance && <p className="flex gap-2 text-[14.5px] text-danger"><TriangleAlert aria-hidden className="mt-0.5 size-[18px] shrink-0" />{source.name} không đủ số dư. Bạn vẫn chuyển được.</p>}
+      <Button type="submit" disabled={send.pending || !amount}>Chuyển tiền</Button>
+    </form>
+  );
+}

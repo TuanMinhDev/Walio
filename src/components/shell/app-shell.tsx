@@ -1,0 +1,19 @@
+import type { ReactNode } from "react";
+import type { CurrentUser } from "@/lib/types";
+import { PatternDefs } from "../rosette";
+import { PreviewBar } from "../theme/preview-bar";
+import { UserProvider } from "../user-provider";
+import { SideNav } from "./side-nav";
+import { TabBar } from "./tab-bar";
+
+export function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
+  return (
+    <UserProvider user={user}>
+      <PatternDefs />
+      <SideNav />
+      <main className="flex min-h-dvh flex-col lg:ml-64">{children}</main>
+      <TabBar />
+      {user.role === "admin" && <PreviewBar />}
+    </UserProvider>
+  );
+}

@@ -1,0 +1,56 @@
+"use client";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/field";
+import { Segmented } from "@/components/ui/segmented";
+import { useToday } from "@/components/user-provider";
+import type { CategoryDto, TransactionDto, WalletDto } from "@/lib/types";
+import type { TransactionInput } from "@/server/modules/transactions/schema";
+import { AmountInput } from "./amount-input";
+import { CategoryPicker } from "./category-picker";
+import { EffectPanel } from "./effect-panel";
+import { toInput, useDraft, type Draft } from "./use-draft";
+
+type Props = {
+  start: Draft;
+  original?: TransactionDto;
+  wallets: WalletDto[];
+  categories: CategoryDto[];
+  pending: boolean;
+  errorOf: (field: string) => string | undefined;
+  onSubmit: (input: TransactionInput) => void;
+};
+
+export function TransactionForm({ start, original, wallets, categories, pending, errorOf, onSubmit }: Props) {
+  const today = useToday();
+  const { draft, set, setType, setWallet, setToWallet } = useDraft(start, wallets, categories);
+  const isTransfer = draft.type === "transfer";
+  const options = (exclude?: number) => wallets.filter((w) => w.id !== exclude).map((w) => <option key={w.id} value={w.id}>{w.name}{w.isArchived ? " (đã cất)" : ""}</option>);
+  const canTransfer = wallets.length > 1;
+  return (
+    <form
+      noValidate
+      className="grid items-start gap-x-14 gap-y-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(toInput(draft));
+      }}
+    >
+      <div className="grid min-w-0 gap-5">
+        <Segmented label="Loại giao dịch" value={draft.type} onChange={setType} className="sm:justify-self-start"
+          options={canTransfer ? [["expense", "Khoản chi"], ["income", "Khoản thu"], ["transfer", "Chuyển ví"]] : [["expense", "Khoản chi"], ["income", "Khoản thu"]]} />
+        <AmountInput value={draft.amount} onValue={(amount) => set({ amount })} error={errorOf("amount")} />
+        {!isTransfer && <CategoryPicker categories={categories.filter((c) => c.type === draft.type)} value={draft.categoryId} onChange={(categoryId) => set({ categoryId })} error={errorOf("categoryId")} />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select label={isTransfer ? "Từ ví" : "Ví"} value={draft.walletId} onChange={(e) => setWallet(Number(e.target.value))} error={errorOf("walletId")}>{options()}</Select>
+          {isTransfer && <Select label="Sang ví" value={draft.toWalletId} onChange={(e) => setToWallet(Number(e.target.value))} error={errorOf("toWalletId")}>{options()}</Select>}
+          <Input label="Ngày" type="date" value={draft.date} max={today} onChange={(e) => set({ date: e.target.value })} error={errorOf("date")} />
+        </div>
+        <Input label="Ghi chú" value={draft.note} maxLength={255} autoComplete="off" placeholder="Ví dụ: cơm trưa với đồng nghiệp" onChange={(e) => set({ note: e.target.value })} error={errorOf("note")} />
+      </div>
+      <aside className="grid min-w-0 gap-4 rounded-[18px] bg-soft p-6 xl:sticky xl:top-6">
+        <EffectPanel draft={draft} original={original} wallets={wallets} />
+        <Button type="submit" disabled={pending || !draft.amount}>{pending ? "Đang lưu…" : original ? "Lưu thay đổi" : "Lưu giao dịch"}</Button>
+      </aside>
+    </form>
+  );
+}

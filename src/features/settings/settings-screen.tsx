@@ -1,0 +1,33 @@
+"use client";
+import { Download, FileJson, LogOut } from "lucide-react";
+import { Page } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import { useUser } from "@/components/user-provider";
+import { logout } from "../auth/use-auth";
+import { CategoryManager } from "./category-manager";
+import { DownloadLink } from "./download-link";
+import { PasswordForm } from "./password-form";
+import { ProfileForm } from "./profile-form";
+
+export function SettingsScreen() {
+  const user = useUser();
+  return (
+    <Page title="Cài đặt" subtitle={user.email} actions={<Button variant="light" onClick={logout}><LogOut aria-hidden />Đăng xuất</Button>}>
+      <div className="grid items-start gap-x-14 gap-y-10 *:min-w-0 xl:grid-cols-2">
+        <div className="grid gap-10">
+          <ProfileForm />
+          <PasswordForm />
+          <section>
+            <h2>Dữ liệu</h2>
+            <p className="mt-1 text-[14.5px] text-mut">Tệp CSV mở được bằng Excel. Bản sao lưu gồm ví, danh mục, giao dịch và ngân sách.</p>
+            <div className="mt-3.5 flex flex-wrap gap-2.5">
+              <DownloadLink format="csv" variant="ghost"><Download aria-hidden />Tải CSV</DownloadLink>
+              <DownloadLink format="json" variant="ghost"><FileJson aria-hidden />Tải bản sao lưu</DownloadLink>
+            </div>
+          </section>
+        </div>
+        <CategoryManager />
+      </div>
+    </Page>
+  );
+}

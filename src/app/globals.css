@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@import "../styles/themes.css";
+
+/* Màu theo bảng màu admin chọn. "inline" để xem trước được nhiều bảng màu trên cùng một trang. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-mut: var(--mut);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-deep: var(--deep);
+  --color-strong: var(--strong);
+  --color-primary: var(--primary);
+  --color-tint: var(--tint);
+  --color-track: var(--track);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-top: var(--top);
+  --color-top-mut: var(--top-mut);
+  --color-rosette: var(--rosette);
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-mut: var(--hero-mut);
+  --color-glass: var(--glass);
+  --color-cta: var(--cta);
+  --color-cta-ink: var(--cta-ink);
+  --color-w1: var(--w1);
+  --color-w2: var(--w2);
+  --color-w3: var(--w3);
+  --color-w4: var(--w4);
+  --color-w1-ink: var(--w1-ink);
+  --color-w2-ink: var(--w2-ink);
+  --color-w3-ink: var(--w3-ink);
+  --color-w4-ink: var(--w4-ink);
+  --color-w4-line: var(--w4-line);
+  --color-nav: var(--nav);
+  --color-nav-ink: var(--nav-ink);
+  --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
+}
+
+/* Màu trạng thái giữ nguyên ở mọi bảng màu. */
+@theme {
+  --color-danger: #b03a25;
+  --color-danger-bg: #f9e6e1;
+  --color-good: #2c7a4b;
+  --color-good-bg: #e2f1e7;
+  --color-warn: #8a5a00;
+  --color-warn-fill: #e2a100;
+  --color-warn-bg: #fcefcd;
+  --color-previous: #9aa8aa;
+  --color-field: #c3cfce;
+}
+
+@layer base {
+  body { @apply bg-white font-sans text-base text-ink antialiased; overflow-x: clip; }
+  h1 { @apply text-[26px] leading-tight font-semibold tracking-tight lg:text-[32px]; }
+  h2 { @apply text-[19px] leading-snug font-semibold; }
+  b { @apply font-semibold; }
+  button, summary, select, [role="button"] { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+  dialog::backdrop { background: #0a14308c; }
+}
+
+@utility tabular { font-variant-numeric: tabular-nums; }
+@utility page-x { @apply px-5 lg:px-11; }

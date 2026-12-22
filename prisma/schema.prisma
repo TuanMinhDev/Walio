@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  user
+  admin
+}
+
+enum WalletType {
+  cash
+  bank
+  ewallet
+  savings
+  other
+}
+
+enum CategoryType {
+  income
+  expense
+}
+
+enum TransactionType {
+  income
+  expense
+  transfer
+}
+
+enum TransactionSource {
+  manual
+  voice
+  ocr
+  import
+  recurring
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique @db.VarChar(191)
+  name         String   @db.VarChar(100)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(user)
+  currency     String   @default("VND") @db.Char(3)
+  timezone     String   @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  sessions     Session[]
+  wallets      Wallet[]
+  categories   Category[]
+  transactions Transaction[]
+  budgets      Budget[]
+  settings     AppSetting[]
+
+  @@map("users")
+}
+
+/// Chỉ lưu mã băm của token. Token thật nằm trong cookie httpOnly.
+model Session {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  userId    Int      @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Không có cột số dư: số dư luôn tính từ số dư đầu và giao dịch.
+model Wallet {
+  id             Int        @id @default(autoincrement())
+  userId         Int        @map("user_id")
+  name           String     @db.VarChar(60)
+  type           WalletType @default(cash)
+  openingBalance BigInt     @default(0) @map("opening_balance")
+  currency       String     @default("VND") @db.Char(3)
+  isArchived     Boolean    @default(false) @map("is_archived")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[] @relation("fromWallet")
+  incoming     Transaction[] @relation("toWallet")
+
+  @@index([userId])
+  @@map("wallets")
+}
+
+/// userId rỗng là danh mục mặc định của hệ thống.
+model Category {
+  id        Int          @id @default(autoincrement())
+  userId    Int?         @map("user_id")
+  name      String       @db.VarChar(60)
+  type      CategoryType
+  icon      String       @default("tag") @db.VarChar(40)
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@index([userId, type])
+  @@map("categories")
+}
+
+/// amount là số nguyên đồng, luôn dương. Chuyển ví là một dòng có walletId và toWalletId.
+model Transaction {
+  id              Int               @id @default(autoincrement())
+  userId          Int               @map("user_id")
+  type            TransactionType
+  amount          BigInt
+  currency        String            @default("VND") @db.Char(3)
+  walletId        Int               @map("wallet_id")
+  toWalletId      Int?              @map("to_wallet_id")
+  categoryId      Int?              @map("category_id")
+  note            String            @default("") @db.VarChar(255)
+  transactionDate DateTime          @map("transaction_date") @db.Date
+  source          TransactionSource @default(manual)
+  attachmentUrl   String?           @map("attachment_url") @db.VarChar(500)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wallet   Wallet    @relation("fromWallet", fields: [walletId], references: [id], onDelete: Restrict)
+  toWallet Wallet?   @relation("toWallet", fields: [toWalletId], references: [id], onDelete: Restrict)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, transactionDate])
+  @@index([walletId])
+  @@index([toWalletId])
+  @@index([categoryId])
+  @@map("transactions")
+}
+
+/// scopeKey = 0 là ngân sách tổng của tháng, ngược lại bằng categoryId.
+/// Cần cột này vì MySQL cho phép trùng khi khóa duy nhất chứa NULL.
+model Budget {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  month      String   @db.Char(7)
+  scopeKey   Int      @default(0) @map("scope_key")
+  categoryId Int?     @map("category_id")
+  amount     BigInt
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month, scopeKey])
+  @@index([categoryId])
+  @@map("budgets")
+}
+
+/// Cài đặt chung của ứng dụng, chỉ admin đổi được. Ví dụ: theme = blue.
+model AppSetting {
+  key         String   @id @db.VarChar(50)
+  value       String   @db.VarChar(255)
+  updatedById Int?     @map("updated_by_id")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("app_settings")
+}

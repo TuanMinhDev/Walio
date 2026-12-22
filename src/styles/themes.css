@@ -1,0 +1,53 @@
+/* Bốn bảng màu đã duyệt. Thêm bảng mới: thêm một khối ở đây và một dòng trong src/lib/themes.ts */
+
+/* Xanh dương */
+[data-theme="blue"] {
+  --ink: #14213d; --mut: #5a6480; --line: #e4e7ef; --soft: #f5f6fa;
+  --deep: #1a45d1; --strong: #1d46c9; --primary: #2557e6; --tint: #e8eeff;
+  --track: #d6e1ff; --income: #2f6bff; --expense: #e8622a; --top: #eef2ff;
+  --top-mut: #4c5878; --rosette: #8fabff; --hero: #2456e8; --hero-ink: #ffffff;
+  --hero-mut: #dbe5ff; --glass: #ffffff26; --cta: #ffffff; --cta-ink: #1a45d1;
+  --w1: #1637a8; --w2: #3563ee; --w3: #a9c3ff; --w4: #eef3ff;
+  --w1-ink: #ffffff; --w2-ink: #ffffff; --w3-ink: #10256e; --w4-ink: #10256e;
+  --nav: #e8eeff; --nav-ink: #1a45d1;
+  --w4-line: var(--track);
+}
+
+/* Xanh lá */
+[data-theme="green"] {
+  --ink: #13271d; --mut: #54675c; --line: #e1e8e1; --soft: #f4f7f2;
+  --deep: #12573b; --strong: #14603f; --primary: #17774c; --tint: #e3f4e6;
+  --track: #d2ebd6; --income: #137a50; --expense: #dd7a12; --top: #edf7ec;
+  --top-mut: #4a6153; --rosette: #8ccf9c; --hero: #12573b; --hero-ink: #ffffff;
+  --hero-mut: #cfe9d5; --glass: #ffffff22; --cta: #c9f27b; --cta-ink: #143a22;
+  --w1: #c9f27b; --w2: #86d49a; --w3: #2c8257; --w4: #1a6a45;
+  --w1-ink: #143a22; --w2-ink: #143a22; --w3-ink: #ffffff; --w4-ink: #ffffff;
+  --nav: #e3f4e6; --nav-ink: #12573b;
+  --w4-line: transparent;
+}
+
+/* Cam đào */
+[data-theme="peach"] {
+  --ink: #33211b; --mut: #75615a; --line: #f0e5df; --soft: #fbf6f3;
+  --deep: #b5401b; --strong: #b5401b; --primary: #cf4a1e; --tint: #ffece3;
+  --track: #fbdccd; --income: #2b8fb0; --expense: #e8572a; --top: #fff2eb;
+  --top-mut: #7a5f55; --rosette: #f5a786; --hero: #ffdccb; --hero-ink: #3a1c10;
+  --hero-mut: #7b4a35; --glass: #ffffffa6; --cta: #cf4a1e; --cta-ink: #ffffff;
+  --w1: #a33815; --w2: #cb5225; --w3: #f7a27c; --w4: #fff4ee;
+  --w1-ink: #ffffff; --w2-ink: #ffffff; --w3-ink: #4a1c0b; --w4-ink: #4a1c0b;
+  --nav: #ffece3; --nav-ink: #b5401b;
+  --w4-line: var(--track);
+}
+
+/* Tím nhạt */
+[data-theme="lavender"] {
+  --ink: #221b3a; --mut: #635c7c; --line: #e8e5f1; --soft: #f7f6fb;
+  --deep: #4b37b8; --strong: #4f3bc0; --primary: #5f49d6; --tint: #eeebff;
+  --track: #dfd9ff; --income: #6a4ce2; --expense: #f0683c; --top: #f3f0ff;
+  --top-mut: #5f5780; --rosette: #a796f5; --hero: #e2dbff; --hero-ink: #231746;
+  --hero-mut: #5b4f86; --glass: #ffffffa6; --cta: #5f49d6; --cta-ink: #ffffff;
+  --w1: #4631b0; --w2: #735ee6; --w3: #b5a7ff; --w4: #fbfaff;
+  --w1-ink: #ffffff; --w2-ink: #ffffff; --w3-ink: #231746; --w4-ink: #231746;
+  --nav: #e8e3ff; --nav-ink: #4b37b8;
+  --w4-line: var(--track);
+}
