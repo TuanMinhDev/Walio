@@ -7,10 +7,10 @@ export function ThemeThumbnail({ theme }: { theme: ThemeKey }) {
   return (
     <span data-theme={theme} aria-hidden className="grid h-[116px] grid-cols-[24%_minmax(0,1fr)] overflow-hidden rounded-[11px] bg-white ring-1 ring-line sm:h-[132px]">
       <span className="grid content-start gap-1.5 border-r border-line px-[7px] py-[9px]">
-        <i className="h-3 rounded-[3px] bg-primary" /><i className="h-2.5 rounded-[3px] bg-nav" /><i className="h-[5px] rounded-[3px] bg-line" /><i className="h-[5px] rounded-[3px] bg-line" />
+        <i className="accent-bg h-3 rounded-[3px]" /><i className="h-2.5 rounded-[3px] bg-nav" /><i className="h-[5px] rounded-[3px] bg-line" /><i className="h-[5px] rounded-[3px] bg-line" />
       </span>
-      <span className="grid grid-rows-[56%_minmax(0,1fr)]">
-        <span className="grid grid-cols-[minmax(0,1fr)_46%] gap-2 bg-hero p-2.5">
+      <span className="grid grid-rows-[56%_minmax(0,1fr)] bg-canvas">
+        <span className="hero-bg grid grid-cols-[minmax(0,1fr)_46%] gap-2 rounded-b-[10px] p-2.5">
           <span className="grid content-center gap-1.5"><i className="h-[9px] rounded-[3px] bg-hero-ink" /><i className="h-3 w-3/5 rounded bg-cta" /></span>
           <span className="grid overflow-hidden rounded-md"><i className="bg-w1" /><i className="bg-w2" /><i className="bg-w3" /><i className="bg-w4" /></span>
         </span>

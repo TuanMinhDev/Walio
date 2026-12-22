@@ -41,7 +41,7 @@ export function TransactionsScreen({ initial }: { initial: Partial<Filters> }) {
               </Button>
             )}
           </div>
-          {wide && selected && <aside className="sticky top-6 rounded-[18px] bg-soft p-6"><TransactionDetail key={selected.id} transaction={selected} onDeleted={() => setSelectedId(null)} /></aside>}
+          {wide && selected && <aside className="card animate-rise sticky top-6"><TransactionDetail key={selected.id} transaction={selected} onDeleted={() => setSelectedId(null)} /></aside>}
         </div>
       )}
       {!wide && chosen && (

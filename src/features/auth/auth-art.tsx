@@ -11,12 +11,14 @@ const SAMPLE = [
 
 export function AuthArt() {
   return (
-    <div className="relative flex min-h-[330px] flex-col justify-between gap-5 overflow-hidden bg-hero px-6 py-6 text-hero-ink lg:px-14 lg:py-11">
+    <div className="hero-bg relative isolate flex min-h-[330px] flex-col justify-between gap-5 overflow-hidden rounded-b-[32px] px-6 py-6 text-hero-ink lg:rounded-none lg:px-14 lg:py-11">
       <PatternDefs />
-      <Rosette className="-bottom-[330px] -left-[260px] size-[900px] text-rosette opacity-35" />
-      <Rosette className="-top-[140px] -right-[120px] size-[460px] text-rosette opacity-35" />
-      <p className="relative flex items-center gap-2.5 text-[19px] font-semibold lg:text-[22px]"><Wallet aria-hidden className="size-5" />Sổ Thu Chi</p>
-      <div aria-hidden className="relative mx-auto grid w-[280px] -rotate-[5deg] lg:my-auto lg:w-[min(400px,100%)]">
+      <span aria-hidden className="animate-float pointer-events-none absolute -top-24 right-[6%] -z-10 size-80 rounded-full bg-glow/35 blur-3xl" />
+      <span aria-hidden className="animate-float pointer-events-none absolute -bottom-32 -left-20 -z-10 size-96 rounded-full bg-hero-2/45 blur-3xl [animation-delay:-7s]" />
+      <Rosette className="-bottom-[330px] -left-[260px] -z-10 size-[900px] text-rosette opacity-30" />
+      <Rosette className="-top-[140px] -right-[120px] -z-10 size-[460px] text-rosette opacity-30" />
+      <p className="relative flex items-center gap-2.5 text-[19px] font-semibold lg:text-[22px]"><Wallet aria-hidden className="size-5" />Quản Lý Chi Tiêu</p>
+      <div aria-hidden className="animate-rise relative mx-auto grid w-[280px] -rotate-[5deg] drop-shadow-[0_24px_30px_#0f172a40] lg:my-auto lg:w-[min(400px,100%)]">
         {SAMPLE.map((wallet, i) => (
           <div key={wallet.name} className={i ? "-mt-[72px]" : undefined}><WalletCard wallet={wallet} index={i} /></div>
         ))}

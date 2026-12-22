@@ -2,6 +2,7 @@
 
 /* Xanh dương */
 [data-theme="blue"] {
+  --hero-2: #5a3ff0; --glow: #6fd3ff; --canvas: #f3f6fd; --accent-2: #6a3df0;
   --ink: #14213d; --mut: #5a6480; --line: #e4e7ef; --soft: #f5f6fa;
   --deep: #1a45d1; --strong: #1d46c9; --primary: #2557e6; --tint: #e8eeff;
   --track: #d6e1ff; --income: #2f6bff; --expense: #e8622a; --top: #eef2ff;
@@ -15,6 +16,7 @@
 
 /* Xanh lá */
 [data-theme="green"] {
+  --hero-2: #0c7a6b; --glow: #c9f27b; --canvas: #f2f7f2; --accent-2: #0c7a6b;
   --ink: #13271d; --mut: #54675c; --line: #e1e8e1; --soft: #f4f7f2;
   --deep: #12573b; --strong: #14603f; --primary: #17774c; --tint: #e3f4e6;
   --track: #d2ebd6; --income: #137a50; --expense: #dd7a12; --top: #edf7ec;
@@ -28,6 +30,7 @@
 
 /* Cam đào */
 [data-theme="peach"] {
+  --hero-2: #ffc6d3; --glow: #ffe08a; --canvas: #fdf5f1; --accent-2: #d6345f;
   --ink: #33211b; --mut: #75615a; --line: #f0e5df; --soft: #fbf6f3;
   --deep: #b5401b; --strong: #b5401b; --primary: #cf4a1e; --tint: #ffece3;
   --track: #fbdccd; --income: #2b8fb0; --expense: #e8572a; --top: #fff2eb;
@@ -41,6 +44,7 @@
 
 /* Tím nhạt */
 [data-theme="lavender"] {
+  --hero-2: #f9d3ee; --glow: #b9a6ff; --canvas: #f6f4fd; --accent-2: #a03fc4;
   --ink: #221b3a; --mut: #635c7c; --line: #e8e5f1; --soft: #f7f6fb;
   --deep: #4b37b8; --strong: #4f3bc0; --primary: #5f49d6; --tint: #eeebff;
   --track: #dfd9ff; --income: #6a4ce2; --expense: #f0683c; --top: #f3f0ff;

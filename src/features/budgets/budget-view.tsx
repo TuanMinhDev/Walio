@@ -16,7 +16,7 @@ export function BudgetView({ budget }: { budget: BudgetMonth }) {
     <>
       <section className="grid items-center gap-x-10 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
         <div>
-          <p className="text-[44px] leading-tight font-semibold tracking-tight lg:text-[52px]">{formatPercent((spent / limit) * 100)}</p>
+          <p className="bg-[linear-gradient(135deg,var(--primary),var(--accent-2))] bg-clip-text text-[44px] leading-tight font-semibold tracking-tight text-transparent lg:text-[52px]">{formatPercent((spent / limit) * 100)}</p>
           <p>Đã chi <b>{formatMoney(spent)}</b> trên {formatMoney(limit)}</p>
         </div>
         <div className="relative pb-8 lg:mt-8">
@@ -36,7 +36,7 @@ export function BudgetView({ budget }: { budget: BudgetMonth }) {
           {!free.length && <p className="mt-3 text-mut">Mọi khoản chi tháng này đều nằm trong danh mục có hạn mức.</p>}
           <ul className="mt-2 divide-y divide-line">
             {free.map((item) => (
-              <li key={item.categoryId}><Link href={link(item.categoryId)} className="flex items-center gap-3.5 py-[11px] hover:bg-soft"><CategoryTile icon={item.icon} /><span className="min-w-0 flex-1">{item.name}</span><b className="tabular">{formatMoney(item.spent)}</b></Link></li>
+              <li key={item.categoryId}><Link href={link(item.categoryId)} className="-mx-2.5 flex items-center gap-3.5 rounded-xl px-2.5 py-[11px] transition-colors hover:bg-soft"><CategoryTile icon={item.icon} /><span className="min-w-0 flex-1">{item.name}</span><b className="tabular">{formatMoney(item.spent)}</b></Link></li>
             ))}
           </ul>
         </section>
@@ -47,7 +47,7 @@ export function BudgetView({ budget }: { budget: BudgetMonth }) {
 
 function ItemRow({ item, href }: { item: LimitedItem; href: string }) {
   return (
-    <Link href={href} className="-mx-2.5 flex items-center gap-4 rounded-xl p-2.5 hover:bg-soft">
+    <Link href={href} className="-mx-2.5 flex items-center gap-4 rounded-2xl p-2.5 transition-colors hover:bg-soft">
       <CategoryTile icon={item.icon} />
       <span className="min-w-0 flex-1">
         <span className="mb-2 flex min-h-[26px] items-center justify-between gap-2.5"><b>{item.name}</b><BudgetTag {...item} /></span>

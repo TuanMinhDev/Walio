@@ -1,6 +1,6 @@
 "use client";
 import { Info, Plus } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Columns, Page } from "@/components/page";
 import { TransactionRow } from "@/components/transaction-row";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ export function WalletsScreen() {
           {active.length ? (
             <ul className="grid grid-cols-2 gap-3 sm:gap-[18px] lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
               {active.map((w, i) => (
-                <li key={w.id}><button type="button" aria-label={`Sửa ví ${w.name}`} onClick={() => setEditing(w)} className="block w-full rounded-[14px] text-left"><WalletCard wallet={w} index={i} big /></button></li>
+                <li key={w.id} className="animate-rise stagger" style={{ "--i": i } as CSSProperties}><button type="button" aria-label={`Sửa ví ${w.name}`} onClick={() => setEditing(w)} className="block w-full rounded-[18px] text-left"><WalletCard wallet={w} index={i} big /></button></li>
               ))}
             </ul>
           ) : <Empty title="Chưa có ví nào đang dùng" text="Thêm ví để bắt đầu ghi thu chi." />}
@@ -49,7 +49,7 @@ function Archived({ wallets, onSelect }: { wallets: WalletDto[]; onSelect: (wall
       <p className="mt-1 text-[14.5px] text-mut">Không hiện khi thêm giao dịch, số dư vẫn tính vào tổng.</p>
       <ul className="mt-2 divide-y divide-line">
         {wallets.map((w) => (
-          <li key={w.id}><button type="button" onClick={() => onSelect(w)} className="flex w-full justify-between gap-4 py-3 text-left hover:bg-soft"><span>{w.name}</span><b className="tabular">{formatMoney(w.balance)}</b></button></li>
+          <li key={w.id}><button type="button" onClick={() => onSelect(w)} className="-mx-2.5 flex w-[calc(100%+20px)] justify-between gap-4 rounded-xl px-2.5 py-3 text-left transition-colors hover:bg-soft"><span>{w.name}</span><b className="tabular">{formatMoney(w.balance)}</b></button></li>
         ))}
       </ul>
     </section>

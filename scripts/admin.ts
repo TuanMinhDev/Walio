@@ -2,14 +2,25 @@ import "./load-env";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { hashPassword } from "../src/server/auth/password";
-import { registerSchema } from "../src/server/auth/schema";
+import { z } from "zod";
+import { emailSchema, usernameSchema } from "../src/server/auth/schema";
 import { db } from "../src/server/db";
 
 /**
  * Tạo admin, hoặc biến một tài khoản có sẵn thành admin và đặt mật khẩu mới.
- * Admin chỉ nằm trong DB, không ghi ở .env. Dùng: npm run admin
+ * Nhận email hoặc tên đăng nhập (có @ là email). Admin chỉ nằm trong DB, không ghi ở .env. Dùng: npm run admin
  */
-const input = registerSchema.pick({ email: true, password: true });
+const input = z.object({
+  account: z.string().trim().min(1, "Nhập email hoặc tên đăng nhập"),
+  password: z.string().min(8, "Mật khẩu cần ít nhất 8 ký tự").max(200, "Mật khẩu quá dài"),
+});
+/** Có @ thì kiểm như email, không thì như tên đăng nhập, giống ô đăng nhập của app. */
+function accountOf(account: string): { email?: string; username?: string } {
+  const isEmail = account.includes("@");
+  const checked = (isEmail ? emailSchema : usernameSchema).safeParse(account);
+  if (!checked.success) throw new Error(checked.error.issues[0].message);
+  return isEmail ? { email: checked.data } : { username: checked.data };
+}
 
 async function ask() {
   let hidden = false;
@@ -23,28 +34,29 @@ async function ask() {
     const line = await lines.next();
     return line.done ? "" : line.value;
   };
-  const email = await read("Email admin: ");
+  const account = await read("Email hoặc tên đăng nhập của admin: ");
   hidden = true;
   const password = await read("Mật khẩu (ít nhất 8 ký tự, không hiện khi gõ): ");
   hidden = false;
   process.stdout.write("\n");
   rl.close();
-  return { email, password };
+  return { account, password };
 }
 
 async function main() {
   const parsed = input.safeParse(await ask());
   if (!parsed.success) throw new Error(parsed.error.issues[0].message);
-  const { email, password } = parsed.data;
-  const passwordHash = await hashPassword(password);
-  const existing = await db.user.findUnique({ where: { email }, select: { id: true } });
+  const who = accountOf(parsed.data.account);
+  const label = who.email ?? who.username;
+  const passwordHash = await hashPassword(parsed.data.password);
+  const existing = await db.user.findUnique({ where: who.email ? { email: who.email } : { username: who.username }, select: { id: true } });
   if (existing) {
     // Đổi mật khẩu thì tăng phiên bản token: các máy đang đăng nhập tài khoản này phải đăng nhập lại.
     await db.user.update({ where: { id: existing.id }, data: { role: "admin", passwordHash, tokenVersion: { increment: 1 } } });
-    console.log(`Đã đặt ${email} làm admin và đổi mật khẩu.`);
+    console.log(`Đã đặt ${label} làm admin và đổi mật khẩu.`);
   } else {
-    await db.user.create({ data: { email, name: "Quản trị", role: "admin", passwordHash, wallets: { create: { name: "Tiền mặt", type: "cash" } } } });
-    console.log(`Đã tạo admin ${email}.`);
+    await db.user.create({ data: { ...who, name: "Quản trị", role: "admin", passwordHash, wallets: { create: { name: "Tiền mặt", type: "cash" } } } });
+    console.log(`Đã tạo admin ${label}.`);
   }
 }
 

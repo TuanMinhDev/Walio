@@ -13,7 +13,7 @@ const beVietnam = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Sổ Thu Chi", template: "%s | Sổ Thu Chi" },
+  title: { default: "Quản Lý Chi Tiêu", template: "%s | Quản Lý Chi Tiêu" },
   description: "Ghi thu chi, theo dõi ví và ngân sách cá nhân.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };

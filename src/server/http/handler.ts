@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z, type ZodType } from "zod";
 import type { CurrentUser } from "@/lib/types";
 import { getCurrentUser } from "../auth/session";
+import { withLedger } from "../ledger/context";
+import { ledgerFor } from "../ledger/resolve";
 import { AppError, badRequest, forbidden, unauthorized } from "./errors";
 
 type Schemas<B, Q> = { body?: ZodType<B>; query?: ZodType<Q> };
@@ -23,6 +25,15 @@ function assertSameOrigin(req: NextRequest) {
   const origin = req.headers.get("origin");
   if (origin && URL.parse(origin)?.host !== req.headers.get("host")) throw forbidden();
   if (req.headers.get("sec-fetch-site") === "cross-site") throw forbidden();
+}
+
+/** Đọc form có tệp đính kèm (ảnh hóa đơn, ghi âm). */
+export async function readForm(req: NextRequest) {
+  try {
+    return await req.formData();
+  } catch {
+    throw badRequest("Dữ liệu gửi lên không đúng định dạng");
+  }
 }
 
 async function readJson(req: NextRequest) {
@@ -53,7 +64,9 @@ function build<U, B, Q>(access: Access, schemas: Schemas<B, Q>, run: (ctx: Conte
       const query = schemas.query ? parse(schemas.query, Object.fromEntries(req.nextUrl.searchParams)) : undefined;
       const body = schemas.body ? parse(schemas.body, await readJson(req)) : undefined;
       const params = (await args.params) as Record<string, string>;
-      const result = await run({ req, user: user as U, body: body as B, query: query as Q, params });
+      const exec = () => run({ req, user: user as U, body: body as B, query: query as Q, params });
+      // Người đã đăng nhập đọc ghi sổ ở kho của mình: kho riêng admin gán, hoặc DB trong .env.
+      const result = user ? await withLedger(await ledgerFor(user), exec) : await exec();
       return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (error) {
       return toResponse(error);

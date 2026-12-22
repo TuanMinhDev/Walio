@@ -39,9 +39,13 @@ enum TransactionSource {
   recurring
 }
 
+/// Tài khoản luôn nằm ở DB trong .env. Có email hoặc tên đăng nhập, hoặc cả hai.
+/// Dữ liệu sổ nằm ở DB riêng nếu admin gán kho cho email (bảng user_stores), không thì nằm ở DB trong .env.
 model User {
   id           Int      @id @default(autoincrement())
-  email        String   @unique @db.VarChar(191)
+  email        String?  @unique @db.VarChar(191)
+  /// Cho người không có email. Chữ thường, số, dấu chấm, gạch dưới.
+  username     String?  @unique @db.VarChar(40)
   name         String   @db.VarChar(100)
   passwordHash String   @map("password_hash") @db.VarChar(255)
   role         UserRole @default(user)
@@ -57,6 +61,8 @@ model User {
   transactions Transaction[]
   budgets      Budget[]
   settings     AppSetting[]
+  aiKeys       AiKey[]
+  userStores   UserStore[]
 
   @@map("users")
 }
@@ -158,4 +164,54 @@ model AppSetting {
 
   @@index([updatedById])
   @@map("app_settings")
+}
+
+enum AiKeyStatus {
+  ok
+  exhausted
+  invalid
+}
+
+/// Khóa Gemini do admin nhập. Khóa hết lượt thì nghỉ tới cooldownUntil, app tự dùng khóa kế tiếp.
+/// secret được mã hóa bằng khóa suy ra từ JWT_SECRET: đổi JWT_SECRET thì phải nhập lại khóa.
+model AiKey {
+  id            Int         @id @default(autoincrement())
+  label         String      @db.VarChar(60)
+  secret        String      @db.Text
+  /// Bốn ký tự cuối, để admin nhận ra khóa mà không lộ khóa.
+  hint          String      @db.VarChar(12)
+  isActive      Boolean     @default(true) @map("is_active")
+  status        AiKeyStatus @default(ok)
+  cooldownUntil DateTime?   @map("cooldown_until")
+  lastError     String?     @map("last_error") @db.VarChar(255)
+  lastUsedAt    DateTime?   @map("last_used_at")
+  useCount      Int         @default(0) @map("use_count")
+  createdById   Int?        @map("created_by_id")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  createdBy     User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@map("ai_keys")
+}
+
+/// Kho riêng admin gán cho một email: DB MySQL và Cloudinary của người đó.
+/// Gán trước khi người đó đăng ký cũng được. dbUrl và cloudSecret được mã hóa như AiKey.secret.
+model UserStore {
+  id          Int      @id @default(autoincrement())
+  email       String   @unique @db.VarChar(191)
+  dbUrl       String   @map("db_url") @db.Text
+  /// Máy chủ và tên database, không có mật khẩu, để hiện cho admin.
+  dbLabel     String   @map("db_label") @db.VarChar(255)
+  cloudName   String?  @map("cloud_name") @db.VarChar(100)
+  cloudKey    String?  @map("cloud_key") @db.VarChar(100)
+  cloudSecret String?  @map("cloud_secret") @db.Text
+  note        String   @default("") @db.VarChar(255)
+  createdById Int?     @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@map("user_stores")
 }

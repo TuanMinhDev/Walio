@@ -22,7 +22,7 @@ export function CategoryDialog({ category, type, onClose }: { category?: Categor
         <fieldset className="min-w-0">
           <legend className="mb-2 text-[14.5px] font-medium text-mut">Biểu tượng</legend>
           <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
-            {CATEGORY_ICONS.map((key, i) => <button key={key} type="button" aria-label={`Biểu tượng ${i + 1}`} aria-pressed={key === icon} onClick={() => setIcon(key)} className="justify-self-start rounded-xl aria-pressed:ring-[2.5px] aria-pressed:ring-primary"><CategoryTile icon={key} /></button>)}
+            {CATEGORY_ICONS.map((key, i) => <button key={key} type="button" aria-label={`Biểu tượng ${i + 1}`} aria-pressed={key === icon} onClick={() => setIcon(key)} className="justify-self-start rounded-[14px] transition-transform hover:scale-105 aria-pressed:ring-[2.5px] aria-pressed:ring-primary aria-pressed:ring-offset-2"><CategoryTile icon={key} /></button>)}
           </div>
         </fieldset>
         <div className="flex flex-wrap gap-2.5">

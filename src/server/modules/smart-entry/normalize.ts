@@ -1,0 +1,41 @@
+import { isRealDate } from "@/lib/dates";
+import { MAX_AMOUNT } from "@/lib/money";
+import type { SmartDraft } from "@/lib/types";
+import type { AiDraft } from "./schema";
+
+export type DraftContext = {
+  today: string;
+  categories: { id: number; name: string; type: "income" | "expense" }[];
+  /** Chỉ ví đang dùng, ví đầu tiên là ví mặc định. */
+  wallets: { id: number; name: string }[];
+};
+
+const FALLBACK_CATEGORY = { expense: "Khác", income: "Thu khác" };
+
+/** Ngày hợp lệ, không trước năm 2000, không sau hôm nay. */
+export const isUsableDate = (date: string | null, today: string): date is string =>
+  !!date && /^\d{4}-\d{2}-\d{2}$/.test(date) && isRealDate(date) && date >= "2000-01-01" && date <= today;
+
+/**
+ * Sửa bản nháp AI trả về cho khớp sổ của người dùng: số tiền nguyên dương, danh mục đúng loại,
+ * ví có thật, ngày không ở tương lai. dateFixed cho biết đã phải thay ngày AI đọc.
+ */
+export function normalizeDraft(raw: AiDraft, ctx: DraftContext): { draft: SmartDraft; dateFixed: boolean } {
+  const amount = Math.min(MAX_AMOUNT, Math.max(0, Math.round(raw.amount)));
+  const ofType = ctx.categories.filter((c) => c.type === raw.type);
+  const category =
+    ofType.find((c) => c.id === raw.categoryId) ?? ofType.find((c) => c.name === FALLBACK_CATEGORY[raw.type]) ?? ofType[0];
+  const wallet = ctx.wallets.find((w) => w.id === raw.walletId) ?? ctx.wallets[0];
+  const dateOk = isUsableDate(raw.date, ctx.today);
+  return {
+    draft: {
+      type: raw.type,
+      amount,
+      note: raw.note.trim().slice(0, 255),
+      categoryId: category?.id ?? null,
+      walletId: wallet?.id ?? null,
+      date: dateOk ? raw.date! : ctx.today,
+    },
+    dateFixed: !dateOk,
+  };
+}

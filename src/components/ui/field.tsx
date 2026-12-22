@@ -4,7 +4,7 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { formatNumber, parseAmount } from "@/lib/money";
 
-const BOX = "h-12 w-full min-w-0 rounded-xl border-[1.5px] bg-white px-3.5 text-base text-ink placeholder:text-[#7d8c8f]";
+const BOX = "h-12 w-full min-w-0 rounded-xl border-[1.5px] bg-white px-3.5 text-base text-ink transition-[border-color,box-shadow] placeholder:text-[#7d8c8f] focus:border-primary focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_14%,transparent)]";
 const border = (error?: string) => (error ? "border-danger" : "border-field");
 
 type FieldProps = { label: string; error?: string; hint?: string };

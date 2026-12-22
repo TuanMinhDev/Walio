@@ -27,8 +27,8 @@ export function CategoryComparison({ report }: { report: MonthReport }) {
             <Link href={`/giao-dich?month=${report.month}&categoryId=${c.categoryId}`} className="grid grid-cols-[72px_minmax(0,1fr)_92px] items-center gap-2.5 hover:underline sm:grid-cols-[88px_minmax(0,1fr)_108px] sm:gap-3.5">
               <span className="text-[15px] font-medium wrap-anywhere">{c.name}</span>
               <span aria-hidden className="grid gap-0.5">
-                <i className="h-3 rounded-r bg-expense" style={{ width: `${(c.current / largest) * 100}%` }} />
-                <i className="h-3 rounded-r bg-previous" style={{ width: `${(c.previous / largest) * 100}%` }} />
+                <i className="animate-grow h-3 origin-left rounded-full bg-expense" style={{ width: `${(c.current / largest) * 100}%` }} />
+                <i className="animate-grow h-3 origin-left rounded-full bg-previous [animation-delay:90ms]" style={{ width: `${(c.previous / largest) * 100}%` }} />
               </span>
               <span className="tabular text-right text-[15px] font-semibold">{formatMoney(c.current)}<small className="block text-[13.5px] font-normal text-mut">{change(c)}</small></span>
             </Link>

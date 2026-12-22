@@ -22,7 +22,7 @@ export function TransferForm({ wallets }: { wallets: WalletDto[] }) {
       <h2>Chuyển tiền giữa các ví</h2>
       <div className="grid grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] items-end gap-1.5">
         <Select label="Từ ví" value={from} onChange={(e) => { const id = Number(e.target.value); if (id === to) setTo(from); setFrom(id); }}>{options}</Select>
-        <button type="button" aria-label="Đổi chiều chuyển" onClick={swap} className="grid h-12 place-items-center rounded-xl text-mut hover:bg-soft"><ArrowLeftRight className="size-5" /></button>
+        <button type="button" aria-label="Đổi chiều chuyển" onClick={swap} className="grid h-12 place-items-center rounded-xl text-primary transition-[background-color,rotate] duration-300 hover:rotate-180 hover:bg-tint"><ArrowLeftRight className="size-5" /></button>
         <Select label="Sang ví" value={to} onChange={(e) => { const id = Number(e.target.value); if (id === from) setFrom(to); setTo(id); }}>{options}</Select>
       </div>
       <MoneyInput label="Số tiền" value={amount} onValue={setAmount} error={send.errorOf("amount")} />

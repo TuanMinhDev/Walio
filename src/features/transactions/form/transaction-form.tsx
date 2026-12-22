@@ -29,13 +29,14 @@ export function TransactionForm({ start, original, wallets, categories, pending,
   return (
     <form
       noValidate
-      className="grid items-start gap-x-14 gap-y-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
+      data-plain
+      className="grid items-start gap-5 lg:gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit(toInput(draft));
       }}
     >
-      <div className="grid min-w-0 gap-5">
+      <div className="card grid min-w-0 gap-5">
         <Segmented label="Loại giao dịch" value={draft.type} onChange={setType} className="sm:justify-self-start"
           options={canTransfer ? [["expense", "Khoản chi"], ["income", "Khoản thu"], ["transfer", "Chuyển ví"]] : [["expense", "Khoản chi"], ["income", "Khoản thu"]]} />
         <AmountInput value={draft.amount} onValue={(amount) => set({ amount })} error={errorOf("amount")} />
@@ -47,7 +48,7 @@ export function TransactionForm({ start, original, wallets, categories, pending,
         </div>
         <Input label="Ghi chú" value={draft.note} maxLength={255} autoComplete="off" placeholder="Ví dụ: cơm trưa với đồng nghiệp" onChange={(e) => set({ note: e.target.value })} error={errorOf("note")} />
       </div>
-      <aside className="grid min-w-0 gap-4 rounded-[18px] bg-soft p-6 xl:sticky xl:top-6">
+      <aside className="card grid min-w-0 gap-4 xl:sticky xl:top-6">
         <EffectPanel draft={draft} original={original} wallets={wallets} />
         <Button type="submit" disabled={pending || !draft.amount}>{pending ? "Đang lưu…" : original ? "Lưu thay đổi" : "Lưu giao dịch"}</Button>
       </aside>

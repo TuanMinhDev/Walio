@@ -1,15 +1,17 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { monthRange, toDbDate } from "@/lib/dates";
-import { db } from "@/server/db";
+import { ledger } from "@/server/ledger/context";
 import type { TransactionInput, TransactionQuery } from "./schema";
 
 export const transactionSelect = {
-  id: true, type: true, amount: true, note: true, transactionDate: true, source: true,
+  id: true, type: true, amount: true, note: true, transactionDate: true, source: true, attachmentUrl: true,
   wallet: { select: { id: true, name: true } },
   toWallet: { select: { id: true, name: true } },
   category: { select: { id: true, name: true, icon: true } },
 } satisfies Prisma.TransactionSelect;
 export type TransactionRow = Prisma.TransactionGetPayload<{ select: typeof transactionSelect }>;
+/** Cách nhập và ảnh hóa đơn, chỉ đặt lúc tạo. */
+export type TransactionOrigin = { source?: "manual" | "voice" | "ocr"; attachmentUrl?: string | null };
 
 const newestFirst = [{ transactionDate: "desc" }, { id: "desc" }] satisfies Prisma.TransactionOrderByWithRelationInput[];
 
@@ -53,26 +55,26 @@ function toData(input: TransactionInput) {
 }
 
 export const transactionRepo = {
-  find: (userId: number, id: number) => db.transaction.findFirst({ where: { id, userId }, select: transactionSelect }),
+  find: (userId: number, id: number) => ledger().transaction.findFirst({ where: { id, userId }, select: transactionSelect }),
   page: (userId: number, f: TransactionQuery) =>
-    db.transaction.findMany({
+    ledger().transaction.findMany({
       where: buildWhere(userId, f),
       select: transactionSelect,
       orderBy: newestFirst,
       take: f.limit + 1,
       ...(f.cursor ? { cursor: { id: f.cursor, userId }, skip: 1 } : {}),
     }),
-  count: (userId: number, f: TransactionQuery) => db.transaction.count({ where: buildWhere(userId, f) }),
+  count: (userId: number, f: TransactionQuery) => ledger().transaction.count({ where: buildWhere(userId, f) }),
   /** Tổng thu, chi của những ngày đang hiện, kể cả phần chưa tải hết. */
   dayTotals: (userId: number, f: TransactionQuery, dates: Date[]) =>
-    db.transaction.groupBy({
+    ledger().transaction.groupBy({
       by: ["transactionDate", "type"],
       where: { ...buildWhere(userId, f), transactionDate: { in: dates } },
       _sum: { amount: true },
     }),
-  create: (userId: number, input: TransactionInput) =>
-    db.transaction.create({ data: { ...toData(input), userId }, select: { id: true } }),
+  create: (userId: number, input: TransactionInput, origin: TransactionOrigin = {}) =>
+    ledger().transaction.create({ data: { ...toData(input), ...origin, userId }, select: { id: true } }),
   update: (userId: number, id: number, input: TransactionInput) =>
-    db.transaction.updateMany({ where: { id, userId }, data: toData(input) }),
-  remove: (userId: number, id: number) => db.transaction.deleteMany({ where: { id, userId } }),
+    ledger().transaction.updateMany({ where: { id, userId }, data: toData(input) }),
+  remove: (userId: number, id: number) => ledger().transaction.deleteMany({ where: { id, userId } }),
 };

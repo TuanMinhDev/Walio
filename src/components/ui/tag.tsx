@@ -8,5 +8,5 @@ export function Tag({ tone, children }: { tone: keyof typeof TONES; children: Re
 }
 
 export function Tile({ tone = "tint", children }: { tone?: keyof typeof TONES; children: ReactNode }) {
-  return <span className={cn("grid size-[42px] shrink-0 place-items-center rounded-xl [&_svg]:size-5", TONES[tone])}>{children}</span>;
+  return <span className={cn("grid size-[42px] shrink-0 place-items-center rounded-[14px] [&_svg]:size-5", TONES[tone])}>{children}</span>;
 }

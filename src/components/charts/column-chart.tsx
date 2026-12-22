@@ -40,9 +40,9 @@ export function ColumnChart({ points, both, unit, label }: { points: SeriesPoint
           ))}
           {points.map((p, i) => (
             <g key={p.title} onPointerMove={() => setHover(i)}>
-              <rect x={PAD.left + slot * i} y={PAD.top} width={slot} height={height - PAD.top - PAD.bottom} className={hover === i ? "fill-soft" : "fill-transparent"} />
-              {both && <path d={bar(center(i) - size - 1, size, y(p.income), y(0))} className="fill-income" />}
-              <path d={bar(both ? center(i) + 1 : center(i) - size / 2, size, y(p.expense), y(0))} className="fill-expense" />
+              <rect x={PAD.left + slot * i} y={PAD.top} width={slot} height={height - PAD.top - PAD.bottom} className={hover === i ? "fill-tint" : "fill-transparent"} />
+              {both && <path d={bar(center(i) - size - 1, size, y(p.income), y(0))} className="animate-grow-up origin-bottom fill-income [transform-box:fill-box]" style={{ animationDelay: `${i * 40}ms` }} />}
+              <path d={bar(both ? center(i) + 1 : center(i) - size / 2, size, y(p.expense), y(0))} className="animate-grow-up origin-bottom fill-expense [transform-box:fill-box]" style={{ animationDelay: `${i * 40 + 60}ms` }} />
               {i % every === 0 && <text x={center(i)} y={height - 6} textAnchor="middle" className="fill-mut">{p.label}</text>}
             </g>
           ))}

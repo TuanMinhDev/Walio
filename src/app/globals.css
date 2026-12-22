@@ -34,6 +34,10 @@
   --color-w4-line: var(--w4-line);
   --color-nav: var(--nav);
   --color-nav-ink: var(--nav-ink);
+  --color-hero-2: var(--hero-2);
+  --color-glow: var(--glow);
+  --color-canvas: var(--canvas);
+  --color-accent-2: var(--accent-2);
   --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
 }
 
@@ -51,7 +55,7 @@
 }
 
 @layer base {
-  body { @apply bg-white font-sans text-base text-ink antialiased; overflow-x: clip; }
+  body { @apply bg-canvas font-sans text-base text-ink antialiased; overflow-x: clip; }
   h1 { @apply text-[26px] leading-tight font-semibold tracking-tight lg:text-[32px]; }
   h2 { @apply text-[19px] leading-snug font-semibold; }
   b { @apply font-semibold; }
@@ -63,3 +67,71 @@
 
 @utility tabular { font-variant-numeric: tabular-nums; }
 @utility page-x { @apply px-5 lg:px-11; }
+
+/* Thẻ nổi dùng chung: nền trắng, viền mảnh, bóng mềm. */
+@utility card {
+  @apply rounded-3xl bg-white p-5 ring-1 ring-line/70 lg:p-6;
+  box-shadow: 0 1px 2px #0f172a0a, 0 10px 30px -14px #0f172a26;
+}
+/* Nền đầu trang chuyển sắc theo bảng màu, có hai đốm sáng. */
+@utility hero-bg {
+  background:
+    radial-gradient(60% 80% at 88% 8%, color-mix(in srgb, var(--glow) 55%, transparent), transparent 70%),
+    radial-gradient(50% 70% at 6% 100%, color-mix(in srgb, var(--hero-2) 70%, transparent), transparent 75%),
+    linear-gradient(135deg, var(--hero) 0%, color-mix(in srgb, var(--hero) 55%, var(--hero-2)) 100%);
+}
+
+/* Dải tiêu đề sáng của các màn: màu nền nhạt, đốm sáng góc phải, ánh màu phụ góc trái. */
+@utility top-bg {
+  background:
+    radial-gradient(50% 130% at 100% 0%, color-mix(in srgb, var(--glow) 42%, transparent), transparent 70%),
+    radial-gradient(38% 110% at 0% 100%, color-mix(in srgb, var(--hero-2) 16%, transparent), transparent 75%),
+    var(--top);
+}
+/* Nút chính, nút Thêm: màu chính chuyển sang màu phụ. */
+@utility accent-bg { background-image: linear-gradient(135deg, var(--primary) 0%, var(--accent-2) 100%); }
+/* Ô chờ tải: một vệt sáng chạy ngang. */
+@utility skeleton {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--line) 70%, transparent) 25%, #ffffffcc 50%, color-mix(in srgb, var(--line) 70%, transparent) 75%) 0 0 / 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Hiệu ứng. Ai bật "giảm chuyển động" trong máy thì tắt hết. */
+@theme {
+  --animate-rise: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-float: float 14s ease-in-out infinite alternate;
+  --animate-ping-soft: ping-soft 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  --animate-scan: scan 1.6s ease-in-out infinite alternate;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-pop: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
+  --animate-grow: grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-grow-up: grow-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-draw: draw 1.2s cubic-bezier(0.3, 0.6, 0.2, 1) backwards;
+  --animate-wave: wave 1s ease-in-out infinite;
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes float { to { transform: translate3d(-24px, 18px, 0) scale(1.08); } }
+  @keyframes ping-soft { 0% { transform: scale(1); opacity: 0.55; } 100% { transform: scale(1.9); opacity: 0; } }
+  @keyframes scan { from { top: 4%; } to { top: 92%; } }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.92); } }
+  @keyframes wave { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+  @keyframes grow { from { transform: scaleX(0); } }
+  @keyframes grow-up { from { transform: scaleY(0); } }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+}
+/* Xuất hiện lần lượt: đặt --i là thứ tự của phần tử. */
+@utility stagger { animation-delay: calc(var(--i, 0) * 70ms); }
+
+@layer components {
+  /* Trong tờ nội dung, mỗi section hoặc form ngoài cùng là một thẻ nổi. Form có data-plain thì tự lo phần thẻ bên trong. */
+  .sheet :is(section, form:not([data-plain])):not(:is(section, form:not([data-plain]), dialog, aside) *) { @apply card; }
+  /* Các khối của tờ nội dung lần lượt hiện lên. */
+  .sheet > * { animation: var(--animate-rise); }
+  .sheet > :nth-child(2) { animation-delay: 80ms; }
+  .sheet > :nth-child(3) { animation-delay: 160ms; }
+  .sheet > :nth-child(n + 4) { animation-delay: 240ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

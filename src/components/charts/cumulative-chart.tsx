@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { MoneyUnit } from "@/lib/money";
 import { axisLabel, niceScale } from "./scale";
 import { ChartTooltip } from "./tooltip";
@@ -20,6 +20,7 @@ const PAD = { left: 40, right: 10, top: 10, bottom: 26 };
 export function CumulativeChart({ current, previous, currentName, previousName, budget, unit, days }: Props) {
   const [ref, width] = useWidth();
   const [day, setDay] = useState<number | null>(null);
+  const fade = useId();
   const height = width < 500 ? 230 : 270;
   const lastDay = Math.max(days, previous.length);
   const { max, ticks } = niceScale(Math.max(budget, current.at(-1) ?? 0, previous.at(-1) ?? 0));
@@ -55,8 +56,16 @@ export function CumulativeChart({ current, previous, currentName, previousName, 
           {hasPrevious && <circle {...end(previous)} r={4} strokeWidth={2} className="fill-previous stroke-white" />}
           {current.length > 0 && (
             <>
-              <path d={`${line(current)}L${x(current.length)} ${y(0)}L${x(1)} ${y(0)}Z`} className="fill-expense opacity-[.09]" />
-              <path d={line(current)} fill="none" strokeWidth={2.5} strokeLinejoin="round" className="stroke-expense" />
+              <defs>
+                <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--expense)" stopOpacity={0.3} />
+                  <stop offset="100%" stopColor="var(--expense)" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <path d={`${line(current)}L${x(current.length)} ${y(0)}L${x(1)} ${y(0)}Z`} fill={`url(#${fade})`} className="animate-rise" />
+              <path d={line(current)} pathLength={1} strokeDasharray="1" fill="none" strokeWidth={2.75} strokeLinecap="round" strokeLinejoin="round" className="animate-draw stroke-expense" />
+              {/* Điểm hôm nay nhấp nháy nhẹ. */}
+              <circle {...end(current)} r={5} className="animate-ping-soft origin-center fill-expense [transform-box:fill-box]" />
               <circle {...end(current)} r={5} strokeWidth={2} className="fill-expense stroke-white" />
             </>
           )}

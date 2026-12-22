@@ -11,11 +11,13 @@ const LOGIN_PATH = "/dang-nhap";
 
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   let response: Response;
+  // FormData (có tệp) để trình duyệt tự đặt Content-Type, còn lại gửi JSON.
+  const isForm = body instanceof FormData;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("Không kết nối được máy chủ, bạn kiểm tra mạng rồi thử lại", 0);
@@ -30,6 +32,8 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T = unknown>(path: string, body?: unknown) => request<T>("POST", path, body),
+  /** Gửi form có tệp: ảnh hóa đơn, ghi âm. */
+  upload: <T = unknown>(path: string, form: FormData) => request<T>("POST", path, form),
   put: <T = unknown>(path: string, body: unknown) => request<T>("PUT", path, body),
   patch: <T = unknown>(path: string, body: unknown) => request<T>("PATCH", path, body),
   delete: <T = unknown>(path: string) => request<T>("DELETE", path),

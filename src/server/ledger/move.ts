@@ -1,0 +1,80 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { conflict } from "../http/errors";
+
+export type MoveResult = { wallets: number; categories: number; transactions: number; budgets: number };
+
+/** Bản sao không có id, để nơi nhận tự cấp id mới. */
+function withoutId<T extends { id: number }>(row: T): Omit<T, "id"> {
+  const copy: Partial<T> = { ...row };
+  delete copy.id;
+  return copy as Omit<T, "id">;
+}
+
+/** Có dữ liệu sổ nào của người này trong DB không. */
+export async function hasLedgerData(client: PrismaClient, userId: number) {
+  const [wallets, transactions] = await Promise.all([client.wallet.count({ where: { userId } }), client.transaction.count({ where: { userId } })]);
+  return wallets + transactions > 0;
+}
+
+/**
+ * Chuyển toàn bộ sổ của một người từ DB này sang DB kia.
+ * Ví, danh mục riêng, giao dịch, ngân sách được cấp id mới ở nơi nhận (id cũ có thể đã thuộc về người khác ở đó),
+ * rồi nối lại cho đúng. Danh mục mặc định giữ id vì hai nơi dùng chung một bộ id.
+ * Chép xong và đếm lại đủ mới xóa ở nơi cũ. DB đích phải đã có bảng, danh mục mặc định và dòng tài khoản.
+ */
+export async function moveLedger(userId: number, from: PrismaClient, to: PrismaClient): Promise<MoveResult> {
+  const where = { userId };
+  const [wallets, categories, transactions, budgets] = await Promise.all([
+    from.wallet.findMany({ where, orderBy: { id: "asc" } }),
+    from.category.findMany({ where, orderBy: { id: "asc" } }),
+    from.transaction.findMany({ where, orderBy: { id: "asc" } }),
+    from.budget.findMany({ where, orderBy: { id: "asc" } }),
+  ]);
+  const result = { wallets: wallets.length, categories: categories.length, transactions: transactions.length, budgets: budgets.length };
+  if (!wallets.length && !categories.length && !transactions.length && !budgets.length) return result;
+  if (await hasLedgerData(to, userId)) throw conflict("Kho đích đã có sổ của tài khoản này, không chép đè được.");
+
+  // Danh mục mặc định mà sổ đang dùng nhưng nơi nhận còn thiếu: chép theo, giữ id.
+  const own = new Set(categories.map((c) => c.id));
+  const usedSystem = [...new Set([...transactions.map((t) => t.categoryId), ...budgets.map((b) => b.categoryId)])].filter(
+    (id): id is number => id !== null && !own.has(id),
+  );
+  const system = usedSystem.length ? await from.category.findMany({ where: { id: { in: usedSystem }, userId: null } }) : [];
+
+  await to.$transaction(async (tx) => {
+    if (system.length) await tx.category.createMany({ data: system, skipDuplicates: true });
+    const walletIds = new Map<number, number>();
+    for (const wallet of wallets) walletIds.set(wallet.id, (await tx.wallet.create({ data: withoutId(wallet), select: { id: true } })).id);
+    const categoryIds = new Map<number, number>();
+    for (const own of categories) categoryIds.set(own.id, (await tx.category.create({ data: withoutId(own), select: { id: true } })).id);
+    const category = (id: number | null) => (id === null ? null : (categoryIds.get(id) ?? id));
+    if (transactions.length) {
+      await tx.transaction.createMany({
+        data: transactions.map((t) => ({
+          ...withoutId(t),
+          walletId: walletIds.get(t.walletId)!,
+          toWalletId: t.toWalletId === null ? null : walletIds.get(t.toWalletId)!,
+          categoryId: category(t.categoryId),
+        })),
+      });
+    }
+    if (budgets.length) {
+      await tx.budget.createMany({
+        data: budgets.map((b) => ({ ...withoutId(b), categoryId: category(b.categoryId), scopeKey: category(b.categoryId) ?? 0 })),
+      });
+    }
+  });
+
+  const [w, c, t, b] = await Promise.all([to.wallet.count({ where }), to.category.count({ where }), to.transaction.count({ where }), to.budget.count({ where })]);
+  if (w !== wallets.length || c !== categories.length || t !== transactions.length || b !== budgets.length) {
+    throw new Error("Chép sang kho mới không đủ, dữ liệu cũ được giữ nguyên.");
+  }
+  // Xóa theo thứ tự khóa ngoại: giao dịch trước, ví sau cùng.
+  await from.$transaction([
+    from.transaction.deleteMany({ where }),
+    from.budget.deleteMany({ where }),
+    from.category.deleteMany({ where }),
+    from.wallet.deleteMany({ where }),
+  ]);
+  return result;
+}

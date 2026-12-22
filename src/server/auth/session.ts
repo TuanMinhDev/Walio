@@ -33,7 +33,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!claim) return null;
   const user = await db.user.findUnique({
     where: { id: claim.id },
-    select: { id: true, email: true, name: true, role: true, currency: true, timezone: true, tokenVersion: true },
+    select: { id: true, email: true, username: true, name: true, role: true, currency: true, timezone: true, tokenVersion: true },
   });
   if (!user) return null;
   const { tokenVersion, ...current } = user;

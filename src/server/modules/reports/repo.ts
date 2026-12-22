@@ -1,5 +1,5 @@
 import { monthRange, toDbDate } from "@/lib/dates";
-import { db } from "@/server/db";
+import { ledger } from "@/server/ledger/context";
 import { transactionSelect } from "../transactions/repo";
 
 export type Flow = { income: number; expense: number };
@@ -19,7 +19,7 @@ export const reportRepo = {
   /** Thu, chi theo từng ngày. Khóa là YYYY-MM-DD. Chuyển ví không tính. */
   async byDay(userId: number, from: string, to: string) {
     return toFlowMap(
-      await db.$queryRaw<RawFlow[]>`
+      await ledger().$queryRaw<RawFlow[]>`
         SELECT DATE_FORMAT(transaction_date, '%Y-%m-%d') AS bucket, type, CAST(SUM(amount) AS SIGNED) AS total
         FROM transactions
         WHERE user_id = ${userId} AND type <> 'transfer' AND transaction_date BETWEEN ${from} AND ${to}
@@ -29,7 +29,7 @@ export const reportRepo = {
   /** Thu, chi theo tháng. Khóa là YYYY-MM. */
   async byMonth(userId: number, from: string, to: string) {
     return toFlowMap(
-      await db.$queryRaw<RawFlow[]>`
+      await ledger().$queryRaw<RawFlow[]>`
         SELECT DATE_FORMAT(transaction_date, '%Y-%m') AS bucket, type, CAST(SUM(amount) AS SIGNED) AS total
         FROM transactions
         WHERE user_id = ${userId} AND type <> 'transfer' AND transaction_date BETWEEN ${from} AND ${to}
@@ -38,7 +38,7 @@ export const reportRepo = {
   },
   largestExpense(userId: number, month: string) {
     const { from, to } = monthRange(month);
-    return db.transaction.findFirst({
+    return ledger().transaction.findFirst({
       where: { userId, type: "expense", transactionDate: { gte: toDbDate(from), lte: toDbDate(to) } },
       select: transactionSelect,
       orderBy: [{ amount: "desc" }, { id: "asc" }],

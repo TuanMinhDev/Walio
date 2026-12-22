@@ -5,7 +5,7 @@ import { formatMoney } from "@/lib/money";
 import { Tag } from "./tag";
 
 const TRACK: Record<BudgetStatus, string> = { ok: "bg-track", full: "bg-track", near: "bg-[#f8e3ae]", over: "bg-[#f0c9c0]" };
-const FILL: Record<BudgetStatus, string> = { ok: "bg-primary", full: "bg-primary", near: "bg-warn-fill", over: "bg-danger" };
+const FILL: Record<BudgetStatus, string> = { ok: "accent-bg", full: "accent-bg", near: "bg-[linear-gradient(90deg,#f0b429,var(--color-warn-fill))]", over: "bg-[linear-gradient(90deg,#e8573f,var(--color-danger))]" };
 
 type Usage = { spent: number; limit: number; status: BudgetStatus };
 
@@ -14,7 +14,7 @@ export function Meter({ spent, limit, status, label, big }: Usage & { label: str
   return (
     <span role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, percent)} aria-valuetext={`${percent}%`}
       className={cn("block overflow-hidden rounded-full", big ? "h-[18px]" : "h-2.5", TRACK[status])}>
-      <span className={cn("block h-full rounded-full", FILL[status])} style={{ width: `${Math.min(100, (spent / limit) * 100)}%` }} />
+      <span className={cn("animate-grow block h-full origin-left rounded-full", FILL[status])} style={{ width: `${Math.min(100, (spent / limit) * 100)}%` }} />
     </span>
   );
 }

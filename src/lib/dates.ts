@@ -46,3 +46,11 @@ export function formatDayTitle(date: string, today: string) {
   const name = diff === 0 ? "Hôm nay" : diff === 1 ? "Hôm qua" : WEEKDAYS[weekdayOf(date)];
   return `${name}, ${formatDayMonth(date)}`;
 }
+
+export function addDays(date: string, delta: number) {
+  const d = toDbDate(date);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return fromDbDate(d);
+}
+/** "thứ ba", "chủ nhật" */
+export const weekdayName = (date: string) => WEEKDAYS[weekdayOf(date)].toLowerCase();

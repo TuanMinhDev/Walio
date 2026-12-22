@@ -9,7 +9,7 @@ import { useWallets } from "../wallets/use-wallets";
 import type { Filters } from "./use-transactions";
 
 const MONTHS_BACK = 24;
-const BOX = "h-12 w-full rounded-xl border-[1.5px] border-field bg-white text-base text-ink";
+const BOX = "h-12 w-full rounded-xl border-[1.5px] border-line bg-white text-base text-ink shadow-[0_4px_14px_-10px_#0f172a40] transition-[border-color,box-shadow] focus:border-primary focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_14%,transparent)]";
 
 type PickProps = { label: string; value: string; onChange: (value: string) => void; children: ReactNode };
 function Pick({ label, value, onChange, children }: PickProps) {
@@ -29,7 +29,7 @@ export function FilterBar({ value, onChange }: { value: Filters; onChange: (filt
   const months = Array.from({ length: MONTHS_BACK }, (_, i) => addMonths(thisMonth, -i));
   if (value.month && !months.includes(value.month)) months.push(value.month);
   return (
-    <div className="-mb-3 grid gap-3 lg:-mb-5">
+    <div className="grid gap-3">
       <div className="flex flex-wrap gap-3">
         <span className="relative min-w-0 flex-1 basis-full sm:basis-64">
           <Search aria-hidden className="absolute top-3.5 left-3.5 size-5 text-mut" />

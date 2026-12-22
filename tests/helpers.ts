@@ -21,7 +21,7 @@ export async function newLedger() {
   const cash = (await createWallet(user.id, { name: "Tiền mặt", type: "cash", openingBalance: 200_000 })).id;
   const food = (await createCategory(user.id, { name: "Ăn", type: "expense", icon: "utensils" })).id;
   const shop = (await createCategory(user.id, { name: "Mua", type: "expense", icon: "tag" })).id;
-  const salary = (await createCategory(user.id, { name: "Lương", type: "income", icon: "briefcase" })).id;
+  const salary = (await createCategory(user.id, { name: "Lương chính", type: "income", icon: "briefcase" })).id;
   const spend = (amount: number, date: string, categoryId = food, walletId = bank, note = "") =>
     createTransaction(user, { type: "expense", amount, date, note, walletId, categoryId });
   const earn = (amount: number, date: string, walletId = bank) =>

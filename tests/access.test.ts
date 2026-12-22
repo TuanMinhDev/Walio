@@ -60,20 +60,20 @@ describe("tài khoản", () => {
   const email = `${randomUUID()}@test.local`;
   afterAll(() => db.user.deleteMany({ where: { email } }));
   it("đăng ký có sẵn một ví, đăng nhập đúng sai, không trùng email", async () => {
-    const owner = await register({ name: "An", email, password: "mat-khau-dai" });
+    const owner = await register({ by: "email", name: "An", email, password: "mat-khau-dai" });
     expect(owner.tokenVersion).toBe(0);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
-    expect(await login({ email, password: "mat-khau-dai" })).toEqual(owner);
-    await expect(login({ email, password: "sai" })).rejects.toThrow("không đúng");
-    await expect(register({ name: "B", email, password: "mat-khau-dai" })).rejects.toThrow("đã có tài khoản");
+    expect(await login({ account: email, password: "mat-khau-dai" })).toEqual(owner);
+    await expect(login({ account: email, password: "sai" })).rejects.toThrow("không đúng");
+    await expect(register({ by: "email", name: "B", email, password: "mat-khau-dai" })).rejects.toThrow("đã có tài khoản");
   });
 
   it("đổi mật khẩu tăng phiên bản token để JWT cũ hết hiệu lực", async () => {
-    const owner = await login({ email, password: "mat-khau-dai" });
+    const owner = await login({ account: email, password: "mat-khau-dai" });
     await expect(changePassword(owner.id, { currentPassword: "sai", newPassword: "mat-khau-moi-dai" })).rejects.toThrow("không đúng");
     const after = await changePassword(owner.id, { currentPassword: "mat-khau-dai", newPassword: "mat-khau-moi-dai" });
     expect(after).toEqual({ id: owner.id, tokenVersion: owner.tokenVersion + 1 });
-    expect(await login({ email, password: "mat-khau-moi-dai" })).toEqual(after);
+    expect(await login({ account: email, password: "mat-khau-moi-dai" })).toEqual(after);
   });
 });
 

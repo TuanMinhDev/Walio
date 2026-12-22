@@ -16,10 +16,11 @@ export function useAuth(path: "/auth/login" | "/auth/register") {
   });
   const field = error instanceof ApiError ? error.field : undefined;
   return {
-    submit: (form: FormData) => {
+    /** extra: giá trị không nằm trong ô nhập, ví dụ cách đăng ký. */
+    submit: (form: FormData, extra: Record<string, string> = {}) => {
       if (running.current) return;
       running.current = true;
-      mutate(Object.fromEntries([...form].map(([k, v]) => [k, String(v)])));
+      mutate({ ...Object.fromEntries([...form].map(([k, v]) => [k, String(v)])), ...extra });
     },
     busy: isPending || isSuccess,
     errorOf: (name: string) => (field === name ? error?.message : undefined),

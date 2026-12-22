@@ -5,9 +5,9 @@ import { getCurrentUser } from "@/server/auth/session";
 export default async function AuthLayout({ children }: LayoutProps<"/">) {
   if (await getCurrentUser()) redirect("/tong-quan");
   return (
-    <div className="grid lg:min-h-dvh lg:grid-cols-[1.2fr_1fr]">
+    <div className="grid min-h-dvh content-start bg-white lg:grid-cols-[1.2fr_1fr] lg:content-stretch">
       <AuthArt />
-      <main className="mx-auto w-full max-w-[448px] self-center px-6 py-8">{children}</main>
+      <main className="animate-rise mx-auto w-full max-w-[448px] self-center px-6 py-8">{children}</main>
     </div>
   );
 }

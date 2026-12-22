@@ -8,7 +8,7 @@ export const GET = userApi({ query: exportQuerySchema }, async ({ user, query })
   return new Response(content, {
     headers: {
       "Content-Type": isCsv ? "text/csv; charset=utf-8" : "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="so-thu-chi-${todayIn(user.timezone)}.${query.format}"`,
+      "Content-Disposition": `attachment; filename="quan-ly-chi-tieu-${todayIn(user.timezone)}.${query.format}"`,
       "Cache-Control": "no-store",
     },
   });

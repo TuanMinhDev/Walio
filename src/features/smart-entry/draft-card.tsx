@@ -1,0 +1,63 @@
+"use client";
+import { Trash2 } from "lucide-react";
+import type { CSSProperties } from "react";
+import { CategoryTile } from "@/components/category-icon";
+import { Input, MoneyInput, Select } from "@/components/ui/field";
+import { Segmented } from "@/components/ui/segmented";
+import { cn } from "@/lib/cn";
+import type { CategoryDto, SmartDraft, WalletDto } from "@/lib/types";
+import { draftProblem, fallbackCategory } from "./drafts";
+
+type Props = {
+  draft: SmartDraft;
+  index: number;
+  wallets: WalletDto[];
+  categories: CategoryDto[];
+  today: string;
+  /** Hiện lỗi sau khi người dùng đã bấm lưu. */
+  showErrors: boolean;
+  onChange: (patch: Partial<SmartDraft>) => void;
+  onRemove?: () => void;
+  noteLabel?: string;
+};
+
+const TYPES = [["expense", "Khoản chi"], ["income", "Khoản thu"]] as const;
+
+/** Một bản nháp sửa được: tên, chi hay thu, số tiền, danh mục, ví, ngày. */
+export function DraftCard({ draft, index, wallets, categories, today, showErrors, onChange, onRemove, noteLabel = "Nội dung" }: Props) {
+  const problem = showErrors ? draftProblem(draft) : null;
+  const icon = categories.find((c) => c.id === draft.categoryId)?.icon ?? "tag";
+  return (
+    <div style={{ "--i": index } as CSSProperties}
+      className={cn("stagger grid animate-rise gap-3.5 rounded-[22px] bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-18px_#0f172a40]", problem && "ring-2 ring-danger/60")}>
+      <div className="flex items-end gap-3">
+        <CategoryTile icon={icon} />
+        <div className="min-w-0 flex-1">
+          <Input label={noteLabel} value={draft.note} maxLength={255} placeholder="Ví dụ: Ăn trưa" onChange={(e) => onChange({ note: e.target.value })} />
+        </div>
+        {onRemove && (
+          <button type="button" aria-label={`Bỏ khoản ${draft.note || index + 1}`} onClick={onRemove}
+            className="mb-0.5 grid size-11 shrink-0 place-items-center rounded-xl text-mut hover:bg-danger-bg hover:text-danger">
+            <Trash2 className="size-5" />
+          </button>
+        )}
+      </div>
+      <Segmented label="Loại" value={draft.type} options={TYPES}
+        onChange={(type) => type !== draft.type && onChange({ type, categoryId: fallbackCategory(categories, type) })} />
+      <div className="grid grid-cols-2 gap-3">
+        <MoneyInput label="Số tiền" value={draft.amount} onValue={(amount) => onChange({ amount })} error={problem === "Nhập số tiền" ? problem : undefined} />
+        <Select label="Danh mục" value={draft.categoryId ?? ""} onChange={(e) => onChange({ categoryId: Number(e.target.value) || null })}
+          error={problem === "Chọn danh mục" ? problem : undefined}>
+          <option value="" disabled>Chọn</option>
+          {categories.filter((c) => c.type === draft.type).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </Select>
+        <Select label="Ví" value={draft.walletId ?? ""} onChange={(e) => onChange({ walletId: Number(e.target.value) || null })}
+          error={problem === "Chọn ví" ? problem : undefined}>
+          <option value="" disabled>Chọn</option>
+          {wallets.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+        </Select>
+        <Input label="Ngày" type="date" value={draft.date} max={today} min="2000-01-01" onChange={(e) => e.target.value && onChange({ date: e.target.value })} />
+      </div>
+    </div>
+  );
+}

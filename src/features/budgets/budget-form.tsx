@@ -17,7 +17,7 @@ export function BudgetForm({ budget, onClose }: { budget: BudgetMonth; onClose: 
     { done: "Đã lưu ngân sách", onDone: onClose },
   );
   return (
-    <form noValidate className="grid items-start gap-x-14 gap-y-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" onSubmit={(e) => { e.preventDefault(); save.run(); }}>
+    <form noValidate data-plain className="grid items-start gap-5 lg:gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" onSubmit={(e) => { e.preventDefault(); save.run(); }}>
       <section className="min-w-0">
         <h2>Hạn mức từng danh mục</h2>
         <p className="mt-1 text-[14.5px] text-mut">Để trống nếu không muốn giới hạn.</p>
@@ -35,7 +35,7 @@ export function BudgetForm({ budget, onClose }: { budget: BudgetMonth; onClose: 
           ))}
         </ul>
       </section>
-      <aside className="grid gap-4 rounded-[18px] bg-soft p-6 xl:sticky xl:top-6">
+      <aside className="card grid gap-4 xl:sticky xl:top-6">
         <h2>Cả tháng</h2>
         <p className="flex justify-between gap-3"><span className="text-mut">Tổng các danh mục</span><b className="tabular">{formatMoney(sum)}</b></p>
         <MoneyInput label="Đặt riêng hạn mức cả tháng" value={total} onValue={setTotal} placeholder="Không bắt buộc" hint="Để trống thì lấy tổng các danh mục." error={save.errorOf("total")} />

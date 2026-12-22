@@ -12,9 +12,9 @@ import { ProfileForm } from "./profile-form";
 export function SettingsScreen() {
   const user = useUser();
   return (
-    <Page title="Cài đặt" subtitle={user.email} actions={<Button variant="light" onClick={logout}><LogOut aria-hidden />Đăng xuất</Button>}>
-      <div className="grid items-start gap-x-14 gap-y-10 *:min-w-0 xl:grid-cols-2">
-        <div className="grid gap-10">
+    <Page title="Cài đặt" subtitle={user.email ?? user.username} actions={<Button variant="light" onClick={logout}><LogOut aria-hidden />Đăng xuất</Button>}>
+      <div className="grid items-start gap-5 *:min-w-0 lg:gap-6 xl:grid-cols-2">
+        <div className="grid gap-5 lg:gap-6">
           <ProfileForm />
           <PasswordForm />
           <section>

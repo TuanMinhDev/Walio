@@ -19,7 +19,7 @@ export function ThemeScreen({ setting }: { setting: ThemeSetting }) {
         <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-4">
           {THEMES.map(({ key, name }) => (
             <button key={key} type="button" aria-pressed={key === (preview ?? saved)} onClick={() => setPreview(key === saved ? null : key)}
-              className="grid content-start gap-3 rounded-[18px] p-2.5 pb-3.5 text-left inset-ring-[1.5px] inset-ring-line hover:bg-soft aria-pressed:inset-ring-[3px] aria-pressed:inset-ring-primary">
+              className="grid content-start gap-3 rounded-[20px] p-2.5 pb-3.5 text-left inset-ring-[1.5px] inset-ring-line transition-[background-color,box-shadow,translate] hover:-translate-y-0.5 hover:bg-soft hover:shadow-[0_12px_26px_-16px_#0f172a59] aria-pressed:inset-ring-[3px] aria-pressed:inset-ring-primary">
               <ThemeThumbnail theme={key} />
               <span className="flex min-h-[30px] flex-wrap items-center justify-between gap-2 px-1">
                 <b>{name}</b>

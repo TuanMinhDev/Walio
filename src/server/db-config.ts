@@ -1,18 +1,24 @@
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const DEFAULT_DATABASE = "so_thu_chi";
 
+export type DbConfig = ReturnType<typeof parseDbUrl>;
+
 /** Đọc link DB trong DATABASE_URL (.env), dạng mysql://tên:mật-khẩu@máy:cổng/database */
 export function dbConfig() {
   const link = process.env.DATABASE_URL?.trim();
   if (!link) throw new Error("Thiếu DATABASE_URL trong .env. Dán link mysql://... của DB vào đó.");
+  return parseDbUrl(link, "DATABASE_URL trong .env");
+}
 
+/** Đọc một link mysql://. what là tên chỗ chứa link, để báo lỗi cho rõ. */
+export function parseDbUrl(link: string, what = "Link DB") {
   let url: URL;
   try {
-    url = new URL(link);
+    url = new URL(link.trim());
   } catch {
-    throw new Error("DATABASE_URL trong .env không phải một link hợp lệ.");
+    throw new Error(`${what} không phải một link hợp lệ.`);
   }
-  if (url.protocol !== "mysql:") throw new Error("DATABASE_URL phải bắt đầu bằng mysql://");
+  if (url.protocol !== "mysql:") throw new Error(`${what} phải bắt đầu bằng mysql://`);
 
   const host = url.hostname;
   return {
@@ -32,4 +38,10 @@ export function databaseUrl() {
   const auth = `${encodeURIComponent(c.user)}:${encodeURIComponent(c.password)}`;
   const tls = "ssl" in c ? "?sslaccept=strict" : "";
   return `mysql://${auth}@${c.host}:${c.port}/${c.database}${tls}`;
+}
+
+/** Máy chủ và tên database của một link, không có mật khẩu. */
+export function describeDb(link: string) {
+  const c = parseDbUrl(link);
+  return `${c.host}/${c.database}`;
 }

@@ -35,6 +35,13 @@ export function TransactionDetail({ transaction: t, onDeleted }: { transaction: 
         <Line label="Ngày" value={formatDate(t.date)} />
         <Line label="Cách nhập" value={SOURCES[t.source]} />
       </dl>
+      {t.attachmentUrl && (
+        <a href={t.attachmentUrl} target="_blank" rel="noreferrer" className="mt-3 block overflow-hidden rounded-2xl ring-1 ring-line hover:ring-primary">
+          {/* eslint-disable-next-line @next/next/no-img-element -- ảnh trên Cloudinary, đã nhỏ sẵn */}
+          <img src={t.attachmentUrl} alt="Ảnh hóa đơn" loading="lazy" className="max-h-56 w-full bg-soft object-contain" />
+          <span className="block px-3 py-2 text-[14px] font-medium text-primary">Xem ảnh hóa đơn cỡ lớn</span>
+        </a>
+      )}
       <div className="mt-4 flex flex-wrap items-center gap-2.5">
         {asking ? (
           <>

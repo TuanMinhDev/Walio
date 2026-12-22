@@ -21,11 +21,13 @@ export function WalletCard({ wallet, index, big }: Props) {
   const { name: typeName, icon: Icon } = WALLET_TYPES[wallet.type];
   const showType = wallet.name.trim().toLowerCase() !== typeName.toLowerCase();
   return (
-    <div className={cn("relative flex w-full flex-col overflow-hidden rounded-[14px]", TONES[index % TONES.length], big ? "aspect-[1.72] p-4 sm:p-5" : "h-[122px] px-5 py-[18px] shadow-[0_-4px_16px_#1a1a3a1c]")}>
+    <div className={cn("relative flex w-full flex-col overflow-hidden rounded-[18px]", TONES[index % TONES.length], big ? "aspect-[1.72] p-4 shadow-[0_14px_30px_-16px_#0f172a59] transition-transform duration-300 hover:-translate-y-1 sm:p-5" : "h-[122px] px-5 py-[18px] shadow-[0_-6px_18px_#1a1a3a24]")}>
+      {/* Ánh bóng chéo cho thẻ trông như có độ dày. */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,#ffffff38_0%,#ffffff00_42%,#00000000_70%,#0000001a_100%)]" />
       <Rosette className={cn("size-[210px] opacity-25", big ? "-right-[70px] -bottom-[90px]" : "-top-[26px] -right-[46px]")} />
       <Waves className="inset-x-0 bottom-0 h-3/4 w-full opacity-[.18]" />
       <span className="relative flex min-w-0 items-center gap-2.5 text-[15px]">
-        <Icon aria-hidden className="size-5 shrink-0" />
+        <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-current/12 ring-1 ring-current/15"><Icon aria-hidden className="size-[18px]" /></span>
         <span className="truncate">{wallet.name}</span>
         {!big && <b className="tabular ml-auto text-lg whitespace-nowrap">{formatMoney(wallet.balance)}</b>}
       </span>

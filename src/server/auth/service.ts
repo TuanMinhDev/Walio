@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "../db";
+import { ledgerFor } from "../ledger/resolve";
 import { AppError, badRequest, conflict } from "../http/errors";
 import { hashPassword, verifyPassword } from "./password";
 import { clearFailures, isLimited, recordFailure } from "./rate-limit";
@@ -9,33 +10,47 @@ import type { TokenOwner } from "./token";
 // Băm giả để email không tồn tại cũng tốn thời gian như email có thật.
 const dummyHash = hashPassword("khong-dung-de-dang-nhap");
 
-export async function login({ email, password }: LoginInput): Promise<TokenOwner> {
-  if (isLimited(email)) throw new AppError(429, "Sai quá nhiều lần. Bạn thử lại sau 15 phút.");
-  const user = await db.user.findUnique({ where: { email }, select: { id: true, tokenVersion: true, passwordHash: true } });
+/** account có @ là email, không có là tên đăng nhập. */
+export async function login({ account, password }: LoginInput): Promise<TokenOwner> {
+  if (isLimited(account)) throw new AppError(429, "Sai quá nhiều lần. Bạn thử lại sau 15 phút.");
+  const where = account.includes("@") ? { email: account } : { username: account };
+  const user = await db.user.findUnique({ where, select: { id: true, tokenVersion: true, passwordHash: true } });
   const valid = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
   if (!user || !valid) {
-    recordFailure(email);
-    throw new AppError(401, "Email hoặc mật khẩu không đúng");
+    recordFailure(account);
+    throw new AppError(401, "Tài khoản hoặc mật khẩu không đúng");
   }
-  clearFailures(email);
+  clearFailures(account);
   return { id: user.id, tokenVersion: user.tokenVersion };
 }
 
-/** Tạo tài khoản kèm một ví tiền mặt để dùng được ngay. */
-export async function register({ name, email, password }: RegisterInput): Promise<TokenOwner> {
-  const passwordHash = await hashPassword(password);
+/**
+ * Tạo tài khoản ở DB chính, rồi tạo một ví tiền mặt trong sổ của người đó để dùng được ngay.
+ * Email đã được admin gán kho riêng thì ví nằm luôn ở kho riêng.
+ */
+export async function register(input: RegisterInput): Promise<TokenOwner> {
+  const passwordHash = await hashPassword(input.password);
+  const login = input.by === "email" ? { email: input.email } : { username: input.username };
+  let user;
   try {
-    const user = await db.user.create({
-      data: { name, email, passwordHash, wallets: { create: { name: "Tiền mặt", type: "cash" } } },
-      select: { id: true, tokenVersion: true },
+    user = await db.user.create({
+      data: { name: input.name, passwordHash, ...login },
+      select: { id: true, tokenVersion: true, email: true, name: true, timezone: true, currency: true },
     });
-    return user;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw conflict("Email này đã có tài khoản", "email");
+      throw input.by === "email" ? conflict("Email này đã có tài khoản", "email") : conflict("Tên đăng nhập này đã có người dùng", "username");
     }
     throw error;
   }
+  try {
+    const { client } = await ledgerFor(user);
+    await client.wallet.create({ data: { userId: user.id, name: "Tiền mặt", type: "cash" } });
+  } catch (error) {
+    // Tài khoản đã tạo xong. Thiếu ví thì người dùng tự thêm sau, không chặn đăng ký.
+    console.error("Chưa tạo được ví đầu tiên:", error);
+  }
+  return { id: user.id, tokenVersion: user.tokenVersion };
 }
 
 /** Đổi mật khẩu và tăng phiên bản token: JWT trên mọi máy khác hết hiệu lực. */

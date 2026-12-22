@@ -8,10 +8,10 @@ import type { BudgetMonth } from "@/lib/types";
 function Row({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return (
     <li>
-      <Link href="/ngan-sach" className="flex items-center gap-3.5 py-3">
+      <Link href="/ngan-sach" className="group -mx-2.5 flex items-center gap-3.5 rounded-2xl px-2.5 py-3 transition-colors hover:bg-soft">
         {icon}
         <span className="min-w-0 flex-1"><b className="block leading-snug">{title}</b><small className="block text-[13.5px] text-mut">{text}</small></span>
-        <ChevronRight aria-hidden className="size-5 shrink-0 text-mut" />
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-mut transition-transform group-hover:translate-x-0.5" />
       </Link>
     </li>
   );
@@ -26,7 +26,7 @@ export function Attention({ budget }: { budget: BudgetMonth }) {
   return (
     <section>
       <h2>Cần chú ý</h2>
-      <ul className="mt-2 divide-y divide-line">
+      <ul className="mt-2 grid gap-0.5">
         {over.map((i) => (
           <Row key={i.name} icon={<Tile tone="danger"><CircleAlert aria-hidden /></Tile>} title={`${i.name} đã vượt ngân sách`}
             text={`Chi ${formatMoney(i.spent)} trên ${formatMoney(i.limit!)}, vượt ${formatMoney(i.spent - i.limit!)}`} />

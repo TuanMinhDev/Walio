@@ -3,7 +3,9 @@ import type { CurrentUser, DayTotals, TransactionDto, TransactionPage } from "@/
 import { badRequest, notFound } from "@/server/http/errors";
 import { categoryRepo } from "../categories/repo";
 import { walletRepo } from "../wallets/repo";
-import { transactionRepo, type TransactionRow } from "./repo";
+import { ledger } from "@/server/ledger/context";
+import { removeReceipt } from "../cloudinary/service";
+import { transactionRepo, type TransactionOrigin, type TransactionRow } from "./repo";
 import type { TransactionInput, TransactionQuery } from "./schema";
 
 type Owner = Pick<CurrentUser, "id" | "timezone">;
@@ -53,6 +55,16 @@ export async function createTransaction(owner: Owner, input: TransactionInput) {
   return transactionRepo.create(owner.id, input);
 }
 
+/**
+ * Lưu nhiều giao dịch một lần: kiểm hết trước, rồi ghi tất cả hoặc không ghi gì.
+ * origin là hàm thì chỉ chạy sau khi kiểm xong, ví dụ tải ảnh hóa đơn, để dữ liệu sai thì không tải ảnh thừa.
+ */
+export async function createTransactions(owner: Owner, inputs: TransactionInput[], origin: TransactionOrigin | (() => Promise<TransactionOrigin>)) {
+  for (const input of inputs) await assertValid(owner, input);
+  const extra = typeof origin === "function" ? await origin() : origin;
+  return ledger().$transaction(inputs.map((input) => transactionRepo.create(owner.id, input, extra)));
+}
+
 export async function updateTransaction(owner: Owner, id: number, input: TransactionInput) {
   const current = await getTransaction(owner.id, id);
   await assertValid(owner, input, [current.wallet.id, ...(current.toWallet ? [current.toWallet.id] : [])]);
@@ -60,6 +72,8 @@ export async function updateTransaction(owner: Owner, id: number, input: Transac
 }
 
 export async function removeTransaction(userId: number, id: number) {
+  const current = await transactionRepo.find(userId, id);
   const { count } = await transactionRepo.remove(userId, id);
   if (!count) throw notFound("giao dịch");
+  if (current?.attachmentUrl) await removeReceipt(current.attachmentUrl);
 }
