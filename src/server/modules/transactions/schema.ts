@@ -18,7 +18,7 @@ export const transactionSchema = z.discriminatedUnion("type", [
   z
     .object({ type: z.literal("transfer"), amount, date, note, walletId, toWalletId: z.number("Chọn ví nhận").int().positive() })
     .refine((t) => t.walletId !== t.toWalletId, { message: "Hai ví phải khác nhau", path: ["toWalletId"] }),
-]);
+], { error: "Chọn loại giao dịch" });
 
 const optionalId = z.preprocess((v) => (v === "" || v === undefined ? undefined : Number(v)), id.optional());
 export const transactionQuerySchema = z.object({

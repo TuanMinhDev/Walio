@@ -1,0 +1,202 @@
+import type { Prisma, PrismaClient, UserStore } from "@/generated/prisma/client";
+import type { AccountDetail, AccountDto, ImageMoveSummary, MoveSummary } from "@/lib/types";
+import { db } from "@/server/db";
+import { describeDb } from "@/server/db-config";
+import { AppError, badRequest, notFound } from "@/server/http/errors";
+import { dropClient, sameDatabase } from "@/server/ledger/clients";
+import type { CloudCreds } from "@/server/ledger/context";
+import { moveLedger } from "@/server/ledger/move";
+import { forgetPrepared } from "@/server/ledger/prepare";
+import { openStoreDb, storeCloud, storeDbUrl } from "@/server/ledger/resolve";
+import { seal } from "@/server/secrets";
+import type { AddKeyInput } from "../ai/schema";
+import { addKey, keyState, keysOf } from "../ai/keys";
+import { checkCloud, sharedCloud } from "../cloudinary/service";
+import { checkDbUrl, ensureDatabase } from "./database";
+import { moveImages } from "./images";
+import type { SetDatabaseInput, SetImagesInput } from "./schema";
+
+const memberSelect = {
+  id: true, name: true, email: true, username: true, role: true, timezone: true, currency: true, createdAt: true, store: true,
+} satisfies Prisma.UserSelect;
+type Member = Prisma.UserGetPayload<{ select: typeof memberSelect }>;
+type StoreFields = Pick<UserStore, "dbUrl" | "dbLabel" | "cloudName" | "cloudKey" | "cloudSecret" | "note">;
+
+/** Tài khoản người dùng. Admin không có sổ nên không gán kho. */
+async function member(id: number): Promise<Member> {
+  const user = await db.user.findUnique({ where: { id }, select: memberSelect });
+  if (!user || user.role === "admin") throw notFound("tài khoản");
+  return user;
+}
+
+function toDto(user: Member, ai: AccountDto["ai"], sharedName: string | null): AccountDto {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    username: user.username,
+    createdAt: user.createdAt.toISOString(),
+    db: { label: user.store?.dbUrl ? user.store.dbLabel : null },
+    images: { name: user.store?.cloudName ?? null, sharedName },
+    ai,
+    note: user.store?.note ?? "",
+  };
+}
+
+export async function listAccounts(): Promise<AccountDto[]> {
+  const [users, keys, shared] = await Promise.all([
+    db.user.findMany({ where: { role: "user" }, select: memberSelect, orderBy: { id: "asc" } }),
+    db.aiKey.findMany({ where: { ownerId: { not: null } }, select: { ownerId: true, isActive: true, status: true, cooldownUntil: true } }),
+    sharedCloud(),
+  ]);
+  return users.map((u) => {
+    const own = keys.filter((k) => k.ownerId === u.id);
+    return toDto(u, { own: own.length, ready: own.filter((k) => keyState(k) === "ready").length }, shared?.cloudName ?? null);
+  });
+}
+
+/** DB đang chứa sổ của tài khoản: DB riêng nếu có, không thì DB chung. */
+async function ledgerClient(user: Member): Promise<{ url: string | null; client: PrismaClient }> {
+  const url = user.store ? storeDbUrl(user.store) : null;
+  return { url, client: url ? await openStoreDb(url, user) : db };
+}
+
+export async function getAccount(id: number): Promise<AccountDetail> {
+  const user = await member(id);
+  const [keys, shared] = await Promise.all([keysOf(id), sharedCloud()]);
+  let usage: AccountDetail["usage"] = null;
+  let usageError: string | null = null;
+  try {
+    const { client } = await ledgerClient(user);
+    const where = { userId: id };
+    const [wallets, transactions, photos, debts] = await Promise.all([
+      client.wallet.count({ where }),
+      client.transaction.count({ where }),
+      client.transaction.count({ where: { ...where, attachmentUrl: { not: null } } }),
+      client.debt.count({ where }),
+    ]);
+    usage = { wallets, transactions, photos, debts };
+  } catch (error) {
+    usageError = error instanceof AppError ? error.message : "Chưa đọc được sổ của tài khoản này";
+  }
+  const ai = { own: keys.length, ready: keys.filter((k) => k.state === "ready").length };
+  return { ...toDto(user, ai, shared?.cloudName ?? null), keys, usage, usageError, cloudKey: user.store?.cloudKey ?? null };
+}
+
+/** Ghi nơi lưu của tài khoản. Không còn gì riêng (DB, Cloudinary, ghi chú) thì xóa dòng, tài khoản dùng toàn bộ thứ chung. */
+async function saveStore(user: Member, adminId: number, patch: Partial<StoreFields>) {
+  const current: StoreFields = user.store ?? { dbUrl: null, dbLabel: null, cloudName: null, cloudKey: null, cloudSecret: null, note: "" };
+  const next: StoreFields = {
+    dbUrl: current.dbUrl, dbLabel: current.dbLabel, cloudName: current.cloudName, cloudKey: current.cloudKey, cloudSecret: current.cloudSecret, note: current.note,
+    ...patch,
+  };
+  if (!next.dbUrl && !next.cloudName && !next.note) {
+    await db.userStore.deleteMany({ where: { userId: user.id } });
+    return;
+  }
+  await db.userStore.upsert({ where: { userId: user.id }, create: { userId: user.id, createdById: adminId, ...next }, update: next });
+}
+
+/**
+ * Đổi DB chứa sổ của một tài khoản: DB chung sang DB riêng, DB riêng sang DB riêng khác, hoặc về DB chung.
+ * Dựng bảng ở DB mới, chép sổ sang, đếm lại đủ mới xóa ở DB cũ, rồi mới ghi lựa chọn mới.
+ * Ghi lựa chọn lỗi thì đưa sổ về chỗ cũ. leaveOld: không chép, tài khoản bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.
+ */
+export async function setDatabase(adminId: number, id: number, input: SetDatabaseInput): Promise<{ account: AccountDetail; moved: MoveSummary | null }> {
+  const user = await member(id);
+  const target = input.dbUrl || null;
+  if (target) {
+    checkDbUrl(target);
+    if (sameDatabase(target, process.env.DATABASE_URL ?? "")) throw badRequest("Đây là DB chung trong .env. Muốn đưa sổ về DB chung thì bấm Về DB chung.", "dbUrl");
+  }
+  let currentUrl: string | null = null;
+  try {
+    currentUrl = user.store ? storeDbUrl(user.store) : null;
+  } catch (error) {
+    // Link cũ không giải mã được: chỉ cho đổi khi chấp nhận để dữ liệu cũ lại.
+    if (!input.leaveOld) throw error;
+  }
+  const hasOwnDb = Boolean(user.store?.dbUrl);
+  if (target ? currentUrl !== null && sameDatabase(currentUrl, target) : !hasOwnDb) {
+    throw badRequest(target ? "Tài khoản này đang dùng đúng DB này rồi" : "Tài khoản này đang dùng DB chung rồi", target ? "dbUrl" : undefined);
+  }
+
+  let to: PrismaClient = db;
+  if (target) {
+    await ensureDatabase(target);
+    try {
+      to = await openStoreDb(target, user);
+    } catch {
+      forgetPrepared(target);
+      await dropClient(target);
+      throw badRequest("Chưa dựng được kho trong DB này. Kiểm tra link và quyền tạo bảng của tài khoản DB.", "dbUrl");
+    }
+  }
+
+  let from: PrismaClient | null = null;
+  let moved: MoveSummary | null = null;
+  if (!input.leaveOld) {
+    const source = currentUrl ? await openStoreDb(currentUrl, user) : db;
+    from = source;
+    moved = await moveLedger(user.id, source, to);
+  } else if (!(await to.wallet.count({ where: { userId: user.id } }))) {
+    // Bắt đầu sổ mới thì có sẵn ví tiền mặt như lúc đăng ký.
+    await to.wallet.create({ data: { userId: user.id, name: "Tiền mặt", type: "cash" } });
+  }
+  try {
+    await saveStore(user, adminId, { dbUrl: target ? seal(target) : null, dbLabel: target ? describeDb(target) : null });
+  } catch (error) {
+    const source = from;
+    if (source && moved) await moveLedger(user.id, to, source).catch((back) => console.error("Chưa đưa được sổ về chỗ cũ:", back));
+    throw error;
+  }
+  if (currentUrl) {
+    forgetPrepared(currentUrl);
+    await dropClient(currentUrl);
+  }
+  return { account: await getAccount(id), moved };
+}
+
+/**
+ * Đổi Cloudinary lưu ảnh của một tài khoản: sang Cloudinary riêng, riêng khác, hoặc về Cloudinary chung.
+ * Ảnh đang có được chép sang Cloudinary mới rồi mới xóa ở chỗ cũ (xem moveImages). Lỗi thì không đổi gì.
+ */
+export async function setImages(adminId: number, id: number, input: SetImagesInput): Promise<{ account: AccountDetail; images: ImageMoveSummary }> {
+  const user = await member(id);
+  const own = user.store ? storeCloud(user.store) : null;
+  const shared = await sharedCloud();
+  let next: CloudCreds | null = null;
+  if ("shared" in input) {
+    if (!user.store?.cloudName) throw badRequest("Tài khoản này đang dùng Cloudinary chung rồi");
+  } else {
+    next = await checkCloud(input, own);
+  }
+  const fields = next
+    ? { cloudName: next.cloudName, cloudKey: next.apiKey, cloudSecret: seal(next.apiSecret) }
+    : { cloudName: null, cloudKey: null, cloudSecret: null };
+  const commit = () => saveStore(user, adminId, fields);
+  const { client } = await ledgerClient(user);
+  const target = next ?? shared;
+  if (!target) {
+    if (await client.transaction.count({ where: { userId: id, attachmentUrl: { not: null } } })) {
+      throw badRequest("Chưa có Cloudinary chung để nhận ảnh. Nhập Cloudinary chung ở mục Khóa AI và ảnh trước.");
+    }
+    await commit();
+    return { account: await getAccount(id), images: { moved: 0, kept: 0, leftBehind: 0 } };
+  }
+  const known = [own, shared].filter((c): c is CloudCreds => c !== null);
+  const images = await moveImages(client, id, target, known, commit);
+  return { account: await getAccount(id), images };
+}
+
+export async function setAccountNote(adminId: number, id: number, note: string) {
+  await saveStore(await member(id), adminId, { note });
+  return getAccount(id);
+}
+
+/** Thêm khóa vào nhóm khóa riêng của tài khoản. Từ khóa đầu tiên, tài khoản này chỉ dùng nhóm riêng. */
+export async function addAccountKey(adminId: number, id: number, input: AddKeyInput) {
+  await member(id);
+  await addKey(adminId, input, id);
+  return getAccount(id);
+}

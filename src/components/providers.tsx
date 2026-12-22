@@ -1,4 +1,5 @@
 "use client";
+import { MotionConfig } from "motion/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
@@ -21,9 +22,12 @@ export function Providers({ theme, children }: { theme: ThemeKey; children: Reac
   const [client] = useState(createClient);
   return (
     <QueryClientProvider client={client}>
-      <ToastProvider>
-        <ThemeProvider initial={theme}>{children}</ThemeProvider>
-      </ToastProvider>
+      {/* Máy bật "giảm chuyển động" thì Motion bỏ các chuyển động trượt, phóng. */}
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <ThemeProvider initial={theme}>{children}</ThemeProvider>
+        </ToastProvider>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

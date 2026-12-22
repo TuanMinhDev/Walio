@@ -26,6 +26,31 @@ export type TransactionDto = {
   /** Ảnh hóa đơn trên Cloudinary. */
   attachmentUrl: string | null;
 };
+/** borrowed: tôi nợ người khác. lent: người khác nợ tôi. */
+export type DebtDirection = "borrowed" | "lent";
+/** wallet rỗng là lần trả chỉ ghi sổ, không đổi số dư ví nào. */
+export type DebtPaymentDto = { id: number; amount: number; date: string; note: string; wallet: { id: number; name: string } | null };
+export type DebtDto = {
+  id: number;
+  direction: DebtDirection;
+  person: string;
+  note: string;
+  amount: number;
+  paid: number;
+  remaining: number;
+  startDate: string;
+  dueDate: string | null;
+  /** Ví nhận tiền lúc vay, hoặc ví đưa tiền lúc cho vay. */
+  wallet: { id: number; name: string } | null;
+  isSettled: boolean;
+  /** Chưa trả xong mà đã qua ngày hẹn. */
+  isOverdue: boolean;
+  /** Lần trả mới nhất trước. */
+  payments: DebtPaymentDto[];
+};
+/** borrowed, lent: tổng số còn lại của mỗi chiều. */
+export type DebtList = { borrowed: number; lent: number; items: DebtDto[] };
+
 export type DayTotals = Record<string, { income: number; expense: number }>;
 export type TransactionPage = { items: TransactionDto[]; dayTotals: DayTotals; total: number; nextCursor: number | null };
 
@@ -102,14 +127,29 @@ export type AiSettings = { keys: AiKeyDto[]; model: string; defaultModel: string
 export type AiModelOption = { id: string; name: string };
 export type CloudSetting = { cloudName: string; apiKey: string; hasSecret: boolean } | null;
 
-export type StoreDto = {
+/** Một tài khoản người dùng ở màn quản trị: sổ, ảnh và khóa AI của họ đang ở đâu. */
+export type AccountDto = {
   id: number;
-  email: string;
-  dbLabel: string;
-  cloudName: string | null;
-  note: string;
-  /** Tài khoản có email này đã đăng ký chưa. */
-  accountName: string | null;
+  name: string;
+  email: string | null;
+  username: string | null;
   createdAt: string;
+  /** label: máy chủ và tên database riêng; null là sổ ở DB chung. */
+  db: { label: string | null };
+  /** name: cloud name riêng; null là dùng Cloudinary chung (sharedName, có thể chưa có). */
+  images: { name: string | null; sharedName: string | null };
+  /** own: số khóa AI riêng, 0 là dùng nhóm khóa chung; ready: số khóa riêng dùng được ngay. */
+  ai: { own: number; ready: number };
+  note: string;
 };
-export type MoveSummary = { wallets: number; categories: number; transactions: number; budgets: number };
+export type AccountUsage = { wallets: number; transactions: number; photos: number; debts: number };
+/** usage rỗng khi chưa đọc được sổ (DB riêng hỏng), lý do ở usageError. cloudKey: API key của Cloudinary riêng, để điền sẵn. */
+export type AccountDetail = AccountDto & { keys: AiKeyDto[]; usage: AccountUsage | null; usageError: string | null; cloudKey: string | null };
+/** moved: ảnh đã chép sang Cloudinary mới; kept: ảnh không cần chuyển; leftBehind: ảnh cũ chưa xóa được ở Cloudinary cũ. */
+export type ImageMoveSummary = { moved: number; kept: number; leftBehind: number };
+export type MoveSummary = { wallets: number; categories: number; transactions: number; budgets: number; debts: number };
+
+/** Ảnh gắn với một giao dịch. receipt: ảnh hóa đơn do AI đọc; moment: ảnh món mua chụp nhanh. */
+export type PhotoDto = TransactionDto & { kind: "receipt" | "moment"; thumb: string; large: string };
+/** Ảnh của một tháng, gom theo ngày, ngày mới nhất trước. spent: tổng chi của các khoản có ảnh. */
+export type PhotoMonth = { month: string; count: number; spent: number; days: { date: string; photos: PhotoDto[] }[] };

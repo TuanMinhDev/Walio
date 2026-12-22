@@ -61,8 +61,14 @@ model User {
   transactions Transaction[]
   budgets      Budget[]
   settings     AppSetting[]
-  aiKeys       AiKey[]
-  userStores   UserStore[]
+  /// Khóa AI admin đã thêm, và khóa AI riêng của tài khoản này.
+  aiKeys       AiKey[]     @relation("keyCreator")
+  ownAiKeys    AiKey[]     @relation("keyOwner")
+  /// Kho admin đã gán cho người khác, và kho riêng của tài khoản này.
+  userStores   UserStore[] @relation("storeCreator")
+  store        UserStore?  @relation("storeOwner")
+  debts        Debt[]
+  debtPayments DebtPayment[]
 
   @@map("users")
 }
@@ -83,6 +89,8 @@ model Wallet {
   user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactions Transaction[] @relation("fromWallet")
   incoming     Transaction[] @relation("toWallet")
+  debts        Debt[]
+  debtPayments DebtPayment[]
 
   @@index([userId])
   @@map("wallets")
@@ -189,20 +197,26 @@ model AiKey {
   createdById   Int?        @map("created_by_id")
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")
-  createdBy     User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  /// Trống: khóa chung cho mọi tài khoản chưa có khóa riêng. Có: chỉ tài khoản này dùng.
+  ownerId       Int?        @map("owner_id")
+  createdBy     User?       @relation("keyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  owner         User?       @relation("keyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([createdById])
+  @@index([ownerId])
   @@map("ai_keys")
 }
 
 /// Kho riêng admin gán cho một email: DB MySQL và Cloudinary của người đó.
 /// Gán trước khi người đó đăng ký cũng được. dbUrl và cloudSecret được mã hóa như AiKey.secret.
+/// Nơi lưu của một tài khoản. Trống DB thì sổ ở DB chung, trống Cloudinary thì ảnh ở Cloudinary chung.
 model UserStore {
   id          Int      @id @default(autoincrement())
-  email       String   @unique @db.VarChar(191)
-  dbUrl       String   @map("db_url") @db.Text
+  userId      Int      @unique @map("user_id")
+  /// Link DB riêng đã mã hóa.
+  dbUrl       String?  @map("db_url") @db.Text
   /// Máy chủ và tên database, không có mật khẩu, để hiện cho admin.
-  dbLabel     String   @map("db_label") @db.VarChar(255)
+  dbLabel     String?  @map("db_label") @db.VarChar(255)
   cloudName   String?  @map("cloud_name") @db.VarChar(100)
   cloudKey    String?  @map("cloud_key") @db.VarChar(100)
   cloudSecret String?  @map("cloud_secret") @db.Text
@@ -210,8 +224,62 @@ model UserStore {
   createdById Int?     @map("created_by_id")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
-  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  user        User     @relation("storeOwner", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy   User?    @relation("storeCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([createdById])
   @@map("user_stores")
+}
+
+enum DebtDirection {
+  /// Tôi nợ người khác.
+  borrowed
+  /// Người khác nợ tôi.
+  lent
+}
+
+/// Một khoản nợ. Không có cột "còn lại": số còn lại luôn tính từ amount trừ các lần trả.
+/// walletId có giá trị thì tiền lúc vay đã vào ví (borrowed) hoặc lúc cho vay đã rời ví (lent).
+/// Xóa ví đang gắn khoản nợ bị chặn ở service. Khóa ngoại để SET NULL cho việc xóa cả tài khoản không vướng thứ tự.
+model Debt {
+  id        Int           @id @default(autoincrement())
+  userId    Int           @map("user_id")
+  direction DebtDirection
+  person    String        @db.VarChar(80)
+  amount    BigInt
+  startDate DateTime      @map("start_date") @db.Date
+  dueDate   DateTime?     @map("due_date") @db.Date
+  walletId  Int?          @map("wallet_id")
+  note      String        @default("") @db.VarChar(255)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wallet   Wallet?       @relation(fields: [walletId], references: [id], onDelete: SetNull)
+  payments DebtPayment[]
+
+  @@index([userId, direction])
+  @@index([walletId])
+  @@map("debts")
+}
+
+/// Một lần trả của khoản nợ. walletId có giá trị thì tiền rời ví (borrowed) hoặc vào ví (lent).
+model DebtPayment {
+  id          Int      @id @default(autoincrement())
+  debtId      Int      @map("debt_id")
+  userId      Int      @map("user_id")
+  amount      BigInt
+  paymentDate DateTime @map("payment_date") @db.Date
+  walletId    Int?     @map("wallet_id")
+  note        String   @default("") @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  debt   Debt    @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wallet Wallet? @relation(fields: [walletId], references: [id], onDelete: SetNull)
+
+  @@index([debtId])
+  @@index([userId])
+  @@index([walletId])
+  @@map("debt_payments")
 }

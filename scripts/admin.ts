@@ -55,7 +55,8 @@ async function main() {
     await db.user.update({ where: { id: existing.id }, data: { role: "admin", passwordHash, tokenVersion: { increment: 1 } } });
     console.log(`Đã đặt ${label} làm admin và đổi mật khẩu.`);
   } else {
-    await db.user.create({ data: { ...who, name: "Quản trị", role: "admin", passwordHash, wallets: { create: { name: "Tiền mặt", type: "cash" } } } });
+    // Admin chỉ quản lý hệ thống, không có sổ thu chi nên không tạo ví.
+    await db.user.create({ data: { ...who, name: "Quản trị", role: "admin", passwordHash } });
     console.log(`Đã tạo admin ${label}.`);
   }
 }

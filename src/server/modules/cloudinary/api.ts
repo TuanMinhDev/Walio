@@ -34,8 +34,11 @@ export async function ping({ cloudName, apiKey, apiSecret }: CloudCreds) {
   await call(`${API}/${encodeURIComponent(cloudName)}/ping`, { headers: { Authorization: `Basic ${auth}` } });
 }
 
-/** Tải ảnh lên, Cloudinary tự đặt tên ngẫu nhiên. Trả về link https của ảnh. */
-export async function uploadImage(creds: CloudCreds, image: Blob, folder: string): Promise<string> {
+/**
+ * Tải ảnh lên, Cloudinary tự đặt tên ngẫu nhiên. Trả về link https của ảnh.
+ * image là link https thì Cloudinary tự tải ảnh từ link đó về, dùng khi chép ảnh sang Cloudinary khác.
+ */
+export async function uploadImage(creds: CloudCreds, image: Blob | string, folder: string): Promise<string> {
   const params = { folder, timestamp: String(Math.floor(Date.now() / 1000)) };
   const form = new FormData();
   form.set("file", image);
@@ -51,6 +54,15 @@ export async function uploadImage(creds: CloudCreds, image: Blob, folder: string
 export function parseImageUrl(url: string) {
   const match = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/image\/upload\/(?:v\d+\/)?(.+)\.[a-z0-9]+$/i.exec(url);
   return match ? { cloudName: match[1], publicId: decodeURIComponent(match[2]) } : null;
+}
+
+/**
+ * Link của cùng ảnh nhưng đã đổi cỡ, ví dụ "c_fill,w_240,h_240" cho ảnh nhỏ vuông. Cloudinary tạo bản này khi có người
+ * xem lần đầu rồi lưu đệm, không tốn chỗ lưu. q_auto, f_auto: tự chọn chất lượng và định dạng nhẹ nhất cho trình duyệt.
+ * Link không phải của Cloudinary thì giữ nguyên.
+ */
+export function imageVariant(url: string, transform: string) {
+  return url.replace(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)/, `$1${transform},q_auto,f_auto/`);
 }
 
 export async function destroyImage(creds: CloudCreds, publicId: string) {

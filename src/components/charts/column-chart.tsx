@@ -7,12 +7,12 @@ import { ChartTooltip } from "./tooltip";
 import { useWidth } from "./use-width";
 
 const PAD = { left: 40, right: 4, top: 22, bottom: 26 };
-const MAX_BAR = 24;
+const MAX_BAR = 18;
 
 /** Cột bo tròn ở đầu, chân cột nằm sát trục. */
 function bar(x: number, width: number, top: number, base: number) {
   const height = base - top;
-  const r = Math.min(4, height, width / 2);
+  const r = Math.min(7, height, width / 2);
   return height <= 0 ? "" : `M${x} ${base}V${top + r}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}V${base}Z`;
 }
 

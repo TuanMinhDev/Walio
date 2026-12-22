@@ -63,18 +63,30 @@ export async function cloudForCurrent() {
   return currentLedger().cloud ?? (await sharedCloud());
 }
 
-export async function uploadReceipt(userId: number, image: Blob) {
+/** receipt: ảnh hóa đơn, lưu được giao dịch không kèm ảnh. moment: ảnh món mua, không có ảnh thì không lưu. */
+type PhotoKind = "receipt" | "moment";
+const FOLDER: Record<PhotoKind, string> = { receipt: "hoa-don", moment: "anh" };
+const WITHOUT_IMAGE: Record<PhotoKind, string> = {
+  receipt: " Bỏ chọn lưu kèm ảnh để lưu giao dịch không kèm ảnh.",
+  moment: " Bạn thử lại sau.",
+};
+
+export async function uploadPhoto(userId: number, image: Blob, kind: PhotoKind) {
   const cloud = await cloudForCurrent();
-  if (!cloud) throw badRequest("Chưa có Cloudinary để lưu ảnh. Bỏ chọn lưu kèm ảnh, hoặc nhờ admin nhập Cloudinary.");
+  if (!cloud) {
+    throw badRequest(kind === "receipt" ? "Chưa có Cloudinary để lưu ảnh. Bỏ chọn lưu kèm ảnh, hoặc nhờ admin nhập Cloudinary." : "Chưa có Cloudinary để lưu ảnh, nhờ admin nhập Cloudinary.");
+  }
   try {
-    return await uploadImage(cloud, image, `so-thu-chi/hoa-don/u${userId}`);
+    return await uploadImage(cloud, image, `so-thu-chi/${FOLDER[kind]}/u${userId}`);
   } catch (error) {
     const reason = error instanceof CloudError ? error.message : "lỗi không rõ";
-    throw new AppError(502, `Chưa lưu được ảnh lên Cloudinary (${reason}). Bỏ chọn lưu kèm ảnh để lưu giao dịch không kèm ảnh.`);
+    throw new AppError(502, `Chưa lưu được ảnh lên Cloudinary (${reason}).${WITHOUT_IMAGE[kind]}`);
   }
 }
 
-/** Xóa ảnh hóa đơn khi xóa giao dịch. Lỗi thì chỉ ghi lại, không chặn việc xóa giao dịch. */
+export const uploadReceipt = (userId: number, image: Blob) => uploadPhoto(userId, image, "receipt");
+
+/** Xóa ảnh (hóa đơn hoặc món mua) khi xóa giao dịch hoặc bỏ ảnh. Lỗi thì chỉ ghi lại, không chặn việc xóa giao dịch. */
 export async function removeReceipt(url: string) {
   const parsed = parseImageUrl(url);
   if (!parsed) return;

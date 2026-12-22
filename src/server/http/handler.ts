@@ -10,7 +10,8 @@ import { AppError, badRequest, forbidden, unauthorized } from "./errors";
 type Schemas<B, Q> = { body?: ZodType<B>; query?: ZodType<Q> };
 type Context<U, B, Q> = { req: NextRequest; user: U; body: B; query: Q; params: Record<string, string> };
 type RouteArgs = { params: Promise<Record<string, string | string[] | undefined>> };
-type Access = "public" | "user" | "admin";
+/** public: ai cũng gọi được. account: mọi tài khoản đã đăng nhập (hồ sơ, mật khẩu). user: người có sổ thu chi, admin không có. admin: quản trị. */
+type Access = "public" | "account" | "user" | "admin";
 
 function parse<T>(schema: ZodType<T>, data: unknown): T {
   const result = schema.safeParse(data);
@@ -34,6 +35,17 @@ export async function readForm(req: NextRequest) {
   } catch {
     throw badRequest("Dữ liệu gửi lên không đúng định dạng");
   }
+}
+
+/** Phần JSON trong form có tệp: form gửi "data" là chuỗi JSON, kiểm bằng schema như body thường. */
+export function formJson<T>(form: FormData, schema: ZodType<T>, name = "data"): T {
+  let json: unknown;
+  try {
+    json = JSON.parse(String(form.get(name) ?? ""));
+  } catch {
+    throw badRequest("Dữ liệu gửi lên không đúng định dạng");
+  }
+  return parse(schema, json);
 }
 
 async function readJson(req: NextRequest) {
@@ -60,13 +72,14 @@ function build<U, B, Q>(access: Access, schemas: Schemas<B, Q>, run: (ctx: Conte
       const user = access === "public" ? null : await getCurrentUser();
       if (access !== "public" && !user) throw unauthorized();
       if (access === "admin" && user?.role !== "admin") throw forbidden();
+      if (access === "user" && user?.role === "admin") throw new AppError(403, "Tài khoản quản trị chỉ quản lý hệ thống, không có sổ thu chi");
 
       const query = schemas.query ? parse(schemas.query, Object.fromEntries(req.nextUrl.searchParams)) : undefined;
       const body = schemas.body ? parse(schemas.body, await readJson(req)) : undefined;
       const params = (await args.params) as Record<string, string>;
       const exec = () => run({ req, user: user as U, body: body as B, query: query as Q, params });
-      // Người đã đăng nhập đọc ghi sổ ở kho của mình: kho riêng admin gán, hoặc DB trong .env.
-      const result = user ? await withLedger(await ledgerFor(user), exec) : await exec();
+      // Người dùng đọc ghi sổ ở kho của mình: kho riêng admin gán, hoặc DB trong .env. Admin không có sổ.
+      const result = access === "user" && user ? await withLedger(await ledgerFor(user), exec) : await exec();
       return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (error) {
       return toResponse(error);
@@ -76,6 +89,9 @@ function build<U, B, Q>(access: Access, schemas: Schemas<B, Q>, run: (ctx: Conte
 
 type Run<U, B, Q> = (ctx: Context<U, B, Q>) => Promise<unknown>;
 export const publicApi = <B, Q>(s: Schemas<B, Q>, run: Run<null, B, Q>) => build("public", s, run);
+/** Mọi tài khoản đã đăng nhập, kể cả admin: hồ sơ, mật khẩu. Không mở sổ. */
+export const accountApi = <B, Q>(s: Schemas<B, Q>, run: Run<CurrentUser, B, Q>) => build("account", s, run);
+/** Người có sổ thu chi. Admin bị từ chối. Lệnh chạy trong kho của người gọi. */
 export const userApi = <B, Q>(s: Schemas<B, Q>, run: Run<CurrentUser, B, Q>) => build("user", s, run);
 export const adminApi = <B, Q>(s: Schemas<B, Q>, run: Run<CurrentUser, B, Q>) => build("admin", s, run);
 

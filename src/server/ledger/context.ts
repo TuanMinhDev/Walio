@@ -7,11 +7,12 @@ export type CloudCreds = { cloudName: string; apiKey: string; apiSecret: string 
 
 /**
  * Sổ của người đang gọi API: DB chứa ví, danh mục, giao dịch, ngân sách của họ.
- * storeId rỗng là sổ nằm ở DB trong .env. cloud là Cloudinary riêng của kho, rỗng thì dùng Cloudinary chung.
+ * storeId rỗng là sổ nằm ở DB trong .env. cloud là Cloudinary riêng, rỗng thì dùng Cloudinary chung.
+ * keyOwner: tài khoản có nhóm khóa AI riêng thì là id của họ, rỗng thì dùng nhóm khóa chung.
  */
-export type Ledger = { client: PrismaClient; storeId: number | null; cloud: CloudCreds | null };
+export type Ledger = { client: PrismaClient; storeId: number | null; cloud: CloudCreds | null; keyOwner: number | null };
 
-export const MAIN_LEDGER: Ledger = { client: db, storeId: null, cloud: null };
+export const MAIN_LEDGER: Ledger = { client: db, storeId: null, cloud: null, keyOwner: null };
 
 const storage = new AsyncLocalStorage<Ledger>();
 

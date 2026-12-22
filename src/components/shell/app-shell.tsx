@@ -11,7 +11,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
     <UserProvider user={user}>
       <PatternDefs />
       <SideNav />
-      <main className="flex min-h-dvh flex-col lg:ml-64">{children}</main>
+      <main className="flex min-h-dvh flex-col md:ml-[88px] xl:ml-64">{children}</main>
       <TabBar />
       {user.role === "admin" && <PreviewBar />}
     </UserProvider>

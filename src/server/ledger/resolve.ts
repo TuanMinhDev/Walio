@@ -9,7 +9,7 @@ import { prepareLedger } from "./prepare";
 
 type Owner = Pick<CurrentUser, "id" | "email" | "name" | "timezone" | "currency">;
 
-/** Cloudinary riêng của kho, đủ ba thông tin mới tính. */
+/** Cloudinary riêng của tài khoản, đủ ba thông tin mới tính. */
 export function storeCloud(store: Pick<UserStore, "cloudName" | "cloudKey" | "cloudSecret">): CloudCreds | null {
   if (!store.cloudName || !store.cloudKey || !store.cloudSecret) return null;
   const apiSecret = unseal(store.cloudSecret);
@@ -17,25 +17,38 @@ export function storeCloud(store: Pick<UserStore, "cloudName" | "cloudKey" | "cl
 }
 
 const unreachable = () =>
-  new AppError(503, "Chưa vào được kho dữ liệu riêng của tài khoản này. Bạn báo admin kiểm tra link DB trong mục Kho dữ liệu.");
+  new AppError(503, "Chưa vào được kho dữ liệu riêng của tài khoản này. Bạn báo admin kiểm tra link DB trong mục Tài khoản.");
 
-/** Mở sổ của một kho riêng đã gán. Không vào được thì báo lỗi, không bao giờ ghi nhầm sang DB chung. */
-export async function openStore(store: UserStore, owner: Owner): Promise<Ledger> {
+/** Link DB riêng đã giải mã. Không giải mã được (JWT_SECRET đã đổi) thì báo lỗi, không bao giờ ghi nhầm sang DB chung. */
+export function storeDbUrl(store: Pick<UserStore, "dbUrl">) {
+  if (!store.dbUrl) return null;
   const url = unseal(store.dbUrl);
-  if (!url) throw new AppError(503, "Không giải mã được link DB riêng, có thể JWT_SECRET đã đổi. Báo admin nhập lại link trong mục Kho dữ liệu.");
+  if (!url) throw new AppError(503, "Không giải mã được link DB riêng, có thể JWT_SECRET đã đổi. Báo admin nhập lại link trong mục Tài khoản.");
+  return url;
+}
+
+/** Mở DB riêng của một tài khoản. Không vào được thì báo lỗi, không ghi sang DB chung. */
+export async function openStoreDb(url: string, owner: Owner) {
   const client = clientFor(url);
   try {
     await prepareLedger(client, url, owner);
   } catch (error) {
-    console.error(`Kho riêng ${store.dbLabel}:`, error);
+    console.error("Kho riêng:", error);
     throw unreachable();
   }
-  return { client, storeId: store.id, cloud: storeCloud(store) };
+  return client;
 }
 
-/** Sổ của một người: kho riêng nếu admin đã gán cho email của họ, không thì DB trong .env. */
+/**
+ * Sổ của một người: DB riêng, Cloudinary riêng và nhóm khóa AI riêng nếu admin đã gán cho tài khoản này,
+ * thiếu thứ nào thì dùng thứ chung (DB trong .env, Cloudinary chung, khóa chung).
+ */
 export async function ledgerFor(owner: Owner): Promise<Ledger> {
-  if (!owner.email) return MAIN_LEDGER;
-  const store = await db.userStore.findUnique({ where: { email: owner.email } });
-  return store ? openStore(store, owner) : MAIN_LEDGER;
+  const row = await db.user.findUnique({ where: { id: owner.id }, select: { store: true, _count: { select: { ownAiKeys: true } } } });
+  const keyOwner = row?._count.ownAiKeys ? owner.id : null;
+  const store = row?.store;
+  if (!store) return { ...MAIN_LEDGER, keyOwner };
+  const url = storeDbUrl(store);
+  const client = url ? await openStoreDb(url, owner) : db;
+  return { client, storeId: url ? store.id : null, cloud: storeCloud(store), keyOwner };
 }

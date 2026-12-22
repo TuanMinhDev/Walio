@@ -25,4 +25,21 @@ export const walletRepo = {
     ]);
     return { from, to };
   },
+
+  countDebtLinks: async (userId: number, id: number) =>
+    (await ledger().debt.count({ where: { userId, walletId: id } })) + (await ledger().debtPayment.count({ where: { userId, walletId: id } })),
+
+  /**
+   * Tiền nợ đi qua từng ví. opened: tiền lúc ghi khoản nợ. paidBack: các lần trả của khoản tôi nợ.
+   * collected: các lần người khác trả cho tôi.
+   */
+  async debtFlows(userId: number) {
+    const linked = { userId, walletId: { not: null } };
+    const [opened, paidBack, collected] = await Promise.all([
+      ledger().debt.groupBy({ by: ["walletId", "direction"], where: linked, _sum: { amount: true } }),
+      ledger().debtPayment.groupBy({ by: ["walletId"], where: { ...linked, debt: { direction: "borrowed" } }, _sum: { amount: true } }),
+      ledger().debtPayment.groupBy({ by: ["walletId"], where: { ...linked, debt: { direction: "lent" } }, _sum: { amount: true } }),
+    ]);
+    return { opened, paidBack, collected };
+  },
 };

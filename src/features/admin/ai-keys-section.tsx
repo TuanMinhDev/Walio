@@ -18,7 +18,7 @@ function StateTag({ k }: { k: AiKeyDto }) {
   return <Tag tone="mut">Đã tắt</Tag>;
 }
 
-function KeyRow({ k, order }: { k: AiKeyDto; order: number }) {
+export function KeyRow({ k, order }: { k: AiKeyDto; order: number }) {
   const [asking, setAsking] = useState(false);
   const patch = useAction((body: object) => api.patch(`/admin/ai-keys/${k.id}`, body), { done: "Đã cập nhật khóa" });
   const remove = useAction(() => api.delete(`/admin/ai-keys/${k.id}`), { done: "Đã xóa khóa" });
@@ -53,10 +53,11 @@ function KeyRow({ k, order }: { k: AiKeyDto; order: number }) {
   );
 }
 
-function AddKeyForm({ count }: { count: number }) {
+/** endpoint: nơi thêm khóa, mặc định nhóm khóa chung; nhóm khóa riêng của tài khoản dùng /admin/accounts/[id]/ai-keys. */
+export function AddKeyForm({ count, endpoint = "/admin/ai-keys" }: { count: number; endpoint?: string }) {
   const [label, setLabel] = useState("");
   const [key, setKey] = useState("");
-  const add = useAction(() => api.post("/admin/ai-keys", { label, key }), {
+  const add = useAction(() => api.post(endpoint, { label, key }), {
     done: "Đã thêm khóa",
     onDone: () => {
       setLabel("");
@@ -104,10 +105,11 @@ export function AiKeysSection() {
   const settings = useQuery({ queryKey: ["ai-settings"], queryFn: () => api.get<AiSettings>("/admin/ai-keys") });
   return (
     <section>
-      <h2>Khóa Gemini</h2>
+      <h2>Khóa Gemini chung</h2>
       <p className="mt-1 text-[14.5px] text-mut">
-        Dùng để hiểu câu nói và đọc ảnh hóa đơn. App dùng khóa theo thứ tự từ trên xuống. Khóa hết lượt thì tự nghỉ và chuyển sang khóa kế tiếp;
-        lượt theo ngày được Google làm mới vào khoảng 14 đến 15 giờ chiều giờ Việt Nam. Khóa được mã hóa trước khi lưu.
+        Dùng cho Nói, Chụp hóa đơn và Trợ lý AI của mọi tài khoản chưa có khóa riêng (gán ở mục Tài khoản). App dùng khóa theo thứ tự từ trên xuống.
+        Khóa hết lượt thì tự nghỉ và chuyển sang khóa kế tiếp; lượt theo ngày được Google làm mới vào khoảng 14 đến 15 giờ chiều giờ Việt Nam.
+        Khóa được mã hóa trước khi lưu.
       </p>
       {settings.data ? (
         <div className="mt-3 grid gap-5">

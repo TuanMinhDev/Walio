@@ -55,8 +55,16 @@
 }
 
 @layer base {
-  body { @apply bg-canvas font-sans text-base text-ink antialiased; overflow-x: clip; }
-  h1 { @apply text-[26px] leading-tight font-semibold tracking-tight lg:text-[32px]; }
+  /* Nền sáng, có một quầng màu rất nhạt ở góc trên cho đỡ phẳng. */
+  body {
+    @apply bg-canvas font-sans text-base text-ink antialiased;
+    overflow-x: clip;
+    background-image:
+      radial-gradient(900px 420px at 92% -120px, color-mix(in srgb, var(--glow) 22%, transparent), transparent 70%),
+      radial-gradient(700px 380px at 8% -160px, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%);
+    background-repeat: no-repeat;
+  }
+  h1 { @apply text-[28px] leading-tight font-semibold tracking-tight md:text-[34px]; }
   h2 { @apply text-[19px] leading-snug font-semibold; }
   b { @apply font-semibold; }
   button, summary, select, [role="button"] { cursor: pointer; }
@@ -65,13 +73,16 @@
   dialog::backdrop { background: #0a14308c; }
 }
 
+/* Dải vuốt ngang không hiện thanh cuộn. */
+@utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 @utility tabular { font-variant-numeric: tabular-nums; }
-@utility page-x { @apply px-5 lg:px-11; }
+/* Lề hai bên và bề rộng tối đa của nội dung: màn rộng thì nội dung nằm giữa, không trải hết. */
+@utility page-x { @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-9; }
 
 /* Thẻ nổi dùng chung: nền trắng, viền mảnh, bóng mềm. */
 @utility card {
-  @apply rounded-3xl bg-white p-5 ring-1 ring-line/70 lg:p-6;
-  box-shadow: 0 1px 2px #0f172a0a, 0 10px 30px -14px #0f172a26;
+  @apply rounded-[26px] bg-white p-5 ring-1 ring-line/50 lg:p-6;
+  box-shadow: 0 1px 2px #0f172a08, 0 16px 36px -22px #0f172a2e;
 }
 /* Nền đầu trang chuyển sắc theo bảng màu, có hai đốm sáng. */
 @utility hero-bg {

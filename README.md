@@ -30,21 +30,39 @@ Những lần sau chỉ cần `npm run dev`. Bước 3 chạy lại nhiều lầ
 
 Hai nút đầu màn Tổng quan. **Nói để ghi** nghe câu nói ngay trên trang, ví dụ "cà phê 30 nghìn, đổ xăng 50 nghìn". **Chụp hóa đơn** đọc tổng tiền, ngày và nơi mua. Cả hai đều hiện bản nháp để người dùng sửa trước khi lưu, không tự lưu.
 
-- **Gemini** hiểu câu nói và đọc ảnh. Admin nhập khóa ở **Quản trị → Khóa AI và ảnh**. Lấy khóa miễn phí tại https://aistudio.google.com/apikey. Nhập nhiều khóa, mỗi khóa từ một tài khoản Google khác nhau, thì có thêm lượt dùng.
-- App dùng khóa theo thứ tự từ trên xuống. Khóa hết lượt thì tự nghỉ và chuyển sang khóa kế tiếp. Hết lượt trong ngày thì nghỉ tới khi Google làm mới, khoảng 14 đến 15 giờ chiều giờ Việt Nam. Hết lượt theo phút thì nghỉ theo thời gian Google báo. Khóa sai thì bị tắt, admin bấm thử lại sau khi sửa.
+- **Gemini** hiểu câu nói và đọc ảnh. Admin nhập nhóm khóa chung ở **Quản trị → Khóa AI và ảnh**, và nếu muốn thì nhập nhóm khóa riêng cho từng tài khoản (xem phần Quản trị hệ thống). Lấy khóa miễn phí tại https://aistudio.google.com/apikey. Nhập nhiều khóa, mỗi khóa từ một tài khoản Google khác nhau, thì có thêm lượt dùng.
+- App dùng khóa trong nhóm theo thứ tự từ trên xuống. Khóa hết lượt thì tự nghỉ và chuyển sang khóa kế tiếp. Hết lượt trong ngày thì nghỉ tới khi Google làm mới, khoảng 14 đến 15 giờ chiều giờ Việt Nam. Hết lượt theo phút thì nghỉ theo thời gian Google báo. Khóa sai thì bị tắt, admin bấm thử lại sau khi sửa.
 - Mỗi người được gọi AI 30 lần trong 10 phút.
 - Trình duyệt nghe được tiếng Việt (Chrome, Edge, Safari) thì chữ hiện ngay khi nói. Trình duyệt khác thì ghi âm rồi gửi cho Gemini.
 - **Cloudinary** lưu ảnh hóa đơn, đã thu nhỏ còn cạnh dài 1600 px. Admin nhập Cloudinary chung ở cùng màn. Chưa có Cloudinary thì vẫn ghi giao dịch được, chỉ không kèm ảnh. Xóa giao dịch thì app xóa luôn ảnh.
 - Khóa Gemini, API secret của Cloudinary và link DB được mã hóa AES-256-GCM bằng khóa suy ra từ `JWT_SECRET` trước khi lưu.
 
-## Kho riêng theo email
+## Ảnh theo ngày
 
-Admin gán một DB MySQL và, nếu muốn, một Cloudinary riêng cho một email ở **Quản trị → Kho dữ liệu**. Người dùng email đó đăng nhập thì ví, giao dịch, ngân sách và ảnh hóa đơn của họ nằm ở kho riêng.
+Trang **Ảnh** (`/anh`) là lịch tháng: ô ngày có ảnh thì hiện ảnh mới nhất của ngày đó, nhiều ảnh thì có số ở góc. Bấm một ngày để xem ảnh lớn, vuốt trái phải (hoặc phím ← →) để qua ảnh khác. Hết ảnh của ngày thì sang ngày kế. Ở Tổng quan có dải **Ảnh gần đây**.
 
-- DB trong `.env` luôn giữ tài khoản (email, tên đăng nhập, mật khẩu), khóa AI, cài đặt, và dữ liệu của những ai không được gán kho: admin, người đăng ký bằng tên đăng nhập.
-- Link DB của kho riêng tạo như link trong `.env`, thường là một TiDB Cloud Starter tạo bằng Gmail của người đó. App tự tạo database, bảng và danh mục mặc định ở kho đó.
-- Gán kho cho người đã có dữ liệu thì app chuyển dữ liệu sang kho mới, đếm lại cho khớp rồi mới xóa ở kho chung. Gỡ kho thì chọn chuyển dữ liệu về kho chung hoặc để lại ở kho riêng. Nên gán hoặc gỡ lúc người đó không đang ghi sổ.
-- Gán trước khi người đó đăng ký cũng được.
+- **Chụp món**: chụp món vừa mua hay vừa ăn, gõ số tiền, lưu thành một khoản chi kèm ảnh. Số tiền do người dùng gõ, không dùng AI.
+- Ảnh hóa đơn đã lưu kèm giao dịch cũng hiện trên lịch, có nhãn Hóa đơn.
+- Ảnh gắn với giao dịch qua cột `attachment_url` có sẵn, không thêm bảng. Bỏ ảnh thì giao dịch vẫn giữ; xóa giao dịch thì ảnh cũng bị xóa.
+- Ảnh lưu ở Cloudinary của kho người đó, thư mục `so-thu-chi/anh/u<id>`. Ảnh nhỏ trên lịch do Cloudinary cắt khi có người xem lần đầu, không tốn thêm chỗ lưu. Chưa có Cloudinary thì không chụp món được.
+- Chỉ chủ tài khoản xem được ảnh của mình.
+
+## Quản trị hệ thống
+
+Admin chỉ quản lý hệ thống, không có sổ thu chi. Đăng nhập bằng tài khoản admin thì vào thẳng **Quản trị → Tài khoản**. Các trang sổ đưa admin về đó, API sổ trả 403. Admin vẫn đổi tên, mật khẩu và đăng xuất ở **Quản trị → Cài đặt**.
+
+Màn **Tài khoản** liệt kê mọi người dùng, cả người đăng ký bằng email lẫn bằng tên đăng nhập, kèm chỗ đang lưu sổ, ảnh và khóa AI. Mở một tài khoản thì có ba phần riêng:
+
+- **Kho dữ liệu**: ví, giao dịch, ngân sách, danh mục riêng, khoản nợ. Người mới đăng ký nằm ở DB trong `.env` tới khi admin nhập link DB riêng. Link DB riêng tạo như link trong `.env`, thường là một TiDB Cloud Starter. App tự tạo database, bảng và danh mục mặc định.
+- **Kho ảnh**: Cloudinary riêng của tài khoản. Chưa có thì dùng Cloudinary chung.
+- **Khóa AI riêng**: nhóm khóa Gemini của tài khoản, dùng cho Nói, Chụp hóa đơn và Trợ lý AI. Chưa có khóa riêng thì dùng nhóm khóa chung. Có khóa riêng thì chỉ dùng nhóm đó: khóa hết lượt thì sang khóa kế tiếp, hết cả nhóm thì AI của tài khoản đó tạm dừng, không dùng sang khóa chung hay khóa của người khác.
+
+Đổi chỗ lưu là chuyển dữ liệu:
+
+- **Đổi DB** (chung sang riêng, riêng sang riêng khác, riêng về chung): app chép sổ sang chỗ mới, đếm lại cho khớp, lưu link mới rồi mới xóa ở chỗ cũ. Lỗi ở bất kỳ bước nào thì sổ vẫn ở chỗ cũ. Chỗ mới phải chưa có sổ của người đó. Có ô "không chép dữ liệu" để bắt đầu sổ mới khi chỗ cũ đã hỏng.
+- **Đổi Cloudinary**: app chép từng ảnh sang Cloudinary mới (giữ thư mục), sửa link trong sổ, rồi xóa ảnh ở chỗ cũ. Một ảnh chép lỗi thì hủy cả lượt và xóa các bản đã chép. Ảnh cũ nào không xóa được (vì không còn khóa của Cloudinary cũ) thì app báo số lượng để admin tự xóa.
+- Nên chuyển lúc người đó không đang ghi sổ. Một lần chuyển có thể mất vài phút.
+- DB trong `.env` luôn giữ tài khoản, mật khẩu, khóa AI, cài đặt và bảng gán kho.
 - Kho riêng không vào được thì người đó thấy báo lỗi, app không ghi tạm sang kho chung.
 
 ## Các lệnh
@@ -96,3 +114,4 @@ Thêm một khối trong `src/styles/themes.css` và một dòng trong `src/lib/
 - Với khóa Gemini miễn phí, Google có thể dùng câu nói và ảnh gửi lên để cải thiện sản phẩm. Muốn tránh thì dùng khóa của dự án đã bật thanh toán.
 - Ảnh trên Cloudinary có link công khai nhưng khó đoán. Ai có link thì xem được.
 - Cập nhật bảng bằng `npx prisma migrate deploy`. Kho riêng tự cập nhật bảng khi có người dùng nó lần đầu sau mỗi lần khởi động.
+- Migration `20261222180000_account_storage` đổi bảng gán kho từ theo email sang theo tài khoản. Kho đã gán cho email chưa đăng ký sẽ bị bỏ; kho của email đã có tài khoản được giữ.

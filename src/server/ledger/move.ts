@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { conflict } from "../http/errors";
 
-export type MoveResult = { wallets: number; categories: number; transactions: number; budgets: number };
+export type MoveResult = { wallets: number; categories: number; transactions: number; budgets: number; debts: number };
 
 /** Bản sao không có id, để nơi nhận tự cấp id mới. */
 function withoutId<T extends { id: number }>(row: T): Omit<T, "id"> {
@@ -12,26 +12,32 @@ function withoutId<T extends { id: number }>(row: T): Omit<T, "id"> {
 
 /** Có dữ liệu sổ nào của người này trong DB không. */
 export async function hasLedgerData(client: PrismaClient, userId: number) {
-  const [wallets, transactions] = await Promise.all([client.wallet.count({ where: { userId } }), client.transaction.count({ where: { userId } })]);
-  return wallets + transactions > 0;
+  const [wallets, transactions, debts] = await Promise.all([
+    client.wallet.count({ where: { userId } }),
+    client.transaction.count({ where: { userId } }),
+    client.debt.count({ where: { userId } }),
+  ]);
+  return wallets + transactions + debts > 0;
 }
 
 /**
  * Chuyển toàn bộ sổ của một người từ DB này sang DB kia.
- * Ví, danh mục riêng, giao dịch, ngân sách được cấp id mới ở nơi nhận (id cũ có thể đã thuộc về người khác ở đó),
+ * Ví, danh mục riêng, giao dịch, ngân sách, khoản nợ và các lần trả được cấp id mới ở nơi nhận (id cũ có thể đã thuộc về người khác ở đó),
  * rồi nối lại cho đúng. Danh mục mặc định giữ id vì hai nơi dùng chung một bộ id.
  * Chép xong và đếm lại đủ mới xóa ở nơi cũ. DB đích phải đã có bảng, danh mục mặc định và dòng tài khoản.
  */
 export async function moveLedger(userId: number, from: PrismaClient, to: PrismaClient): Promise<MoveResult> {
   const where = { userId };
-  const [wallets, categories, transactions, budgets] = await Promise.all([
+  const [wallets, categories, transactions, budgets, debts, payments] = await Promise.all([
     from.wallet.findMany({ where, orderBy: { id: "asc" } }),
     from.category.findMany({ where, orderBy: { id: "asc" } }),
     from.transaction.findMany({ where, orderBy: { id: "asc" } }),
     from.budget.findMany({ where, orderBy: { id: "asc" } }),
+    from.debt.findMany({ where, orderBy: { id: "asc" } }),
+    from.debtPayment.findMany({ where, orderBy: { id: "asc" } }),
   ]);
-  const result = { wallets: wallets.length, categories: categories.length, transactions: transactions.length, budgets: budgets.length };
-  if (!wallets.length && !categories.length && !transactions.length && !budgets.length) return result;
+  const result = { wallets: wallets.length, categories: categories.length, transactions: transactions.length, budgets: budgets.length, debts: debts.length };
+  if (!wallets.length && !categories.length && !transactions.length && !budgets.length && !debts.length) return result;
   if (await hasLedgerData(to, userId)) throw conflict("Kho đích đã có sổ của tài khoản này, không chép đè được.");
 
   // Danh mục mặc định mà sổ đang dùng nhưng nơi nhận còn thiếu: chép theo, giữ id.
@@ -63,14 +69,26 @@ export async function moveLedger(userId: number, from: PrismaClient, to: PrismaC
         data: budgets.map((b) => ({ ...withoutId(b), categoryId: category(b.categoryId), scopeKey: category(b.categoryId) ?? 0 })),
       });
     }
+    const wallet = (id: number | null) => (id === null ? null : walletIds.get(id)!);
+    const debtIds = new Map<number, number>();
+    for (const debt of debts) {
+      debtIds.set(debt.id, (await tx.debt.create({ data: { ...withoutId(debt), walletId: wallet(debt.walletId) }, select: { id: true } })).id);
+    }
+    if (payments.length) {
+      await tx.debtPayment.createMany({ data: payments.map((p) => ({ ...withoutId(p), debtId: debtIds.get(p.debtId)!, walletId: wallet(p.walletId) })) });
+    }
   });
 
-  const [w, c, t, b] = await Promise.all([to.wallet.count({ where }), to.category.count({ where }), to.transaction.count({ where }), to.budget.count({ where })]);
-  if (w !== wallets.length || c !== categories.length || t !== transactions.length || b !== budgets.length) {
+  const [w, c, t, b, d, p] = await Promise.all([
+    to.wallet.count({ where }), to.category.count({ where }), to.transaction.count({ where }), to.budget.count({ where }),
+    to.debt.count({ where }), to.debtPayment.count({ where }),
+  ]);
+  if (w !== wallets.length || c !== categories.length || t !== transactions.length || b !== budgets.length || d !== debts.length || p !== payments.length) {
     throw new Error("Chép sang kho mới không đủ, dữ liệu cũ được giữ nguyên.");
   }
-  // Xóa theo thứ tự khóa ngoại: giao dịch trước, ví sau cùng.
+  // Xóa theo thứ tự khóa ngoại: giao dịch và khoản nợ trước, ví sau cùng. Xóa khoản nợ thì các lần trả đi theo.
   await from.$transaction([
+    from.debt.deleteMany({ where }),
     from.transaction.deleteMany({ where }),
     from.budget.deleteMany({ where }),
     from.category.deleteMany({ where }),

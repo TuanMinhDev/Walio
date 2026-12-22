@@ -1,6 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/db";
+import { newUser } from "./helpers";
+import { withLedger } from "@/server/ledger/context";
+import { ledgerFor } from "@/server/ledger/resolve";
 import { aiUnavailableReason, askGemini } from "@/server/modules/ai/generate";
+import { addKey, getAiSettings } from "@/server/modules/ai/keys";
 import { classifyError, msUntilPacificMidnight } from "@/server/modules/ai/gemini";
 import { voiceAiSchema } from "@/server/modules/smart-entry/schema";
 import { hintOf, seal, unseal } from "@/server/secrets";
@@ -90,5 +94,38 @@ describe("tự đổi khóa Gemini", () => {
 
   it("chưa có khóa nào", async () => {
     await expect(ask()).rejects.toThrow("chưa nhập khóa Gemini");
+  });
+
+  it("tài khoản có nhóm khóa riêng: chỉ dùng nhóm đó, hết thì dừng, không dùng sang khóa chung", async () => {
+    const user = await newUser();
+    const owner = { id: user.id, email: null, name: "Test", timezone: user.timezone, currency: "VND" };
+    await db.aiKey.create({ data: { label: "Chung", secret: seal("khoa-con-luot-000000000000"), hint: "…0000" } });
+    expect((await ledgerFor(owner)).keyOwner).toBeNull();
+    await db.aiKey.create({ data: { label: "Riêng", secret: seal("khoa-het-luot-rieng-000000"), hint: "…0000", ownerId: user.id } });
+    const ledger = await ledgerFor(owner);
+    expect(ledger.keyOwner).toBe(user.id);
+
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => (keyOf(init)?.startsWith("khoa-het") ? quota() : ok()));
+    vi.stubGlobal("fetch", fetchMock);
+    await withLedger(ledger, async () => {
+      await expect(ask()).rejects.toThrow("Các khóa Gemini riêng của bạn đều đang hết lượt");
+      expect(await aiUnavailableReason()).toMatch(/riêng của bạn đều đang hết lượt/);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(keyOf(fetchMock.mock.calls[0][1])).toBe("khoa-het-luot-rieng-000000");
+    // Người khác không có khóa riêng vẫn dùng khóa chung bình thường.
+    expect((await ask()).transactions[0].amount).toBe(30000);
+  });
+
+  it("thêm khóa riêng: kiểm với Gemini, không trùng khóa ở nhóm khác, không gán cho admin", async () => {
+    const admin = await newUser("admin");
+    const user = await newUser();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ models: [] }), { status: 200 })));
+    await addKey(admin.id, { label: "", key: "khoa-rieng-cua-an-000000000" }, user.id);
+    const [row] = await db.aiKey.findMany({ where: { ownerId: user.id } });
+    expect(row).toMatchObject({ label: "Khóa 1", ownerId: user.id });
+    await expect(addKey(admin.id, { label: "", key: "khoa-rieng-cua-an-000000000" })).rejects.toThrow("đã có trong nhóm");
+    await expect(addKey(admin.id, { label: "", key: "khoa-khac-0000000000000000" }, admin.id)).rejects.toThrow("không dùng AI");
+    expect((await getAiSettings()).keys).toHaveLength(0);
   });
 });
