@@ -37,7 +37,7 @@ function Ticker({ notices }: { notices: Notice[] }) {
   if (!notices.length) return null;
   const notice = notices[turn % notices.length];
   return (
-    <div aria-live="off" className="relative h-12 overflow-hidden rounded-2xl bg-white shadow-[0_12px_28px_-22px_#0f172a40] ring-1 ring-line/50">
+    <div aria-live="off" className="relative h-12 overflow-hidden rounded-2xl bg-white text-ink shadow-[0_12px_28px_-22px_#0f172a40] ring-1 ring-line/50">
       <AnimatePresence initial={false}>
         <motion.div key={notice.key} initial={{ x: "60%", opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: "-60%", opacity: 0 }} transition={{ type: "spring", stiffness: 260, damping: 30 }} className="absolute inset-0">
           <Link href={notice.href} className="flex h-full items-center gap-2.5 pr-2 pl-2">
@@ -52,7 +52,7 @@ function Ticker({ notices }: { notices: Notice[] }) {
   );
 }
 
-/** Hàng đầu Tổng quan: avatar, lời chào kèm một câu hỏi thăm ngẫu nhiên, chuông thông báo; bên dưới là dải thông báo chạy ngang. */
+/** Hàng đầu Tổng quan, nằm trên nền màu: avatar, lời chào kèm một câu hỏi thăm ngẫu nhiên, chuông thông báo; bên dưới là dải thông báo chạy ngang. */
 export function Greeting({ notices }: { notices?: Notice[] }) {
   const user = useUser();
   const today = useToday();
@@ -61,23 +61,23 @@ export function Greeting({ notices }: { notices?: Notice[] }) {
   const [line] = useState(() => LINES[Math.floor(Math.random() * LINES.length)]);
   const count = notices?.length ?? 0;
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex items-center gap-3">
         <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 300, damping: 16 }}>
-          <Link href="/cai-dat" aria-label="Tài khoản của bạn" className="accent-bg grid size-12 shrink-0 place-items-center rounded-full text-[19px] font-semibold text-white shadow-[0_10px_22px_-10px_var(--primary)] ring-[3px] ring-white md:size-14 md:text-[22px]">
+          <Link href="/cai-dat" aria-label="Tài khoản của bạn" className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-[19px] font-semibold text-strong shadow-[0_10px_22px_-10px_#0a1430] ring-[3px] ring-white/35 md:size-14 md:text-[22px]">
             {user.name.trim().charAt(0).toUpperCase()}
           </Link>
         </motion.div>
         <motion.div initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08, type: "spring", stiffness: 280, damping: 26 }} className="min-w-0 flex-1">
-          <p className="text-[13.5px] text-mut">{formatDayTitle(today, today)}</p>
+          <p className="text-[13.5px] text-hero-mut">{formatDayTitle(today, today)}</p>
           <h1 className="truncate text-[21px] md:text-[26px]">Xin chào, {user.name}</h1>
-          <p suppressHydrationWarning className="truncate text-[14.5px] text-mut md:text-[15.5px]">{line}</p>
+          <p suppressHydrationWarning className="truncate text-[14.5px] text-hero-mut md:text-[15.5px]">{line}</p>
         </motion.div>
         <motion.button type="button" onClick={() => setOpen(true)} aria-label={count ? `Thông báo, ${count} tin` : "Thông báo, chưa có tin"} whileTap={{ scale: 0.88 }}
           animate={count ? { rotate: [0, -14, 12, -8, 6, 0] } : undefined} transition={{ delay: 1, duration: 0.9 }}
-          className="relative grid size-12 shrink-0 place-items-center rounded-full bg-white text-ink shadow-[0_10px_24px_-16px_#0f172a59] ring-1 ring-line/60">
+          className="relative grid size-12 shrink-0 place-items-center rounded-full bg-glass text-hero-ink ring-1 ring-white/25 backdrop-blur-md">
           <Bell aria-hidden className="size-[22px]" />
-          {count > 0 && <span aria-hidden className="tabular absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11.5px] font-semibold text-white ring-2 ring-canvas">{count}</span>}
+          {count > 0 && <span aria-hidden className="tabular absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11.5px] font-semibold text-white ring-2 ring-white/80">{count}</span>}
         </motion.button>
       </div>
       {notices && <Ticker notices={notices} />}

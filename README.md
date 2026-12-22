@@ -57,6 +57,8 @@ Màn **Tài khoản** liệt kê mọi người dùng, cả người đăng ký 
 - **Kho ảnh**: Cloudinary riêng của tài khoản. Chưa có thì dùng Cloudinary chung.
 - **Khóa AI riêng**: nhóm khóa Gemini của tài khoản, dùng cho Nói, Chụp hóa đơn và Trợ lý AI. Chưa có khóa riêng thì dùng nhóm khóa chung. Có khóa riêng thì chỉ dùng nhóm đó: khóa hết lượt thì sang khóa kế tiếp, hết cả nhóm thì AI của tài khoản đó tạm dừng, không dùng sang khóa chung hay khóa của người khác.
 
+**Gán trước cho người chưa đăng ký**: cuối màn Tài khoản, admin nhập email hoặc tên đăng nhập người đó sẽ dùng, kèm link DB riêng, Cloudinary riêng, hoặc cả hai. App vào thử DB, dựng bảng sẵn và kiểm Cloudinary rồi mới lưu. Khi có người đăng ký đúng email hoặc tên đăng nhập đó, sổ và ảnh của họ vào thẳng chỗ riêng, không qua DB chung. Ai không được gán trước thì dùng DB trong `.env` và Cloudinary chung. Khóa AI riêng không gán trước được, admin thêm sau khi người đó đăng ký. App không xác minh email, nên ai đăng ký đúng tên đã gán trước thì nhận chỗ lưu đó.
+
 Đổi chỗ lưu là chuyển dữ liệu:
 
 - **Đổi DB** (chung sang riêng, riêng sang riêng khác, riêng về chung): app chép sổ sang chỗ mới, đếm lại cho khớp, lưu link mới rồi mới xóa ở chỗ cũ. Lỗi ở bất kỳ bước nào thì sổ vẫn ở chỗ cũ. Chỗ mới phải chưa có sổ của người đó. Có ô "không chép dữ liệu" để bắt đầu sổ mới khi chỗ cũ đã hỏng.
@@ -115,3 +117,4 @@ Thêm một khối trong `src/styles/themes.css` và một dòng trong `src/lib/
 - Ảnh trên Cloudinary có link công khai nhưng khó đoán. Ai có link thì xem được.
 - Cập nhật bảng bằng `npx prisma migrate deploy`. Kho riêng tự cập nhật bảng khi có người dùng nó lần đầu sau mỗi lần khởi động.
 - Migration `20261222180000_account_storage` đổi bảng gán kho từ theo email sang theo tài khoản. Kho đã gán cho email chưa đăng ký sẽ bị bỏ; kho của email đã có tài khoản được giữ.
+- Migration `20261222200000_pending_stores` thêm bảng `pending_stores` cho việc gán trước. Kho gán cho email chưa đăng ký đã bị bỏ ở migration trước thì admin nhập lại ở khối gán trước.

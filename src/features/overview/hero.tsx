@@ -1,90 +1,69 @@
 "use client";
-import { ArrowDownLeft, ArrowUpRight, Gauge, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { FitMoney } from "@/components/fit-money";
-import { Sticker } from "@/components/sticker";
-import { TextLink } from "@/components/ui/button";
+import { Rosette } from "@/components/rosette";
 import { useToday } from "@/components/user-provider";
-import { WalletCard } from "@/components/wallet-card";
+import { WalletStack } from "@/components/wallet-card";
 import { formatCompact, formatMoney } from "@/lib/money";
 import type { Overview } from "@/lib/types";
 import { Greeting } from "./greeting";
 import { overviewNotices } from "./notices";
 import { QuickCapture } from "../smart-entry/quick-capture";
 
+const STACK_SIZE = 4;
+const RISE = { type: "spring", stiffness: 260, damping: 26 } as const;
+
 /** amount rỗng là đang tải. Màn dưới 400 px hiện số gọn ("16,8 tr") cho khỏi bị cắt. */
-function Figure({ icon: Icon, label, amount, tone }: { icon: LucideIcon; label: string; amount?: number; tone: string }) {
+function Figure({ label, amount }: { label: string; amount?: number }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-2xl bg-glass px-2 py-2.5 ring-1 ring-white/15 backdrop-blur-md sm:px-3">
-      <span className={`hidden size-8 shrink-0 place-items-center rounded-full sm:grid ${tone}`}><Icon aria-hidden className="size-[17px]" /></span>
-      <span className="min-w-0">
-        <dt className="truncate text-[12px] text-hero-mut sm:text-[13px]">{label}</dt>
-        <dd className="tabular truncate text-[13.5px] font-semibold sm:text-[16px]">
-          {amount === undefined ? "…" : <><span className="min-[400px]:hidden">{formatCompact(amount)}</span><span className="hidden min-[400px]:inline">{formatMoney(amount)}</span></>}
-        </dd>
-      </span>
+    <div className="min-w-0">
+      <dt className="truncate text-[12.5px] text-hero-mut sm:text-[14px]">{label}</dt>
+      <dd className="tabular truncate text-[15px] font-semibold sm:text-[18px]">
+        {amount === undefined ? "…" : <><span className="min-[400px]:hidden">{formatCompact(amount)}</span><span className="hidden min-[400px]:inline">{formatMoney(amount)}</span></>}
+      </dd>
     </div>
   );
 }
 
-/** Thẻ số dư: tổng tiền các ví, thu chi và ngân sách còn lại của tháng. */
-function BalanceCard({ data }: { data?: Overview }) {
+/**
+ * Đầu Tổng quan trên nền màu: lời chào và thông báo, tổng số dư, thu chi của tháng, ba cách ghi nhanh, rồi chồng thẻ ví.
+ * Màn rộng thì chồng thẻ ví sang cột phải.
+ */
+export function Hero({ data }: { data?: Overview }) {
   const today = useToday();
   const month = Number(today.slice(5, 7));
   const left = data && data.budget.limit - data.budget.spent;
+  const count = data?.wallets.length;
   return (
-    <motion.div initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: "spring", stiffness: 260, damping: 26 }}
-      className="hero-bg relative isolate flex h-full flex-col overflow-hidden rounded-[30px] p-5 text-hero-ink shadow-[0_24px_44px_-26px_var(--hero)] md:p-7">
-      <span aria-hidden className="animate-float pointer-events-none absolute -top-20 right-[6%] -z-10 size-64 rounded-full bg-glow/35 blur-3xl" />
-      <motion.span aria-hidden animate={{ y: [0, -8, 0], rotate: [-8, -3, -8] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} className="pointer-events-none absolute top-4 right-4 md:top-6 md:right-7">
-        <Sticker name="ui-wings" size={72} className="size-14 drop-shadow-[0_10px_14px_#0000002e] md:size-[72px]" />
-      </motion.span>
-      <h2 className="max-w-[calc(100%-72px)] text-[15px] font-normal text-hero-mut md:text-base">Tổng số dư các ví</h2>
-      <FitMoney amount={data?.totalBalance} max={52} countUp className="leading-[1.1] font-semibold tracking-tight" />
-      <dl className="mt-auto grid grid-cols-3 gap-2 pt-5">
-        <Figure icon={ArrowDownLeft} label={`Thu tháng ${month}`} amount={data?.income} tone="bg-good-bg text-good" />
-        <Figure icon={ArrowUpRight} label={`Chi tháng ${month}`} amount={data?.expense} tone="bg-[#fff0e4] text-expense" />
-        {(!data || data.budget.limit > 0) && (
-          <Figure icon={Gauge} label={left !== undefined && left < 0 ? "Vượt ngân sách" : "Ngân sách còn"} tone={left !== undefined && left < 0 ? "bg-danger-bg text-danger" : "bg-tint text-strong"}
-            amount={left === undefined ? left : Math.abs(left)} />
-        )}
-      </dl>
-    </motion.div>
-  );
-}
-
-/** Dải ví: vuốt ngang trên điện thoại, xếp lưới trên màn rộng. */
-function WalletStrip({ wallets }: { wallets: Overview["wallets"] }) {
-  if (!wallets.length) return null;
-  return (
-    <div className="min-w-0">
-      <div className="flex min-h-9 items-center justify-between gap-3">
-        <h2>Ví của bạn</h2>
-        <TextLink href="/vi">Xem các ví</TextLink>
+    <header className="hero-bg relative isolate overflow-hidden pb-14 text-hero-ink md:pb-16">
+      <span aria-hidden className="animate-float pointer-events-none absolute -top-24 right-[8%] -z-10 size-72 rounded-full bg-glow/30 blur-3xl" />
+      <Rosette className="-top-[120px] left-[30%] -z-10 size-[520px] text-rosette opacity-20 lg:-top-[190px] lg:left-[22%] lg:size-[760px]" />
+      <div className="page-x grid grid-cols-[minmax(0,1fr)] gap-5 pt-4 md:pt-8">
+        <Greeting notices={data && overviewNotices(data)} />
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={RISE} className="grid min-w-0 gap-4 lg:gap-5">
+            <div>
+              <h2 className="text-[15px] font-normal text-hero-mut md:text-base">{count ? `Tổng số dư ${count} ví` : "Tổng số dư các ví"}</h2>
+              <FitMoney amount={data?.totalBalance} max={56} countUp className="leading-[1.1] font-semibold tracking-tight" />
+            </div>
+            <dl className="grid grid-cols-3 gap-3">
+              <Figure label={`Thu tháng ${month}`} amount={data?.income} />
+              <Figure label={`Chi tháng ${month}`} amount={data?.expense} />
+              {(!data || data.budget.limit > 0) && <Figure label={left !== undefined && left < 0 ? "Vượt ngân sách" : "Ngân sách còn"} amount={left === undefined ? left : Math.abs(left)} />}
+            </dl>
+            <QuickCapture />
+          </motion.div>
+          {data && data.wallets.length > 0 && (
+            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ ...RISE, delay: 0.12 }} className="min-w-0">
+              <Link href="/vi" aria-label="Xem các ví" className="block rounded-[22px] transition-transform hover:-translate-y-0.5">
+                <WalletStack wallets={data.wallets.slice(0, STACK_SIZE)} />
+              </Link>
+              {data.wallets.length > STACK_SIZE && <Link href="/vi" className="mt-2 block text-sm text-hero-mut">và {data.wallets.length - STACK_SIZE} ví khác</Link>}
+            </motion.div>
+          )}
+        </div>
       </div>
-      <ul className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0">
-        {wallets.map((wallet, i) => (
-          <motion.li key={wallet.id} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.06, type: "spring", stiffness: 280, damping: 28 }} whileHover={{ y: -4 }}
-            className="w-[172px] shrink-0 snap-start md:w-auto">
-            <Link href="/vi" aria-label={`Ví ${wallet.name}, ${formatMoney(wallet.balance)}`} className="block rounded-[22px]"><WalletCard wallet={wallet} index={i} chip /></Link>
-          </motion.li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** Đầu Tổng quan: lời chào và thông báo, các cách ghi nhanh, thẻ số dư, rồi dải ví. Trên điện thoại ghi nhanh đứng trước tiên. */
-export function Hero({ data }: { data?: Overview }) {
-  return (
-    <header className="page-x grid grid-cols-[minmax(0,1fr)] gap-5 pt-4 md:pt-8">
-      <Greeting notices={data && overviewNotices(data)} />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <BalanceCard data={data} />
-        <div className="order-first lg:order-none"><QuickCapture /></div>
-      </div>
-      {data && <WalletStrip wallets={data.wallets} />}
     </header>
   );
 }

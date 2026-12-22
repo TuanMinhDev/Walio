@@ -10,6 +10,7 @@ import { withLedger } from "@/server/ledger/context";
 import { ledgerFor } from "@/server/ledger/resolve";
 import { seal } from "@/server/secrets";
 import { getAccount, listAccounts, setDatabase, setImages } from "@/server/modules/accounts/service";
+import { addPendingStore, listPendingStores, removePendingStore } from "@/server/modules/accounts/pending";
 import { getBudgetMonth, saveBudgetMonth } from "@/server/modules/budgets/service";
 import { createCategory } from "@/server/modules/categories/service";
 import { addDebtPayment, createDebt, listDebts } from "@/server/modules/debts/service";
@@ -194,4 +195,73 @@ describe("chuyển ảnh sang Cloudinary khác", () => {
     expect(calls.filter((c) => c.url.endsWith("/moi/image/destroy"))).toHaveLength(1);
     expect(calls.filter((c) => c.url.endsWith("/cu/image/destroy"))).toHaveLength(0);
   });
+});
+
+describe("gán kho trước khi đăng ký", () => {
+  const pending = (over: object = {}) => ({ account: "", dbUrl: "", cloudName: "", apiKey: "", apiSecret: "", note: "", ...over });
+  const made: string[] = [];
+  afterAll(async () => {
+    await db.pendingStore.deleteMany({ where: { account: { in: made } } });
+  });
+  const fresh = (account: string) => (made.push(account), account);
+
+  it("từ chối người đã đăng ký, DB chung, tên sai, dòng không gán gì và gán trùng", async () => {
+    const admin = await newUser("admin");
+    const member = await newMember();
+    await expect(addPendingStore(admin.id, pending({ account: member.email, dbUrl: KHO_A }))).rejects.toThrow("đã đăng ký rồi");
+    const account = fresh(`${randomUUID()}@test.local`);
+    await expect(addPendingStore(admin.id, pending({ account, dbUrl: process.env.DATABASE_URL! }))).rejects.toThrow("DB chung");
+    await expect(addPendingStore(admin.id, pending({ account, dbUrl: "postgres://x" }))).rejects.toThrow("mysql://");
+    await expect(addPendingStore(admin.id, pending({ account }))).rejects.toThrow("Nhập link DB riêng hoặc Cloudinary riêng");
+    await expect(addPendingStore(admin.id, pending({ account: "Tên Có Dấu", dbUrl: KHO_A }))).rejects.toThrow("Tên đăng nhập chỉ gồm");
+    await expect(addPendingStore(admin.id, pending({ account: "sai@", dbUrl: KHO_A }))).rejects.toThrow("Email chưa đúng");
+    expect(await db.pendingStore.count({ where: { account } })).toBe(0);
+  }, SLOW);
+
+  it("email gán trước DB riêng: đăng ký xong ví đầu tiên nằm ở DB riêng, dòng gán trước biến mất", async () => {
+    const admin = await newUser("admin");
+    const email = fresh(`${randomUUID()}@test.local`);
+    // Admin gõ chữ hoa, người dùng đăng ký chữ thường vẫn khớp.
+    const row = await addPendingStore(admin.id, pending({ account: email.toUpperCase(), dbUrl: KHO_A, note: "Khách mới" }));
+    expect(row).toMatchObject({ account: email, cloudName: null, note: "Khách mới" });
+    expect(row.dbLabel).toContain("_kho");
+    await expect(addPendingStore(admin.id, pending({ account: email, dbUrl: KHO_B }))).rejects.toThrow("Đã gán trước");
+    expect((await listPendingStores()).some((p) => p.account === email)).toBe(true);
+
+    const owner = await register({ by: "email", name: "Gán trước", email, password: "mat-khau-dai" });
+    accounts.push(owner.id);
+    expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(0);
+    expect(await clientFor(KHO_A).wallet.count({ where: { userId: owner.id } })).toBe(1);
+    expect(await db.pendingStore.count({ where: { account: email } })).toBe(0);
+    const user = { ...owner, email, username: null, name: "Gán trước", timezone: "Asia/Ho_Chi_Minh", currency: "VND" };
+    expect((await ledgerFor(user)).storeId).not.toBeNull();
+    const account = await getAccount(owner.id);
+    expect(account).toMatchObject({ note: "Khách mới", usage: { wallets: 1 } });
+    expect(account.db.label).toContain("_kho");
+  }, SLOW);
+
+  it("tên đăng nhập gán trước Cloudinary riêng: sổ ở DB chung, ảnh dùng Cloudinary riêng", async () => {
+    const admin = await newUser("admin");
+    const username = fresh(`gt_${randomUUID().slice(0, 8)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ status: "ok" }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    await addPendingStore(admin.id, pending({ account: username, cloudName: "rieng", apiKey: "123", apiSecret: "bi-mat" }));
+    const owner = await register({ by: "username", name: "Ảnh riêng", username, password: "mat-khau-dai" });
+    accounts.push(owner.id);
+    expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
+    const ledger = await ledgerFor({ ...owner, email: null, name: "Ảnh riêng", timezone: "Asia/Ho_Chi_Minh", currency: "VND" });
+    expect(ledger.storeId).toBeNull();
+    expect(ledger.cloud).toEqual({ cloudName: "rieng", apiKey: "123", apiSecret: "bi-mat" });
+  }, SLOW);
+
+  it("bỏ gán trước thì người đó đăng ký vào DB chung; người không được gán không bị ảnh hưởng", async () => {
+    const admin = await newUser("admin");
+    const email = fresh(`${randomUUID()}@test.local`);
+    const row = await addPendingStore(admin.id, pending({ account: email, dbUrl: KHO_A }));
+    await removePendingStore(row.id);
+    await expect(removePendingStore(row.id)).rejects.toThrow("Không tìm thấy");
+    const owner = await register({ by: "email", name: "Chung", email, password: "mat-khau-dai" });
+    accounts.push(owner.id);
+    expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
+    expect(await db.userStore.count({ where: { userId: owner.id } })).toBe(0);
+  }, SLOW);
 });

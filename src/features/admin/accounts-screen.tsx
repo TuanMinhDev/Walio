@@ -8,6 +8,7 @@ import { Empty, LoadError, Loading } from "@/components/ui/empty";
 import { Tag } from "@/components/ui/tag";
 import { api } from "@/lib/api";
 import type { AccountDto } from "@/lib/types";
+import { PendingStores } from "./pending-stores";
 
 /** Ba nhãn ngắn: sổ, ảnh, khóa AI của tài khoản đang ở chỗ chung hay chỗ riêng. */
 export function PlaceTags({ account }: { account: AccountDto }) {
@@ -60,8 +61,8 @@ export function AccountsScreen() {
     <Page title="Tài khoản" subtitle={accounts.data ? `${accounts.data.length} tài khoản người dùng` : "Đang tải"}>
       <section>
         <p className="text-[14.5px] text-mut">
-          Người mới đăng ký dùng DB chung trong .env, Cloudinary chung và khóa AI chung. Mở một tài khoản để gán DB riêng, Cloudinary riêng
-          hoặc nhóm khóa AI riêng; dữ liệu và ảnh đang có được chuyển sang chỗ mới.
+          Người mới đăng ký dùng DB chung trong .env, Cloudinary chung và khóa AI chung, trừ khi đã được gán trước ở khối bên dưới.
+          Mở một tài khoản để gán DB riêng, Cloudinary riêng hoặc nhóm khóa AI riêng; dữ liệu và ảnh đang có được chuyển sang chỗ mới.
         </p>
         <label className="mt-4 flex items-center gap-2.5 rounded-xl bg-soft px-3.5 inset-ring-[1.5px] inset-ring-track focus-within:inset-ring-primary">
           <Search aria-hidden className="size-5 text-mut" />
@@ -76,6 +77,7 @@ export function AccountsScreen() {
           <Empty title={q ? "Không thấy tài khoản nào" : "Chưa có ai đăng ký"} text={q ? "Thử tìm bằng tên hoặc email khác." : undefined} />
         )}
       </section>
+      <PendingStores />
     </Page>
   );
 }

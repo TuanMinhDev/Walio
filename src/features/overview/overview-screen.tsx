@@ -18,9 +18,12 @@ export function OverviewScreen() {
   return (
     <div className="flex flex-1 flex-col">
       <Hero data={data} />
-      <Sheet>
-        {error && !data ? <LoadError error={error} onRetry={refetch} /> : data ? <Content data={data} /> : <Loading rows={7} />}
-      </Sheet>
+      {/* Tờ nội dung bo góc trên, đè lên mép dưới của phần đầu. */}
+      <div className="relative -mt-8 flex flex-1 flex-col rounded-t-[30px] bg-canvas md:rounded-t-[38px]">
+        <Sheet>
+          {error && !data ? <LoadError error={error} onRetry={refetch} /> : data ? <Content data={data} /> : <Loading rows={7} />}
+        </Sheet>
+      </div>
     </div>
   );
 }

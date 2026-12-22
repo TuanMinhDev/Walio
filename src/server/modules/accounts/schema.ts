@@ -17,3 +17,17 @@ export const accountNoteSchema = z.object({ note: z.string().trim().max(255, "Gh
 
 export type SetDatabaseInput = z.infer<typeof setDatabaseSchema>;
 export type SetImagesInput = z.infer<typeof setImagesSchema>;
+
+/**
+ * Gán trước cho người chưa đăng ký. account là email hoặc tên đăng nhập người đó sẽ dùng.
+ * Cần ít nhất link DB hoặc Cloudinary; ba ô Cloudinary để trống cả ba là dùng Cloudinary chung.
+ */
+export const pendingStoreSchema = z.object({
+  account: z.string("Nhập email hoặc tên đăng nhập").trim().toLowerCase().min(1, "Nhập email hoặc tên đăng nhập").max(191),
+  dbUrl: z.string().trim().max(1000, "Link DB quá dài").default(""),
+  cloudName: z.string().trim().max(100).default(""),
+  apiKey: z.string().trim().max(100).default(""),
+  apiSecret: z.string().trim().max(200).default(""),
+  note: z.string().trim().max(255, "Ghi chú tối đa 255 ký tự").default(""),
+});
+export type PendingStoreInput = z.infer<typeof pendingStoreSchema>;

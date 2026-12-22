@@ -1,39 +1,26 @@
 "use client";
+import { Camera, Keyboard, Mic } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
-import { Sticker } from "@/components/sticker";
 import { cn } from "@/lib/cn";
 import { ReceiptSheet } from "./receipt-sheet";
 import { VoiceSheet } from "./voice-sheet";
 
 type Open = null | { kind: "voice" } | { kind: "receipt"; file: File; n: number };
 
-const TILE = "flex h-full w-full flex-col items-center gap-1.5 rounded-[22px] px-1.5 py-3 text-center lg:items-start lg:gap-3 lg:rounded-[26px] lg:p-5 lg:text-left";
-const PLAIN = "bg-white ring-1 ring-line/50 shadow-[0_16px_36px_-22px_#0f172a2e]";
-
-function Body({ sticker, title, hint }: { sticker: string; title: string; hint: string }) {
-  return (
-    <>
-      <Sticker name={sticker} size={44} className="size-9 drop-shadow-[0_4px_6px_#0f172a26] lg:size-11" />
-      <span>
-        <b className="block text-[13px] leading-tight lg:text-[17px]">{title}</b>
-        <small className="hidden text-[13.5px] leading-snug opacity-75 lg:block">{hint}</small>
-      </span>
-    </>
-  );
-}
+const PILL = "inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl px-3 text-[14.5px] font-semibold whitespace-nowrap sm:gap-2 sm:px-4 sm:text-[15.5px]";
+const GLASS = "bg-glass text-hero-ink ring-1 ring-white/20 backdrop-blur-md hover:brightness-110";
 
 /** Ô bấm nhấc lên khi rê chuột, lún xuống khi bấm. */
 const Lift = ({ i, children }: { i: number; children: ReactNode }) => (
-  <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.06 * i, type: "spring", stiffness: 300, damping: 26 }} whileHover={{ y: -4 }} whileTap={{ scale: 0.95 }}>
+  <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + 0.06 * i, type: "spring", stiffness: 300, damping: 26 }} whileHover={{ y: -3 }} whileTap={{ scale: 0.94 }} className="grid min-w-0">
     {children}
   </motion.div>
 );
 
 /**
- * Bốn cách bắt đầu nhanh ở đầu Tổng quan: bấm Nói là bật micro ngay, bấm Chụp hóa đơn là mở máy ảnh,
- * rồi tới nhập tay và hỏi trợ lý.
+ * Ba cách ghi nhanh trên nền màu của Tổng quan: bấm Nói là bật micro ngay, bấm Chụp hóa đơn là mở máy ảnh, còn lại là nhập tay.
  */
 export function QuickCapture() {
   const [open, setOpen] = useState<Open>(null);
@@ -46,22 +33,15 @@ export function QuickCapture() {
   };
   return (
     <>
-      <div className="grid h-full grid-cols-4 gap-2 lg:grid-cols-2 lg:gap-4">
+      <div className="flex gap-2 sm:gap-2.5">
         <Lift i={0}>
-          <button type="button" onClick={() => setOpen({ kind: "voice" })} className={cn(TILE, "accent-bg text-white shadow-[0_16px_30px_-16px_var(--primary)]")}>
-            <Body sticker="ui-mic" title="Nói để ghi" hint="“Cà phê 30 nghìn”" />
-          </button>
+          <button type="button" onClick={() => setOpen({ kind: "voice" })} className={cn(PILL, "bg-white text-strong shadow-[0_12px_24px_-14px_#0a1430]")}><Mic aria-hidden className="size-[18px] shrink-0" />Nói</button>
         </Lift>
         <Lift i={1}>
-          <button type="button" onClick={() => camera.current?.click()} className={cn(TILE, PLAIN)}>
-            <Body sticker="ui-camera" title="Chụp hóa đơn" hint="AI đọc tổng tiền, ngày" />
-          </button>
+          <button type="button" onClick={() => camera.current?.click()} className={cn(PILL, GLASS)}><Camera aria-hidden className="size-[18px] shrink-0" />Chụp hóa đơn</button>
         </Lift>
         <Lift i={2}>
-          <Link href="/giao-dich/them" className={cn(TILE, PLAIN)}><Body sticker="ui-memo" title="Nhập tay" hint="Tự điền từng ô" /></Link>
-        </Lift>
-        <Lift i={3}>
-          <Link href="/tro-ly" className={cn(TILE, PLAIN)}><Body sticker="ui-robot" title="Hỏi trợ lý" hint="Hỏi về tiền của bạn" /></Link>
+          <Link href="/giao-dich/them" className={cn(PILL, GLASS)}><Keyboard aria-hidden className="size-[18px] shrink-0" />Nhập tay</Link>
         </Lift>
       </div>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />

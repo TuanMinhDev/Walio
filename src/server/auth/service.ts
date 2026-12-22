@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "../db";
 import { ledgerFor } from "../ledger/resolve";
+import { claimPendingStore } from "../modules/accounts/pending";
 import { AppError, badRequest, conflict } from "../http/errors";
 import { hashPassword, verifyPassword } from "./password";
 import { clearFailures, isLimited, recordFailure } from "./rate-limit";
@@ -26,7 +27,7 @@ export async function login({ account, password }: LoginInput): Promise<TokenOwn
 
 /**
  * Tạo tài khoản ở DB chính, rồi tạo một ví tiền mặt trong sổ của người đó để dùng được ngay.
- * Email đã được admin gán kho riêng thì ví nằm luôn ở kho riêng.
+ * Email hoặc tên đăng nhập đã được admin gán trước nơi lưu thì nhận luôn, ví đầu tiên nằm ở DB riêng.
  */
 export async function register(input: RegisterInput): Promise<TokenOwner> {
   const passwordHash = await hashPassword(input.password);
@@ -35,13 +36,19 @@ export async function register(input: RegisterInput): Promise<TokenOwner> {
   try {
     user = await db.user.create({
       data: { name: input.name, passwordHash, ...login },
-      select: { id: true, tokenVersion: true, email: true, name: true, timezone: true, currency: true },
+      select: { id: true, tokenVersion: true, email: true, username: true, name: true, timezone: true, currency: true },
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw input.by === "email" ? conflict("Email này đã có tài khoản", "email") : conflict("Tên đăng nhập này đã có người dùng", "username");
     }
     throw error;
+  }
+  try {
+    await claimPendingStore(user);
+  } catch (error) {
+    // Chưa nhận được thì tài khoản dùng DB chung, dòng gán trước còn đó để admin gán lại ở màn Tài khoản.
+    console.error("Chưa nhận được kho gán trước:", error);
   }
   try {
     const { client } = await ledgerFor(user);

@@ -67,6 +67,8 @@ model User {
   /// Kho admin đã gán cho người khác, và kho riêng của tài khoản này.
   userStores   UserStore[] @relation("storeCreator")
   store        UserStore?  @relation("storeOwner")
+  /// Kho admin gán trước cho người chưa đăng ký.
+  pendingStores PendingStore[]
   debts        Debt[]
   debtPayments DebtPayment[]
 
@@ -282,4 +284,23 @@ model DebtPayment {
   @@index([userId])
   @@index([walletId])
   @@map("debt_payments")
+}
+
+/// Nơi lưu admin gán trước cho một người chưa đăng ký. account là email hoặc tên đăng nhập người đó sẽ dùng.
+/// Khi có người đăng ký đúng account, dòng này thành UserStore của họ rồi bị xóa. dbUrl và cloudSecret được mã hóa như UserStore.
+model PendingStore {
+  id          Int      @id @default(autoincrement())
+  account     String   @unique @db.VarChar(191)
+  dbUrl       String?  @map("db_url") @db.Text
+  dbLabel     String?  @map("db_label") @db.VarChar(255)
+  cloudName   String?  @map("cloud_name") @db.VarChar(100)
+  cloudKey    String?  @map("cloud_key") @db.VarChar(100)
+  cloudSecret String?  @map("cloud_secret") @db.Text
+  note        String   @default("") @db.VarChar(255)
+  createdById Int?     @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@map("pending_stores")
 }

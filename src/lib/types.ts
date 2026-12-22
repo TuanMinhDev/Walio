@@ -142,6 +142,8 @@ export type AccountDto = {
   ai: { own: number; ready: number };
   note: string;
 };
+/** Nơi lưu gán trước cho người chưa đăng ký. account: email hoặc tên đăng nhập. dbLabel, cloudName rỗng là dùng thứ chung. */
+export type PendingStoreDto = { id: number; account: string; dbLabel: string | null; cloudName: string | null; note: string; createdAt: string };
 export type AccountUsage = { wallets: number; transactions: number; photos: number; debts: number };
 /** usage rỗng khi chưa đọc được sổ (DB riêng hỏng), lý do ở usageError. cloudKey: API key của Cloudinary riêng, để điền sẵn. */
 export type AccountDetail = AccountDto & { keys: AiKeyDto[]; usage: AccountUsage | null; usageError: string | null; cloudKey: string | null };
@@ -153,3 +155,11 @@ export type MoveSummary = { wallets: number; categories: number; transactions: n
 export type PhotoDto = TransactionDto & { kind: "receipt" | "moment"; thumb: string; large: string };
 /** Ảnh của một tháng, gom theo ngày, ngày mới nhất trước. spent: tổng chi của các khoản có ảnh. */
 export type PhotoMonth = { month: string; count: number; spent: number; days: { date: string; photos: PhotoDto[] }[] };
+
+/** Một kho (DB hoặc Cloudinary) trên sơ đồ quản trị. shared: kho chung; missing: kho chung chưa được cài; accounts: số tài khoản đang dùng. */
+export type StoreNode = { id: string; label: string; shared: boolean; missing?: boolean; accounts: number };
+/** Một nhóm khóa AI: nhóm chung hoặc nhóm riêng của một tài khoản. */
+export type KeyGroupNode = StoreNode & { keys: Pick<AiKeyDto, "id" | "label" | "hint" | "state" | "useCount">[] };
+/** Một tài khoản trên sơ đồ. pending: admin gán trước, người đó chưa đăng ký. db, images, ai là id của kho đang dùng. */
+export type StoreMapAccount = { id: string; userId: number | null; name: string; handle: string; pending: boolean; db: string; images: string; ai: string };
+export type StoreMap = { accounts: StoreMapAccount[]; databases: StoreNode[]; images: StoreNode[]; keyGroups: KeyGroupNode[] };
