@@ -1,6 +1,6 @@
 "use client";
-import { ChevronDown } from "lucide-react";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { formatNumber, parseAmount } from "@/lib/money";
 
@@ -27,6 +27,24 @@ export function Input({ label, error, hint, className, ...props }: FieldProps & 
   return (
     <Field {...{ label, error, hint }}>
       {(control) => <input {...control} className={cn(BOX, border(error), className)} {...props} />}
+    </Field>
+  );
+}
+
+/** Ô mật khẩu có nút hiện hoặc ẩn chữ đang gõ. */
+export function PasswordInput({ label, error, hint, className, ...props }: FieldProps & Omit<ComponentProps<"input">, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Field {...{ label, error, hint }}>
+      {(control) => (
+        <span className="relative block">
+          <input {...control} type={shown ? "text" : "password"} className={cn(BOX, border(error), "pr-12", className)} {...props} />
+          <button type="button" aria-label={shown ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={shown} onClick={() => setShown(!shown)}
+            className="absolute top-1/2 right-1.5 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-mut hover:bg-soft hover:text-ink">
+            {shown ? <EyeOff aria-hidden className="size-5" /> : <Eye aria-hidden className="size-5" />}
+          </button>
+        </span>
+      )}
     </Field>
   );
 }

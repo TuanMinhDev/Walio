@@ -31,6 +31,8 @@ function searchFilter(q: string): Prisma.TransactionWhereInput {
 function buildWhere(userId: number, f: Partial<TransactionQuery>): Prisma.TransactionWhereInput {
   const range = f.month && monthRange(f.month);
   const and: Prisma.TransactionWhereInput[] = [];
+  if (f.from) and.push({ transactionDate: { gte: toDbDate(f.from) } });
+  if (f.to) and.push({ transactionDate: { lte: toDbDate(f.to) } });
   if (f.q) and.push(searchFilter(f.q));
   if (f.walletId) and.push({ OR: [{ walletId: f.walletId }, { toWalletId: f.walletId }] });
   return {

@@ -21,8 +21,12 @@ export const transactionSchema = z.discriminatedUnion("type", [
 ], { error: "Chọn loại giao dịch" });
 
 const optionalId = z.preprocess((v) => (v === "" || v === undefined ? undefined : Number(v)), id.optional());
+const optionalDate = z.preprocess((v) => (v === "" ? undefined : v), date.optional());
 export const transactionQuerySchema = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Tháng chưa đúng").optional(),
+  /** Khoảng ngày, tính cả hai đầu. Có thể chỉ đặt một đầu. Dùng cùng month thì lấy phần giao nhau. */
+  from: optionalDate,
+  to: optionalDate,
   type: z.enum(["income", "expense", "transfer"]).optional(),
   categoryId: optionalId,
   walletId: optionalId,

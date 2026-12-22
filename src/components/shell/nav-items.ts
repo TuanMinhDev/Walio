@@ -1,9 +1,11 @@
-import { ChartColumn, Gauge, HandCoins, House, Images, KeyRound, LayoutDashboard, List, Menu, Palette, Settings, Sparkles, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ChartColumn, Gauge, HandCoins, House, Images, KeyRound, LayoutDashboard, List, Menu, Palette, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
 
 /** short: nhãn ngắn cho thanh hẹp ở tablet. */
 export type NavItem = { href: string; label: string; short?: string; icon: LucideIcon };
 
-export const ASSISTANT: NavItem = { href: "/tro-ly", label: "Trợ lý AI", short: "Trợ lý", icon: Sparkles };
+/** Trợ lý AI mở từ nút nổi góc phải dưới, không nằm trên menu. */
+export const ASSISTANT_PATH = "/tro-ly";
+const PHOTOS: NavItem = { href: "/anh", label: "Ảnh", icon: Images };
 export const DAILY: NavItem[] = [
   { href: "/tong-quan", label: "Tổng quan", icon: LayoutDashboard },
   { href: "/giao-dich", label: "Giao dịch", icon: List },
@@ -11,8 +13,7 @@ export const DAILY: NavItem[] = [
   { href: "/ngan-sach", label: "Ngân sách", icon: Gauge },
   { href: "/khoan-no", label: "Khoản nợ", short: "Nợ", icon: HandCoins },
   { href: "/bao-cao", label: "Báo cáo", icon: ChartColumn },
-  { href: "/anh", label: "Ảnh", icon: Images },
-  ASSISTANT,
+  PHOTOS,
 ];
 export const SETTINGS: NavItem = { href: "/cai-dat", label: "Cài đặt", icon: Settings };
 export const ADMIN: NavItem = { href: "/quan-tri", label: "Màu giao diện", short: "Màu", icon: Palette };
@@ -31,10 +32,10 @@ export const ADD_PATH = "/giao-dich/them";
 export const TABS: NavItem[] = [
   { href: "/tong-quan", label: "Tổng quan", icon: House },
   { href: "/giao-dich", label: "Giao dịch", icon: List },
-  ASSISTANT,
+  PHOTOS,
   { href: "/muc-khac", label: "Mục khác", icon: Menu },
 ];
 /** Những màn điện thoại mở từ Mục khác. */
-export const MORE_PATHS = ["/vi", "/ngan-sach", "/khoan-no", "/bao-cao", "/anh"];
+export const MORE_PATHS = ["/vi", "/ngan-sach", "/khoan-no", "/bao-cao"];
 /** /quan-tri chỉ sáng khi đứng đúng trang đó, vì các trang quản trị khác nằm bên dưới nó. */
 export const isActive = (path: string, href: string) => path === href || (href !== ADMIN.href && path.startsWith(`${href}/`));

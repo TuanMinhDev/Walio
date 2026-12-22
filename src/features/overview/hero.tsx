@@ -5,11 +5,12 @@ import Link from "next/link";
 import { FitMoney } from "@/components/fit-money";
 import { Sticker } from "@/components/sticker";
 import { TextLink } from "@/components/ui/button";
-import { useToday, useUser } from "@/components/user-provider";
+import { useToday } from "@/components/user-provider";
 import { WalletCard } from "@/components/wallet-card";
-import { formatDayTitle } from "@/lib/dates";
 import { formatCompact, formatMoney } from "@/lib/money";
 import type { Overview } from "@/lib/types";
+import { Greeting } from "./greeting";
+import { overviewNotices } from "./notices";
 import { QuickCapture } from "../smart-entry/quick-capture";
 
 /** amount rỗng là đang tải. Màn dưới 400 px hiện số gọn ("16,8 tr") cho khỏi bị cắt. */
@@ -27,9 +28,8 @@ function Figure({ icon: Icon, label, amount, tone }: { icon: LucideIcon; label: 
   );
 }
 
-/** Thẻ số dư: lời chào, tổng tiền các ví, thu chi và ngân sách còn lại của tháng. */
+/** Thẻ số dư: tổng tiền các ví, thu chi và ngân sách còn lại của tháng. */
 function BalanceCard({ data }: { data?: Overview }) {
-  const user = useUser();
   const today = useToday();
   const month = Number(today.slice(5, 7));
   const left = data && data.budget.limit - data.budget.spent;
@@ -40,10 +40,7 @@ function BalanceCard({ data }: { data?: Overview }) {
       <motion.span aria-hidden animate={{ y: [0, -8, 0], rotate: [-8, -3, -8] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} className="pointer-events-none absolute top-4 right-4 md:top-6 md:right-7">
         <Sticker name="ui-wings" size={72} className="size-14 drop-shadow-[0_10px_14px_#0000002e] md:size-[72px]" />
       </motion.span>
-      <p className="max-w-[calc(100%-72px)] text-[15px] text-hero-mut">
-        Chào <b className="text-hero-ink">{user.name}</b>, {formatDayTitle(today, "").replace(",", "").toLowerCase()}
-      </p>
-      <h1 className="mt-5 text-[15px] font-normal tracking-normal text-hero-mut md:mt-7 md:text-base">Tổng số dư các ví</h1>
+      <h2 className="max-w-[calc(100%-72px)] text-[15px] font-normal text-hero-mut md:text-base">Tổng số dư các ví</h2>
       <FitMoney amount={data?.totalBalance} max={52} countUp className="leading-[1.1] font-semibold tracking-tight" />
       <dl className="mt-auto grid grid-cols-3 gap-2 pt-5">
         <Figure icon={ArrowDownLeft} label={`Thu tháng ${month}`} amount={data?.income} tone="bg-good-bg text-good" />
@@ -78,10 +75,11 @@ function WalletStrip({ wallets }: { wallets: Overview["wallets"] }) {
   );
 }
 
-/** Đầu Tổng quan: các cách ghi nhanh, thẻ số dư, rồi dải ví. Trên điện thoại ghi nhanh đứng trước tiên. */
+/** Đầu Tổng quan: lời chào và thông báo, các cách ghi nhanh, thẻ số dư, rồi dải ví. Trên điện thoại ghi nhanh đứng trước tiên. */
 export function Hero({ data }: { data?: Overview }) {
   return (
     <header className="page-x grid grid-cols-[minmax(0,1fr)] gap-5 pt-4 md:pt-8">
+      <Greeting notices={data && overviewNotices(data)} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <BalanceCard data={data} />
         <div className="order-first lg:order-none"><QuickCapture /></div>

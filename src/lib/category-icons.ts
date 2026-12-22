@@ -1,4 +1,4 @@
-/** Tên hình dán được phép lưu trong DB. Hình nằm ở public/stickers/<tên>.svg. */
+/** Tên hình dán được phép lưu trong DB. Hình nằm ở public/stickers/<tên>.webp. */
 export const CATEGORY_ICONS = [
   "utensils", "coffee", "beer", "popcorn", "house", "zap", "water", "phone", "repair",
   "bike", "car", "bus", "fuel", "plane", "shopping-bag", "shirt", "beauty", "package",
