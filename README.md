@@ -1,38 +1,29 @@
 # Sổ Thu Chi
 
-App quản lý chi tiêu cá nhân. Giao diện và API nằm chung trong một dự án Next.js, dữ liệu ở MySQL.
+App quản lý chi tiêu cá nhân. Giao diện và API nằm chung trong một dự án Next.js, dữ liệu ở một DB MySQL qua link, đang dùng TiDB Cloud Starter.
 
 ## Chạy lần đầu
 
-Cần Node.js 20.19 trở lên và MySQL 8 trở lên.
+Cần Node.js 20.19 trở lên và link kết nối của một DB MySQL.
 
 1. Cài thư viện: `npm install`
-2. Chép `.env.example` thành `.env`, rồi điền `DB_PASSWORD` và hai mật khẩu `SEED_...`. Bỏ qua bước này nếu đã có `.env`.
-3. Bật MySQL riêng của dự án: `npm run mysql:start`
-4. Tạo database, bảng và dữ liệu ban đầu: `npm run db:setup`
+2. Chép `.env.example` thành `.env`, rồi điền:
+   - `DATABASE_URL`: link `mysql://...` của DB. Với TiDB Cloud: tạo một Starter ở chế độ MySQL, bấm **Connect**, bấm **Generate Password**, chép link. Tên database cuối link nên là `so_thu_chi`, đừng để `sys`.
+   - `JWT_SECRET`: khóa ký đăng nhập, tạo bằng `openssl rand -base64 48`.
+   - Không bắt buộc: bỏ dấu `#` ở hai dòng `SEED_DEMO_...` nếu muốn có tài khoản xem thử với 6 tháng dữ liệu mẫu.
+3. Tạo database, bảng và dữ liệu ban đầu: `npm run db:setup`
+4. Tạo tài khoản admin: `npm run admin`
 5. Chạy app: `npm run dev`, rồi mở http://localhost:3000
 
-Những lần sau chỉ cần `npm run dev`. Khởi động lại máy thì chạy `npm run mysql:start` trước.
+Những lần sau chỉ cần `npm run dev`. Bước 3 chạy lại nhiều lần được, cái gì có rồi thì giữ nguyên. Sửa mật khẩu demo trong `.env` sau khi đã tạo tài khoản thì không có tác dụng, hãy đổi trong màn Cài đặt.
 
-MySQL riêng chạy ở cổng 3307 và chỉ máy này vào được. Dữ liệu nằm trong thư mục `.mysql/`: xóa thư mục này là mất sổ. Muốn dùng MySQL có sẵn thì sửa các dòng `DB_...` trong `.env` rồi bỏ qua bước 3.
+## Đăng nhập bằng JWT
 
-Bước 4 chạy lại nhiều lần được, cái gì có rồi thì giữ nguyên. Email và mật khẩu của hai tài khoản có sẵn nằm trong `.env`:
-
-| Tài khoản | Dùng để |
-|---|---|
-| `SEED_ADMIN_EMAIL` | Quản trị, đổi màu giao diện cho mọi người |
-| `SEED_DEMO_EMAIL` | Xem thử với 6 tháng dữ liệu mẫu |
-
-Sửa mật khẩu trong `.env` sau khi đã tạo tài khoản thì không có tác dụng. Hãy đổi trong màn Cài đặt.
-
-## Dùng DB online (TiDB Cloud Starter)
-
-1. Đăng ký ở tidbcloud.com, tạo một Starter, bấm **Connect**, chọn kết nối với **Prisma**, bấm **Generate Password**, rồi chép link `mysql://...`. Mật khẩu chỉ hiện một lần.
-2. Dán link vào dòng `DATABASE_URL=` trong `.env`.
-3. Tạo bảng và dữ liệu ban đầu trên DB online: `npm run db:setup`
-4. Chạy app như cũ: `npm run dev`. Không cần `npm run mysql:start` nữa.
-
-Muốn quay về MySQL trên máy thì để trống `DATABASE_URL`. Hai nơi là hai sổ riêng, dữ liệu không tự chuyển qua lại. `npm test` luôn chạy trên MySQL ở máy, nên vẫn cần `npm run mysql:start` trước khi chạy test.
+- Đăng ký hoặc đăng nhập xong, máy chủ ký một JWT (HS256, khóa `JWT_SECRET`, hạn 30 ngày) và đặt vào cookie httpOnly `stc_token`. JS trên trang không đọc được cookie này.
+- Mỗi lần gọi API, máy chủ kiểm chữ ký, hạn và nơi phát của JWT, rồi đọc tài khoản trong DB để quyền admin luôn mới.
+- Đổi mật khẩu thì `token_version` của tài khoản tăng lên: JWT trên các máy khác hết hiệu lực, máy đang dùng nhận JWT mới.
+- Đăng xuất xóa cookie trên máy đó. Muốn đăng xuất mọi máy thì đổi mật khẩu. Đổi `JWT_SECRET` thì mọi người phải đăng nhập lại.
+- Admin chỉ nằm trong DB, không ghi ở `.env`. `npm run admin` tạo admin mới, hoặc biến tài khoản có sẵn thành admin và đặt mật khẩu mới. Quên mật khẩu admin thì cũng chạy lệnh này.
 
 ## Các lệnh
 
@@ -40,8 +31,8 @@ Muốn quay về MySQL trên máy thì để trống `DATABASE_URL`. Hai nơi l�
 |---|---|
 | `npm run dev` | Chạy khi phát triển |
 | `npm run build`, `npm start` | Build và chạy bản thật |
-| `npm run mysql:start`, `npm run mysql:stop` | Bật, tắt MySQL riêng của dự án |
-| `npm test` | Test nghiệp vụ, chạy trên database riêng `<DB_NAME>_test` |
+| `npm run admin` | Tạo admin, hoặc đặt lại mật khẩu admin |
+| `npm test` | Test nghiệp vụ, chạy trên database riêng `<tên database>_test` cùng máy chủ DB, không đụng sổ thật |
 | `npm run typecheck`, `npm run lint` | Kiểm tra kiểu và quy tắc code |
 | `npm run db:migrate` | Tạo migration sau khi sửa `prisma/schema.prisma` |
 
@@ -77,4 +68,5 @@ Thêm một khối trong `src/styles/themes.css` và một dòng trong `src/lib/
 
 - Chạy qua HTTPS, vì cookie đăng nhập chỉ gửi qua kết nối an toàn. Chỉ đặt `COOKIE_SECURE=false` khi chạy thử trong mạng nội bộ.
 - Giới hạn số lần đăng nhập sai đang nhớ trong bộ nhớ của tiến trình. Chạy nhiều tiến trình thì chuyển phần này sang MySQL hoặc Redis.
+- Đặt `JWT_SECRET` riêng cho máy chủ thật, không dùng lại khóa lúc phát triển.
 - Cập nhật bảng bằng `npx prisma migrate deploy`.

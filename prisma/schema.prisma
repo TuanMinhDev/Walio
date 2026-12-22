@@ -47,10 +47,11 @@ model User {
   role         UserRole @default(user)
   currency     String   @default("VND") @db.Char(3)
   timezone     String   @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
+  /// Tăng lên khi đổi mật khẩu: mọi JWT cũ của tài khoản hết hiệu lực.
+  tokenVersion Int      @default(0) @map("token_version")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  sessions     Session[]
   wallets      Wallet[]
   categories   Category[]
   transactions Transaction[]
@@ -60,18 +61,6 @@ model User {
   @@map("users")
 }
 
-/// Chỉ lưu mã băm của token. Token thật nằm trong cookie httpOnly.
-model Session {
-  id        Int      @id @default(autoincrement())
-  tokenHash String   @unique @map("token_hash") @db.Char(64)
-  userId    Int      @map("user_id")
-  expiresAt DateTime @map("expires_at")
-  createdAt DateTime @default(now()) @map("created_at")
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("sessions")
-}
 
 /// Không có cột số dư: số dư luôn tính từ số dư đầu và giao dịch.
 model Wallet {

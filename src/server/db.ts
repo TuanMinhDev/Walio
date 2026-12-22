@@ -7,8 +7,8 @@ function createClient() {
     ...dbConfig(),
     connectionLimit: 10,
     // DB hỏng thì báo lỗi sớm, đừng để người dùng chờ lâu.
-    connectTimeout: 3000,
-    acquireTimeout: 4000,
+    connectTimeout: 5000,
+    acquireTimeout: 6000,
     // MySQL 8+ dùng caching_sha2_password, kết nối không TLS cần dòng này.
     allowPublicKeyRetrieval: true,
   });

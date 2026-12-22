@@ -1,9 +1,9 @@
 import { changePasswordSchema } from "@/server/auth/schema";
 import { changePassword } from "@/server/auth/service";
-import { destroyOtherSessions } from "@/server/auth/session";
+import { createSession } from "@/server/auth/session";
 import { userApi } from "@/server/http/handler";
 
+/** Máy đang dùng nhận JWT mới, các máy khác phải đăng nhập lại. */
 export const POST = userApi({ body: changePasswordSchema }, async ({ user, body }) => {
-  await changePassword(user.id, body);
-  await destroyOtherSessions(user.id);
+  await createSession(await changePassword(user.id, body));
 });

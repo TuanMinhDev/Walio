@@ -1,20 +1,17 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import type { CurrentUser } from "@/lib/types";
 import { db } from "../db";
+import { readToken, signToken, type TokenOwner } from "./token";
 
-const COOKIE = "stc_session";
+const COOKIE = "stc_token";
 const LIFETIME_DAYS = 30;
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export async function createSession(userId: number) {
-  const token = randomBytes(32).toString("base64url");
+/** Ký JWT và đặt vào cookie httpOnly, JS trên trang không đọc được. */
+export async function createSession(owner: TokenOwner) {
   const expiresAt = new Date(Date.now() + LIFETIME_DAYS * 86_400_000);
-  await db.session.deleteMany({ where: { userId, expiresAt: { lt: new Date() } } });
-  await db.session.create({ data: { userId, tokenHash: hashToken(token), expiresAt } });
-  (await cookies()).set(COOKIE, token, {
+  (await cookies()).set(COOKIE, await signToken(owner, expiresAt), {
     httpOnly: true,
     sameSite: "lax",
     // Đặt COOKIE_SECURE=false nếu chạy bản production qua http trong mạng nội bộ.
@@ -24,28 +21,21 @@ export async function createSession(userId: number) {
   });
 }
 
+/** Đăng xuất máy này. Muốn đăng xuất mọi máy thì đổi mật khẩu. */
 export async function destroySession() {
-  const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
-  if (token) await db.session.deleteMany({ where: { tokenHash: hashToken(token) } });
-  jar.delete(COOKIE);
+  (await cookies()).delete(COOKIE);
 }
 
-/** Đăng xuất mọi thiết bị khác, dùng sau khi đổi mật khẩu. */
-export async function destroyOtherSessions(userId: number) {
-  const token = (await cookies()).get(COOKIE)?.value ?? "";
-  await db.session.deleteMany({ where: { userId, tokenHash: { not: hashToken(token) } } });
-}
-
+/** Kiểm JWT, rồi đọc tài khoản trong DB để quyền và tên luôn mới, token cũ sau khi đổi mật khẩu bị từ chối. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return null;
-  const session = await db.session.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: {
-      expiresAt: true,
-      user: { select: { id: true, email: true, name: true, role: true, currency: true, timezone: true } },
-    },
+  const claim = token ? await readToken(token) : null;
+  if (!claim) return null;
+  const user = await db.user.findUnique({
+    where: { id: claim.id },
+    select: { id: true, email: true, name: true, role: true, currency: true, timezone: true, tokenVersion: true },
   });
-  return session && session.expiresAt > new Date() ? session.user : null;
+  if (!user) return null;
+  const { tokenVersion, ...current } = user;
+  return tokenVersion === claim.tokenVersion ? current : null;
 });

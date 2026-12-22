@@ -1,20 +1,10 @@
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+const DEFAULT_DATABASE = "so_thu_chi";
 
-/** MySQL trên máy, đọc từ các dòng DB_ trong .env. Tách từng biến để mật khẩu có ký tự lạ (@, #, /) vẫn dùng được. */
-export function localDbConfig() {
-  return {
-    host: process.env.DB_HOST || "127.0.0.1",
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD || "",
-    database: process.env.DB_NAME || "so_thu_chi",
-  };
-}
-
-/** DB app dùng: có DATABASE_URL (DB online như TiDB Cloud) thì lấy theo link, không thì MySQL trên máy. */
+/** Đọc link DB trong DATABASE_URL (.env), dạng mysql://tên:mật-khẩu@máy:cổng/database */
 export function dbConfig() {
   const link = process.env.DATABASE_URL?.trim();
-  if (!link) return localDbConfig();
+  if (!link) throw new Error("Thiếu DATABASE_URL trong .env. Dán link mysql://... của DB vào đó.");
 
   let url: URL;
   try {
@@ -30,7 +20,7 @@ export function dbConfig() {
     port: Number(url.port || 3306),
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
-    database: decodeURIComponent(url.pathname.slice(1)) || localDbConfig().database,
+    database: decodeURIComponent(url.pathname.slice(1)) || DEFAULT_DATABASE,
     // DB ngoài máy luôn đi qua kết nối mã hóa và kiểm chứng chỉ máy chủ.
     ...(LOCAL_HOSTS.has(host) ? {} : { ssl: { rejectUnauthorized: true } }),
   };

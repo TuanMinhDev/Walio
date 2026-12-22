@@ -7,7 +7,8 @@ import { dbConfig } from "../src/server/db-config";
 async function main() {
   const { database, ...server } = dbConfig();
   if (!/^[A-Za-z0-9_]+$/.test(database)) throw new Error("Tên database chỉ gồm chữ, số và dấu gạch dưới");
-  const conn = await createConnection({ ...server, allowPublicKeyRetrieval: true });
+  // DB online ở xa, bắt tay mã hóa mất vài trăm ms: chờ lâu hơn mức 1 giây mặc định.
+  const conn = await createConnection({ ...server, allowPublicKeyRetrieval: true, connectTimeout: 10_000 });
   await conn.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   await conn.end();
   console.log(`Database ${database} đã sẵn sàng.`);
