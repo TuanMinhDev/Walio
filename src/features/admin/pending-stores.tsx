@@ -59,7 +59,7 @@ export function PendingStores() {
       {pending.data && pending.data.length > 0 && <ul className="mt-2 divide-y divide-line">{pending.data.map((p) => <PendingRow key={p.id} item={p} />)}</ul>}
       <form noValidate data-plain className="mt-3.5 grid gap-3" onSubmit={(e) => { e.preventDefault(); add.run(); }}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input label="Email hoặc tên đăng nhập" value={account} spellCheck={false} autoComplete="off" autoCapitalize="none" placeholder="ten@email.com hoặc 0912345678"
+          <Input label="Số điện thoại hoặc email" value={account} spellCheck={false} autoComplete="off" autoCapitalize="none" placeholder="0912345678 hoặc ten@email.com"
             onChange={(e) => setAccount(e.target.value)} error={add.errorOf("account")} />
           <Input label="Ghi chú (nếu có)" value={note} maxLength={255} autoComplete="off" onChange={(e) => setNote(e.target.value)} error={add.errorOf("note")} />
         </div>

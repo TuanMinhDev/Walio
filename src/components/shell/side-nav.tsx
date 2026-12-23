@@ -3,6 +3,7 @@ import { Plus, Wallet } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { UserAvatar } from "../user-avatar";
 import { useUser } from "../user-provider";
 import { ADD_PATH, ADMIN_HOME, ADMIN_ITEMS, DAILY, isActive, SETTINGS, type NavItem } from "./nav-items";
 
@@ -59,7 +60,7 @@ export function SideNav() {
         )}
       </nav>
       <p className="mt-auto flex items-center justify-center gap-2.5 pt-4 text-[14px] text-mut xl:justify-start xl:px-2">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-tint font-semibold text-strong">{user.name.trim().charAt(0).toUpperCase()}</span>
+        <UserAvatar className="size-9" />
         <span className="hidden truncate xl:block">{user.name}</span>
       </p>
     </aside>

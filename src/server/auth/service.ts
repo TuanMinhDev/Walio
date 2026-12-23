@@ -1,21 +1,31 @@
 import { Prisma } from "@/generated/prisma/client";
+import { toDbDate } from "@/lib/dates";
+import { normalizePhone, PHONE_RE } from "@/lib/phone";
 import { db } from "../db";
 import { ledgerFor } from "../ledger/resolve";
 import { claimPendingStore } from "../modules/accounts/pending";
-import { AppError, badRequest, conflict } from "../http/errors";
+import { AppError, badRequest, conflict, notFound } from "../http/errors";
 import { hashPassword, verifyPassword } from "./password";
 import { clearFailures, isLimited, recordFailure } from "./rate-limit";
-import type { ChangePasswordInput, LoginInput, RegisterInput } from "./schema";
+import { parseAvatarImage, uploadedAvatar } from "./avatar";
+import type { ChangePasswordInput, LoginInput, ProfileInput, RegisterInput } from "./schema";
+import { revokeAllSessions } from "./sessions";
 import type { TokenOwner } from "./token";
 
 // Băm giả để email không tồn tại cũng tốn thời gian như email có thật.
 const dummyHash = hashPassword("khong-dung-de-dang-nhap");
 
-/** account có @ là email, không có là tên đăng nhập. */
+/** Câu điều kiện tìm tài khoản: có @ là email, giống số điện thoại thì tìm theo số (và tên đăng nhập cũ là số đó), còn lại là tên đăng nhập. */
+function accountWhere(account: string): Prisma.UserWhereInput {
+  if (account.includes("@")) return { email: account };
+  const phone = normalizePhone(account);
+  if (PHONE_RE.test(phone)) return { OR: [{ phone }, { username: account }, { username: phone }] };
+  return { username: account };
+}
+
 export async function login({ account, password }: LoginInput): Promise<TokenOwner> {
   if (isLimited(account)) throw new AppError(429, "Sai quá nhiều lần. Bạn thử lại sau 15 phút.");
-  const where = account.includes("@") ? { email: account } : { username: account };
-  const user = await db.user.findUnique({ where, select: { id: true, tokenVersion: true, passwordHash: true } });
+  const user = await db.user.findFirst({ where: accountWhere(account), select: { id: true, tokenVersion: true, passwordHash: true } });
   const valid = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
   if (!user || !valid) {
     recordFailure(account);
@@ -25,23 +35,43 @@ export async function login({ account, password }: LoginInput): Promise<TokenOwn
   return { id: user.id, tokenVersion: user.tokenVersion };
 }
 
+/** Số điện thoại và email mỗi người một cái. Báo đúng ô bị trùng. except: tài khoản đang sửa hồ sơ của chính mình. */
+async function assertFree(phone: string | null, email: string | null, except?: number) {
+  const taken = await db.user.findFirst({
+    where: { OR: [...(phone ? [{ phone }, { username: phone }] : []), ...(email ? [{ email }] : [])], ...(except ? { id: { not: except } } : {}) },
+    select: { phone: true, username: true, email: true },
+  });
+  if (!taken) return;
+  if (email && taken.email === email) throw conflict("Email này đã có tài khoản", "email");
+  throw conflict("Số điện thoại này đã có tài khoản", "phone");
+}
+
 /**
  * Tạo tài khoản ở DB chính, rồi tạo một ví tiền mặt trong sổ của người đó để dùng được ngay.
- * Email hoặc tên đăng nhập đã được admin gán trước nơi lưu thì nhận luôn, ví đầu tiên nằm ở DB riêng.
+ * Số điện thoại hoặc email đã được admin gán trước nơi lưu thì nhận luôn, ví đầu tiên nằm ở DB riêng.
  */
 export async function register(input: RegisterInput): Promise<TokenOwner> {
   const passwordHash = await hashPassword(input.password);
-  const login = input.by === "email" ? { email: input.email } : { username: input.username };
+  await assertFree(input.phone, input.email);
+  const image = input.avatarImage ? parseAvatarImage(input.avatarImage) : null;
   let user;
   try {
     user = await db.user.create({
-      data: { name: input.name, passwordHash, ...login },
-      select: { id: true, tokenVersion: true, email: true, username: true, name: true, timezone: true, currency: true },
+      data: {
+        name: input.name,
+        phone: input.phone,
+        email: input.email,
+        birthday: toDbDate(input.birthday),
+        gender: input.gender,
+        avatar: image ? uploadedAvatar() : input.avatar,
+        passwordHash,
+        ...(image ? { avatarImage: { create: image } } : {}),
+      },
+      select: { id: true, tokenVersion: true, email: true, username: true, phone: true, name: true, timezone: true, currency: true },
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      throw input.by === "email" ? conflict("Email này đã có tài khoản", "email") : conflict("Tên đăng nhập này đã có người dùng", "username");
-    }
+    // Hai người bấm đăng ký cùng một số cùng lúc: kiểm ở trên đã qua nhưng DB vẫn chặn.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw conflict("Số điện thoại hoặc email này đã có tài khoản", "phone");
     throw error;
   }
   try {
@@ -60,17 +90,36 @@ export async function register(input: RegisterInput): Promise<TokenOwner> {
   return { id: user.id, tokenVersion: user.tokenVersion };
 }
 
-/** Đổi mật khẩu và tăng phiên bản token: JWT trên mọi máy khác hết hiệu lực. */
+/** Đổi mật khẩu và tăng phiên bản token: đóng mọi phiên, máy đang dùng được mở phiên mới ngay sau đó. */
 export async function changePassword(userId: number, input: ChangePasswordInput): Promise<TokenOwner> {
   const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
   if (!(await verifyPassword(input.currentPassword, user.passwordHash))) {
     throw badRequest("Mật khẩu hiện tại không đúng", "currentPassword");
   }
-  return db.user.update({
+  const owner = await db.user.update({
     where: { id: userId },
     data: { passwordHash: await hashPassword(input.newPassword), tokenVersion: { increment: 1 } },
     select: { id: true, tokenVersion: true },
   });
+  await revokeAllSessions(userId);
+  return owner;
 }
 
-export const updateProfile = (userId: number, name: string) => db.user.update({ where: { id: userId }, data: { name } });
+/** Admin đặt lại mật khẩu khi người dùng quên. Mọi thiết bị của người đó phải đăng nhập lại bằng mật khẩu mới. */
+export async function resetPassword(userId: number, password: string) {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
+  if (!user || user.role === "admin") throw notFound("tài khoản");
+  await db.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(password), tokenVersion: { increment: 1 } } });
+  await revokeAllSessions(userId);
+}
+
+/** Sửa hồ sơ. Không để tài khoản mất hết cách đăng nhập: phải còn số điện thoại, email hoặc tên đăng nhập. */
+export async function updateProfile(userId: number, input: ProfileInput) {
+  const current = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { username: true } });
+  if (!input.phone && !input.email && !current.username) throw badRequest("Cần giữ số điện thoại hoặc email để đăng nhập", "phone");
+  await assertFree(input.phone, input.email, userId);
+  await db.user.update({
+    where: { id: userId },
+    data: { name: input.name, phone: input.phone, email: input.email, birthday: input.birthday ? toDbDate(input.birthday) : null, gender: input.gender },
+  });
+}

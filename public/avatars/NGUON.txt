@@ -1,0 +1,2 @@
+Ảnh đại diện 3D lấy từ Fluent Emoji của Microsoft (giấy phép MIT): https://github.com/microsoft/fluentui-emoji
+Tông da Light, thu nhỏ còn 192 px, đổi sang WebP. Tên file là mã lưu trong cột users.avatar (src/lib/profile.ts).

@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { afterAll } from "vitest";
+import { registerSchema } from "@/server/auth/schema";
 import { db } from "@/server/db";
 import { createCategory } from "@/server/modules/categories/service";
 import { createTransaction } from "@/server/modules/transactions/service";
 import { createWallet } from "@/server/modules/wallets/service";
 
 export const TZ = "Asia/Ho_Chi_Minh";
+
+/** Số điện thoại ngẫu nhiên để các lần chạy không trùng nhau. */
+export const randomPhone = () => `09${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
+/** Dữ liệu đăng ký đủ ô như form, đi qua đúng bước kiểm tra của API. */
+export const signUp = (fields: Record<string, string> = {}) =>
+  registerSchema.parse({ name: "Test", phone: randomPhone(), birthday: "1995-05-20", gender: "male", password: "mat-khau-dai", confirmPassword: "mat-khau-dai", ...fields });
 const created: number[] = [];
 
 /** Mỗi test một người dùng riêng nên các file chạy song song không ảnh hưởng nhau. */

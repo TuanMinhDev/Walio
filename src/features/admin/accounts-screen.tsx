@@ -25,7 +25,7 @@ export function PlaceTags({ account }: { account: AccountDto }) {
   );
 }
 
-export const accountHandle = (a: Pick<AccountDto, "email" | "username">) => a.email ?? (a.username ? `@${a.username}` : "");
+export const accountHandle = (a: Pick<AccountDto, "email" | "username" | "phone">) => a.phone ?? a.email ?? (a.username ? `@${a.username}` : "");
 
 function AccountRow({ account }: { account: AccountDto }) {
   return (

@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient, UserStore } from "@/generated/prisma/client";
+import { fromDbDate } from "@/lib/dates";
 import type { AccountDetail, AccountDto, ImageMoveSummary, MoveSummary } from "@/lib/types";
 import { db } from "@/server/db";
 import { describeDb } from "@/server/db-config";
@@ -17,7 +18,7 @@ import { moveImages } from "./images";
 import type { SetDatabaseInput, SetImagesInput } from "./schema";
 
 const memberSelect = {
-  id: true, name: true, email: true, username: true, role: true, timezone: true, currency: true, createdAt: true, store: true,
+  id: true, name: true, email: true, username: true, phone: true, birthday: true, gender: true, role: true, timezone: true, currency: true, createdAt: true, store: true,
 } satisfies Prisma.UserSelect;
 type Member = Prisma.UserGetPayload<{ select: typeof memberSelect }>;
 type StoreFields = Pick<UserStore, "dbUrl" | "dbLabel" | "cloudName" | "cloudKey" | "cloudSecret" | "note">;
@@ -35,6 +36,9 @@ function toDto(user: Member, ai: AccountDto["ai"], sharedName: string | null): A
     name: user.name,
     email: user.email,
     username: user.username,
+    phone: user.phone,
+    birthday: user.birthday ? fromDbDate(user.birthday) : null,
+    gender: user.gender,
     createdAt: user.createdAt.toISOString(),
     db: { label: user.store?.dbUrl ? user.store.dbLabel : null },
     images: { name: user.store?.cloudName ?? null, sharedName },

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createConnection } from "mariadb";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { newUser } from "./helpers";
+import { newUser, randomPhone, signUp } from "./helpers";
 import { register } from "@/server/auth/service";
 import { db } from "@/server/db";
 import { parseDbUrl } from "@/server/db-config";
@@ -31,7 +31,7 @@ const accounts: number[] = [];
 
 async function newMember(name = "Kho") {
   const email = `${randomUUID()}@test.local`;
-  const owner = await register({ by: "email", name, email, password: "mat-khau-dai" });
+  const owner = await register(signUp({ name, email }));
   accounts.push(owner.id);
   return { ...owner, email, username: null, name, timezone: "Asia/Ho_Chi_Minh", currency: "VND" };
 }
@@ -119,17 +119,17 @@ describe("kho theo tài khoản", () => {
     expect(budget.items.find((i) => i.name === "Riêng của tôi")).toMatchObject({ limit: 100_000, spent: 50_000 });
   }, SLOW);
 
-  it("tài khoản tên đăng nhập cũng gán được; leaveOld bắt đầu sổ mới, sổ cũ để nguyên", async () => {
+  it("tài khoản chỉ có số điện thoại cũng gán được; leaveOld bắt đầu sổ mới, sổ cũ để nguyên", async () => {
     const admin = await newUser("admin");
-    const username = `kho_${randomUUID().slice(0, 8)}`;
-    const owner = await register({ by: "username", name: "Không email", username, password: "mat-khau-dai" });
+    const phone = randomPhone();
+    const owner = await register(signUp({ name: "Không email", phone }));
     accounts.push(owner.id);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
     const fresh = await setDatabase(admin.id, owner.id, { dbUrl: KHO_A, leaveOld: true });
     expect(fresh.moved).toBeNull();
     expect(fresh.account.usage).toMatchObject({ wallets: 1, transactions: 0 });
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
-    expect((await listAccounts()).find((a) => a.id === owner.id)).toMatchObject({ username, email: null });
+    expect((await listAccounts()).find((a) => a.id === owner.id)).toMatchObject({ phone, email: null, gender: "male", birthday: "1995-05-20" });
   }, SLOW);
 });
 
@@ -228,7 +228,7 @@ describe("gán kho trước khi đăng ký", () => {
     await expect(addPendingStore(admin.id, pending({ account: email, dbUrl: KHO_B }))).rejects.toThrow("Đã gán trước");
     expect((await listPendingStores()).some((p) => p.account === email)).toBe(true);
 
-    const owner = await register({ by: "email", name: "Gán trước", email, password: "mat-khau-dai" });
+    const owner = await register(signUp({ name: "Gán trước", email }));
     accounts.push(owner.id);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(0);
     expect(await clientFor(KHO_A).wallet.count({ where: { userId: owner.id } })).toBe(1);
@@ -240,12 +240,13 @@ describe("gán kho trước khi đăng ký", () => {
     expect(account.db.label).toContain("_kho");
   }, SLOW);
 
-  it("tên đăng nhập gán trước Cloudinary riêng: sổ ở DB chung, ảnh dùng Cloudinary riêng", async () => {
+  it("số điện thoại gán trước Cloudinary riêng: sổ ở DB chung, ảnh dùng Cloudinary riêng", async () => {
     const admin = await newUser("admin");
-    const username = fresh(`gt_${randomUUID().slice(0, 8)}`);
+    const phone = fresh(randomPhone());
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ status: "ok" }), { status: 200, headers: { "Content-Type": "application/json" } })));
-    await addPendingStore(admin.id, pending({ account: username, cloudName: "rieng", apiKey: "123", apiSecret: "bi-mat" }));
-    const owner = await register({ by: "username", name: "Ảnh riêng", username, password: "mat-khau-dai" });
+    // Admin gõ số có dấu cách vẫn khớp với số người dùng đăng ký.
+    await addPendingStore(admin.id, pending({ account: `${phone.slice(0, 4)} ${phone.slice(4, 7)} ${phone.slice(7)}`, cloudName: "rieng", apiKey: "123", apiSecret: "bi-mat" }));
+    const owner = await register(signUp({ name: "Ảnh riêng", phone }));
     accounts.push(owner.id);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
     const ledger = await ledgerFor({ ...owner, email: null, name: "Ảnh riêng", timezone: "Asia/Ho_Chi_Minh", currency: "VND" });
@@ -259,7 +260,7 @@ describe("gán kho trước khi đăng ký", () => {
     const row = await addPendingStore(admin.id, pending({ account: email, dbUrl: KHO_A }));
     await removePendingStore(row.id);
     await expect(removePendingStore(row.id)).rejects.toThrow("Không tìm thấy");
-    const owner = await register({ by: "email", name: "Chung", email, password: "mat-khau-dai" });
+    const owner = await register(signUp({ name: "Chung", email }));
     accounts.push(owner.id);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
     expect(await db.userStore.count({ where: { userId: owner.id } })).toBe(0);

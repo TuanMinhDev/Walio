@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   title: { default: "Quản Lý Chi Tiêu", template: "%s | Quản Lý Chi Tiêu" },
   description: "Ghi thu chi, theo dõi ví và ngân sách cá nhân.",
   applicationName: "Quản Lý Chi Tiêu",
+  // Icon khi ghim ra màn hình chính iPhone: đường dẫn cố định ở gốc web, đúng chỗ iPhone tự tìm khi không đọc được thẻ.
+  icons: { apple: { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" } },
   // Ghim ra màn hình chính trên iPhone thì mở như ứng dụng, không có thanh địa chỉ.
   appleWebApp: { capable: true, title: "Chi Tiêu", statusBarStyle: "default" },
 };

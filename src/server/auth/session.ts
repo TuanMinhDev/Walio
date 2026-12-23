@@ -1,41 +1,44 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import type { CurrentUser } from "@/lib/types";
+import { fromDbDate } from "@/lib/dates";
 import { db } from "../db";
-import { readToken, signToken, type TokenOwner } from "./token";
+import { ACCESS_COOKIE, cookieOptions, REFRESH_COOKIE } from "./cookies";
+import { revokeSession, sessionIdOf, startSession, type Issued } from "./sessions";
+import { readToken, type TokenOwner } from "./token";
 
-const COOKIE = "stc_token";
-const LIFETIME_DAYS = 30;
-
-/** Ký JWT và đặt vào cookie httpOnly, JS trên trang không đọc được. */
-export async function createSession(owner: TokenOwner) {
-  const expiresAt = new Date(Date.now() + LIFETIME_DAYS * 86_400_000);
-  (await cookies()).set(COOKIE, await signToken(owner, expiresAt), {
-    httpOnly: true,
-    sameSite: "lax",
-    // Đặt COOKIE_SECURE=false nếu chạy bản production qua http trong mạng nội bộ.
-    secure: process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false",
-    path: "/",
-    expires: expiresAt,
-  });
+/** Đặt hai cookie: token truy cập ngắn hạn và refresh token (null là giữ nguyên cookie refresh đang có). */
+export async function setSessionCookies({ access, accessExpires, refresh, refreshExpires }: Issued) {
+  const jar = await cookies();
+  jar.set(ACCESS_COOKIE, access, cookieOptions(accessExpires));
+  if (refresh) jar.set(REFRESH_COOKIE, refresh, cookieOptions(refreshExpires));
 }
 
-/** Đăng xuất máy này. Muốn đăng xuất mọi máy thì đổi mật khẩu. */
+/** Đăng nhập, đăng ký hoặc đổi mật khẩu xong: mở phiên mới cho thiết bị này. */
+export async function createSession(owner: TokenOwner) {
+  await setSessionCookies(await startSession(owner, (await headers()).get("user-agent") ?? ""));
+}
+
+/** Đăng xuất máy này: đóng phiên trong DB để refresh token không dùng lại được. Muốn đăng xuất mọi máy thì đổi mật khẩu. */
 export async function destroySession() {
-  (await cookies()).delete(COOKIE);
+  const jar = await cookies();
+  const id = sessionIdOf(jar.get(REFRESH_COOKIE)?.value);
+  if (id) await revokeSession(id);
+  jar.delete(ACCESS_COOKIE);
+  jar.delete(REFRESH_COOKIE);
 }
 
 /** Kiểm JWT, rồi đọc tài khoản trong DB để quyền và tên luôn mới, token cũ sau khi đổi mật khẩu bị từ chối. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   const claim = token ? await readToken(token) : null;
   if (!claim) return null;
   const user = await db.user.findUnique({
     where: { id: claim.id },
-    select: { id: true, email: true, username: true, name: true, role: true, currency: true, timezone: true, tokenVersion: true },
+    select: { id: true, email: true, username: true, phone: true, name: true, birthday: true, gender: true, avatar: true, role: true, currency: true, timezone: true, tokenVersion: true },
   });
-  if (!user) return null;
-  const { tokenVersion, ...current } = user;
-  return tokenVersion === claim.tokenVersion ? current : null;
+  if (!user || user.tokenVersion !== claim.tokenVersion) return null;
+  const { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday } = user;
+  return { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday: birthday ? fromDbDate(birthday) : null };
 });

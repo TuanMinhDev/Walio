@@ -5,6 +5,8 @@ const ISSUER = "so-thu-chi";
 
 /** Người giữ token: id tài khoản và số phiên bản token hiện tại của tài khoản đó. */
 export type TokenOwner = { id: number; tokenVersion: number };
+/** Chủ token kèm phiên đăng nhập đã phát ra nó. Token cũ (trước khi có refresh token) không có sid. */
+export type TokenClaim = TokenOwner & { sid?: string };
 
 /** Lỗi khi JWT_SECRET trong .env chưa đặt hoặc quá ngắn, null là ổn. */
 export function jwtSecretProblem() {
@@ -21,8 +23,8 @@ function key() {
   return new TextEncoder().encode(process.env.JWT_SECRET);
 }
 
-export async function signToken({ id, tokenVersion }: TokenOwner, expiresAt: Date) {
-  return new SignJWT({ ver: tokenVersion })
+export async function signToken({ id, tokenVersion, sid }: TokenClaim, expiresAt: Date) {
+  return new SignJWT(sid ? { ver: tokenVersion, sid } : { ver: tokenVersion })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(id))
     .setIssuer(ISSUER)
@@ -32,11 +34,12 @@ export async function signToken({ id, tokenVersion }: TokenOwner, expiresAt: Dat
 }
 
 /** Token đúng chữ ký, đúng nơi phát, còn hạn thì trả về chủ token, sai bất cứ gì thì null. */
-export async function readToken(token: string): Promise<TokenOwner | null> {
+export async function readToken(token: string): Promise<TokenClaim | null> {
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"], issuer: ISSUER });
     const id = Number(payload.sub);
-    return Number.isInteger(id) && id > 0 && Number.isInteger(payload.ver) ? { id, tokenVersion: payload.ver as number } : null;
+    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(payload.ver)) return null;
+    return { id, tokenVersion: payload.ver as number, ...(typeof payload.sid === "string" ? { sid: payload.sid } : {}) };
   } catch {
     return null;
   }

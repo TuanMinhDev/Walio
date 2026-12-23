@@ -9,7 +9,20 @@ export class ApiError extends Error {
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 const LOGIN_PATH = "/dang-nhap";
 
-async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+/** Mấy đường này trả 401 vì sai mật khẩu hoặc phiên đã hết hẳn, không làm mới rồi gửi lại. */
+const NO_RETRY = ["/auth/login", "/auth/register", "/auth/refresh"];
+let refreshing: Promise<boolean> | null = null;
+
+/** Token truy cập hết hạn: đổi refresh token lấy token mới. Nhiều yêu cầu cùng gặp 401 thì chỉ làm mới một lần. */
+function refreshOnce() {
+  refreshing ??= fetch("/api/auth/refresh", { method: "POST" })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => setTimeout(() => (refreshing = null), 1000));
+  return refreshing;
+}
+
+async function request<T>(method: Method, path: string, body?: unknown, retried = false): Promise<T> {
   let response: Response;
   // FormData (có tệp) để trình duyệt tự đặt Content-Type, còn lại gửi JSON.
   const isForm = body instanceof FormData;
@@ -24,8 +37,9 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   }
   const data = await response.json().catch(() => null);
   if (response.ok) return data as T;
-  // Phiên hết hạn giữa chừng thì quay lại màn đăng nhập.
-  if (response.status === 401 && location.pathname !== LOGIN_PATH) reloadTo(LOGIN_PATH);
+  if (response.status === 401 && !retried && !NO_RETRY.includes(path) && (await refreshOnce())) return request<T>(method, path, body, true);
+  // Phiên hết hẳn (quá 30 ngày không mở, đổi mật khẩu, đăng xuất ở máy khác) thì quay lại màn đăng nhập.
+  if (response.status === 401 && !NO_RETRY.includes(path) && location.pathname !== LOGIN_PATH) reloadTo(LOGIN_PATH);
   throw new ApiError(data?.message ?? "Có lỗi xảy ra, bạn thử lại sau", response.status, data?.field);
 }
 

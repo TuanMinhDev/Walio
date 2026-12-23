@@ -1,5 +1,6 @@
 import type { PendingStoreDto } from "@/lib/types";
-import { emailSchema, usernameSchema } from "@/server/auth/schema";
+import { normalizePhone, PHONE_RE } from "@/lib/phone";
+import { emailSchema, phoneSchema, usernameSchema } from "@/server/auth/schema";
 import { db } from "@/server/db";
 import { describeDb } from "@/server/db-config";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
@@ -25,9 +26,10 @@ export async function listPendingStores(): Promise<PendingStoreDto[]> {
   return (await db.pendingStore.findMany({ select, orderBy: { id: "desc" } })).map(toDto);
 }
 
-/** Có @ là email, không có là tên đăng nhập: kiểm đúng như lúc đăng ký để hai bên khớp từng ký tự. */
+/** Có @ là email, giống số điện thoại là số điện thoại, còn lại là tên đăng nhập: chuẩn hóa như lúc đăng ký để hai bên khớp. */
 function parseAccount(text: string) {
-  const result = (text.includes("@") ? emailSchema : usernameSchema).safeParse(text);
+  const schema = text.includes("@") ? emailSchema : PHONE_RE.test(normalizePhone(text)) ? phoneSchema : usernameSchema;
+  const result = schema.safeParse(text);
   if (!result.success) throw badRequest(result.error.issues[0].message, "account");
   return result.data;
 }
@@ -85,10 +87,10 @@ export async function removePendingStore(id: number) {
  * Gọi ngay sau khi tạo tài khoản: nếu admin đã gán trước cho email hoặc tên đăng nhập này thì
  * chuyển dòng gán trước thành nơi lưu của tài khoản. Trả về true nếu có nhận.
  */
-export async function claimPendingStore(user: { id: number; email: string | null; username: string | null }) {
-  const account = user.email ?? user.username;
-  if (!account) return false;
-  const pending = await db.pendingStore.findUnique({ where: { account } });
+export async function claimPendingStore(user: { id: number; email: string | null; username: string | null; phone?: string | null }) {
+  const accounts = [user.email, user.phone, user.username].filter((a): a is string => !!a);
+  if (!accounts.length) return false;
+  const pending = await db.pendingStore.findFirst({ where: { account: { in: accounts } } });
   if (!pending) return false;
   const { dbUrl, dbLabel, cloudName, cloudKey, cloudSecret, note, createdById } = pending;
   await db.$transaction([

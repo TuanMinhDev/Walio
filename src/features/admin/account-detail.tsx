@@ -6,7 +6,7 @@ import { Columns, Page, SectionHead } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { LoadError, Loading } from "@/components/ui/empty";
-import { Input } from "@/components/ui/field";
+import { Input, PasswordInput } from "@/components/ui/field";
 import { Tag } from "@/components/ui/tag";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
@@ -157,6 +157,51 @@ function NoteSection({ account }: { account: AccountDetail }) {
   );
 }
 
+const GENDER = { male: "Nam", female: "Nữ" } as const;
+
+/** Thông tin người dùng tự điền: để admin nhận ra ai đang nhắn Zalo xin lại mật khẩu. */
+function ProfileSection({ account }: { account: AccountDetail }) {
+  const rows: [string, string][] = [
+    ["Số điện thoại", account.phone ?? "Chưa có"],
+    ["Email", account.email ?? "Chưa có"],
+    ["Ngày sinh", account.birthday ? formatDate(account.birthday) : "Chưa có"],
+    ["Giới tính", account.gender ? GENDER[account.gender] : "Chưa có"],
+    ...(account.username ? [["Tên đăng nhập", account.username] as [string, string]] : []),
+  ];
+  return (
+    <section>
+      <h2>Hồ sơ</h2>
+      <dl className="mt-2 text-[15px]">
+        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-t border-line py-2.5 first:border-0"><dt className="text-mut">{k}</dt><dd className="min-w-0 truncate font-medium">{v}</dd></div>)}
+      </dl>
+    </section>
+  );
+}
+
+const EMPTY_PASSWORD = { password: "", confirmPassword: "" };
+
+/** Người dùng quên mật khẩu: admin đặt mật khẩu mới, không cần mật khẩu cũ. Người đó bị đăng xuất khỏi mọi máy. */
+function ResetPasswordSection({ account }: { account: AccountDetail }) {
+  const [form, setForm] = useState(EMPTY_PASSWORD);
+  const save = useAction(() => api.post(`/admin/accounts/${account.id}/password`, form), {
+    done: `Đã đặt mật khẩu mới cho ${account.name}. Gửi mật khẩu này cho họ qua Zalo.`,
+    onDone: () => setForm(EMPTY_PASSWORD),
+  });
+  return (
+    <form noValidate className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save.run(); }}>
+      <div>
+        <h2>Đặt lại mật khẩu</h2>
+        <p className="mt-1 text-[14.5px] text-mut">Không cần mật khẩu cũ. {account.name} sẽ bị đăng xuất khỏi mọi máy và đăng nhập lại bằng mật khẩu mới.</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <PasswordInput label="Mật khẩu mới" autoComplete="new-password" hint="Ít nhất 8 ký tự" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} error={save.errorOf("password")} />
+        <PasswordInput label="Nhập lại mật khẩu" autoComplete="new-password" value={form.confirmPassword} onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })} error={save.errorOf("confirmPassword")} />
+      </div>
+      <Button type="submit" variant="ghost" className="justify-self-start" disabled={save.pending || !form.password || !form.confirmPassword}>{save.pending ? "Đang lưu…" : "Đặt mật khẩu mới"}</Button>
+    </form>
+  );
+}
+
 /** Một tài khoản: gán hoặc chuyển DB, Cloudinary, nhóm khóa AI riêng. */
 export function AccountDetailScreen({ id }: { id: number }) {
   const account = useQuery({ queryKey: ["account", id], queryFn: () => api.get<AccountDetail>(`/admin/accounts/${id}`) });
@@ -168,6 +213,7 @@ export function AccountDetailScreen({ id }: { id: number }) {
       ) : (
         <>
           <section className="grid gap-3"><PlaceTags account={a} /><NoteSection key={a.note} account={a} /></section>
+          <Columns className="xl:grid-cols-2"><ProfileSection account={a} /><ResetPasswordSection account={a} /></Columns>
           <Columns className="xl:grid-cols-2">
             <div className="grid gap-4 md:gap-5">
               <DatabaseSection account={a} />

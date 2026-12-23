@@ -8,7 +8,7 @@ import { saveBudgetMonth } from "@/server/modules/budgets/service";
 import { getThemeSetting, saveTheme } from "@/server/modules/settings/service";
 import { createTransaction, getTransaction, listTransactions, removeTransaction, updateTransaction } from "@/server/modules/transactions/service";
 import { removeWallet, updateWallet } from "@/server/modules/wallets/service";
-import { newLedger, newUser } from "./helpers";
+import { newLedger, newUser, signUp } from "./helpers";
 
 describe("người này không đụng được dữ liệu người kia", () => {
   it("xem, sửa, xóa đều báo không tìm thấy", async () => {
@@ -60,12 +60,12 @@ describe("tài khoản", () => {
   const email = `${randomUUID()}@test.local`;
   afterAll(() => db.user.deleteMany({ where: { email } }));
   it("đăng ký có sẵn một ví, đăng nhập đúng sai, không trùng email", async () => {
-    const owner = await register({ by: "email", name: "An", email, password: "mat-khau-dai" });
+    const owner = await register(signUp({ name: "An", email }));
     expect(owner.tokenVersion).toBe(0);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
     expect(await login({ account: email, password: "mat-khau-dai" })).toEqual(owner);
     await expect(login({ account: email, password: "sai" })).rejects.toThrow("không đúng");
-    await expect(register({ by: "email", name: "B", email, password: "mat-khau-dai" })).rejects.toThrow("đã có tài khoản");
+    await expect(register(signUp({ name: "B", email }))).rejects.toThrow("đã có tài khoản");
   });
 
   it("đổi mật khẩu tăng phiên bản token để JWT cũ hết hiệu lực", async () => {

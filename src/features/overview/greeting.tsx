@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Sticker } from "@/components/sticker";
 import { ActionSheet } from "@/components/ui/action-sheet";
+import { UserAvatar } from "@/components/user-avatar";
 import { useToday, useUser } from "@/components/user-provider";
+import { isBirthday } from "@/lib/profile";
 import { cn } from "@/lib/cn";
 import { formatDayTitle } from "@/lib/dates";
 import type { Notice } from "./notices";
@@ -64,14 +66,14 @@ export function Greeting({ notices }: { notices?: Notice[] }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex items-center gap-3">
         <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 300, damping: 16 }}>
-          <Link href="/cai-dat" aria-label="Tài khoản của bạn" className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-[19px] font-semibold text-strong shadow-[0_10px_22px_-10px_#0a1430] ring-[3px] ring-white/35 md:size-14 md:text-[22px]">
-            {user.name.trim().charAt(0).toUpperCase()}
+          <Link href="/cai-dat" aria-label="Tài khoản của bạn" className="block shrink-0 rounded-full shadow-[0_10px_22px_-10px_#0a1430]">
+            <UserAvatar className="size-12 bg-white text-[19px] ring-[3px] ring-white/35 md:size-14 md:text-[22px]" />
           </Link>
         </motion.div>
         <motion.div initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08, type: "spring", stiffness: 280, damping: 26 }} className="min-w-0 flex-1">
           <p className="text-[13.5px] text-hero-mut">{formatDayTitle(today, today)}</p>
           <h1 className="truncate text-[21px] md:text-[26px]">Xin chào, {user.name}</h1>
-          <p suppressHydrationWarning className="truncate text-[14.5px] text-hero-mut md:text-[15.5px]">{line}</p>
+          <p suppressHydrationWarning className="truncate text-[14.5px] text-hero-mut md:text-[15.5px]">{isBirthday(user.birthday, today) ? "Chúc mừng sinh nhật! Hôm nay là ngày của bạn." : line}</p>
         </motion.div>
         <motion.button type="button" onClick={() => setOpen(true)} aria-label={count ? `Thông báo, ${count} tin` : "Thông báo, chưa có tin"} whileTap={{ scale: 0.88 }}
           animate={count ? { rotate: [0, -14, 12, -8, 6, 0] } : undefined} transition={{ delay: 1, duration: 0.9 }}

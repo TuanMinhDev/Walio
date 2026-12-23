@@ -9,7 +9,21 @@ export type TransactionType = "income" | "expense" | "transfer";
 export type TransactionSource = "manual" | "voice" | "ocr" | "import" | "recurring";
 
 /** Có email hoặc tên đăng nhập, hoặc cả hai. */
-export type CurrentUser = { id: number; email: string | null; username: string | null; name: string; role: Role; currency: string; timezone: string };
+export type Gender = "male" | "female";
+/** birthday: YYYY-MM-DD. avatar: xem avatarSrc trong lib/profile.ts. */
+export type CurrentUser = {
+  id: number;
+  email: string | null;
+  username: string | null;
+  phone: string | null;
+  name: string;
+  birthday: string | null;
+  gender: Gender | null;
+  avatar: string | null;
+  role: Role;
+  currency: string;
+  timezone: string;
+};
 export type WalletDto = { id: number; name: string; type: WalletType; openingBalance: number; balance: number; isArchived: boolean };
 export type CategoryDto = { id: number; name: string; type: CategoryType; icon: string; isSystem: boolean };
 
@@ -133,6 +147,9 @@ export type AccountDto = {
   name: string;
   email: string | null;
   username: string | null;
+  phone: string | null;
+  birthday: string | null;
+  gender: Gender | null;
   createdAt: string;
   /** label: máy chủ và tên database riêng; null là sổ ở DB chung. */
   db: { label: string | null };
