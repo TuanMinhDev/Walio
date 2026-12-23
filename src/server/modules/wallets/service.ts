@@ -34,7 +34,7 @@ export async function updateWallet(userId: number, id: number, input: WalletUpda
   if (!count) throw notFound("ví");
 }
 
-/** Chỉ xóa được ví chưa có giao dịch và không gắn khoản nợ nào. Ví đã dùng thì cất đi để giữ lịch sử. */
+/** Chỉ xóa được ví chưa có giao dịch, không gắn khoản nợ và không giữ tiền cho mục tiêu nào. Ví đã dùng thì cất đi để giữ lịch sử. */
 export async function removeWallet(userId: number, id: number) {
   if (!(await walletRepo.find(userId, id))) throw notFound("ví");
   if (await walletRepo.countTransactions(userId, id)) {
@@ -42,6 +42,9 @@ export async function removeWallet(userId: number, id: number) {
   }
   if (await walletRepo.countDebtLinks(userId, id)) {
     throw conflict("Ví đang gắn với khoản nợ nên không xóa được. Bạn có thể cất ví đi.");
+  }
+  if (await walletRepo.countGoals(userId, id)) {
+    throw conflict("Ví đang giữ tiền cho mục tiêu tiết kiệm nên không xóa được. Bạn có thể cất ví đi.");
   }
   await walletRepo.remove(userId, id);
 }

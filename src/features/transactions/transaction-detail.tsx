@@ -2,7 +2,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { TransactionTile } from "@/components/category-icon";
-import { signedAmount, transactionTitle } from "@/components/transaction-row";
+import { GOAL_KIND_TEXT, signedAmount, transactionTitle } from "@/components/transaction-row";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useToday } from "@/components/user-provider";
 import { api } from "@/lib/api";
@@ -32,6 +32,7 @@ export function TransactionDetail({ transaction: t, onDeleted }: { transaction: 
         <Line label="Loại" value={TYPES[t.type]} />
         {t.category && <Line label="Danh mục" value={t.category.name} />}
         <Line label="Ví" value={t.toWallet ? `${t.wallet.name} sang ${t.toWallet.name}` : t.wallet.name} />
+        {t.goal && <Line label="Mục tiêu" value={`${t.goal.kind ? `${GOAL_KIND_TEXT[t.goal.kind]} · ` : ""}${t.goal.name}`} />}
         <Line label="Ngày" value={formatDate(t.date)} />
         <Line label="Cách nhập" value={SOURCES[t.source]} />
       </dl>

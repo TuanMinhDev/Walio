@@ -13,6 +13,7 @@ const ON_SIDE = new Set([...DAILY, SETTINGS, ...ADMIN_ITEMS].map((i) => i.href))
 export function parentOf(path: string) {
   if (MORE_PATHS.includes(path) || path === SETTINGS.href) return "/muc-khac";
   if (path.startsWith("/giao-dich/")) return "/giao-dich";
+  if (path.startsWith("/muc-tieu/")) return "/muc-tieu";
   if (path.startsWith("/quan-tri/tai-khoan/")) return "/quan-tri/tai-khoan";
   if (path.startsWith("/quan-tri/")) return ADMIN_HOME;
   return "/tong-quan";

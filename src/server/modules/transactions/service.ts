@@ -5,13 +5,15 @@ import { categoryRepo } from "../categories/repo";
 import { walletRepo } from "../wallets/repo";
 import { ledger } from "@/server/ledger/context";
 import { removeReceipt } from "../cloudinary/service";
+import { entryKind } from "../goals/tally";
 import { transactionRepo, type TransactionOrigin, type TransactionRow } from "./repo";
 import type { TransactionInput, TransactionQuery } from "./schema";
 
 type Owner = Pick<CurrentUser, "id" | "timezone">;
 
-export function toTransactionDto({ transactionDate, amount, ...row }: TransactionRow): TransactionDto {
-  return { ...row, amount: Number(amount), date: fromDbDate(transactionDate) };
+export function toTransactionDto({ transactionDate, amount, goal, ...row }: TransactionRow): TransactionDto {
+  const linked = goal && { id: goal.id, name: goal.name, icon: goal.icon, kind: entryKind(goal.walletId, { type: row.type, walletId: row.wallet.id, toWalletId: row.toWallet?.id ?? null }) };
+  return { ...row, amount: Number(amount), date: fromDbDate(transactionDate), goal: linked };
 }
 
 export async function listTransactions(userId: number, query: TransactionQuery): Promise<TransactionPage> {
@@ -41,7 +43,7 @@ async function assertWallet(userId: number, id: number, field: string, keepWalle
   if (wallet.isArchived && !keepWallets.includes(id)) throw badRequest("Ví này đã cất, bạn chọn ví khác", field);
 }
 
-async function assertValid(owner: Owner, input: TransactionInput, keepWallets: number[] = []) {
+export async function assertTransactionValid(owner: Owner, input: TransactionInput, keepWallets: number[] = []) {
   if (input.date > todayIn(owner.timezone)) throw badRequest("Chưa ghi được giao dịch cho ngày sau hôm nay", "date");
   await assertWallet(owner.id, input.walletId, "walletId", keepWallets);
   if (input.type === "transfer") return assertWallet(owner.id, input.toWalletId, "toWalletId", keepWallets);
@@ -51,7 +53,7 @@ async function assertValid(owner: Owner, input: TransactionInput, keepWallets: n
 }
 
 export async function createTransaction(owner: Owner, input: TransactionInput) {
-  await assertValid(owner, input);
+  await assertTransactionValid(owner, input);
   return transactionRepo.create(owner.id, input);
 }
 
@@ -60,15 +62,18 @@ export async function createTransaction(owner: Owner, input: TransactionInput) {
  * origin là hàm thì chỉ chạy sau khi kiểm xong, ví dụ tải ảnh hóa đơn, để dữ liệu sai thì không tải ảnh thừa.
  */
 export async function createTransactions(owner: Owner, inputs: TransactionInput[], origin: TransactionOrigin | (() => Promise<TransactionOrigin>)) {
-  for (const input of inputs) await assertValid(owner, input);
+  for (const input of inputs) await assertTransactionValid(owner, input);
   const extra = typeof origin === "function" ? await origin() : origin;
   return ledger().$transaction(inputs.map((input) => transactionRepo.create(owner.id, input, extra)));
 }
 
 export async function updateTransaction(owner: Owner, id: number, input: TransactionInput) {
-  const current = await getTransaction(owner.id, id);
-  await assertValid(owner, input, [current.wallet.id, ...(current.toWallet ? [current.toWallet.id] : [])]);
-  await transactionRepo.update(owner.id, id, input);
+  const row = await transactionRepo.find(owner.id, id);
+  if (!row) throw notFound("giao dịch");
+  await assertTransactionValid(owner, input, [row.wallet.id, ...(row.toWallet ? [row.toWallet.id] : [])]);
+  // Sửa thành giao dịch không còn đi qua ví giữ tiền (hoặc không còn là khoản chi lúc mua) thì thôi gắn mục tiêu.
+  const keepGoal = !row.goal || entryKind(row.goal.walletId, { type: input.type, walletId: input.walletId, toWalletId: input.type === "transfer" ? input.toWalletId : null }) !== null;
+  await transactionRepo.update(owner.id, id, input, keepGoal);
 }
 
 export async function removeTransaction(userId: number, id: number) {

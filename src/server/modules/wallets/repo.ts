@@ -26,6 +26,7 @@ export const walletRepo = {
     return { from, to };
   },
 
+  countGoals: (userId: number, id: number) => ledger().savingsGoal.count({ where: { userId, walletId: id } }),
   countDebtLinks: async (userId: number, id: number) =>
     (await ledger().debt.count({ where: { userId, walletId: id } })) + (await ledger().debtPayment.count({ where: { userId, walletId: id } })),
 

@@ -39,6 +39,8 @@ export type TransactionDto = {
   category: { id: number; name: string; icon: string } | null;
   /** Ảnh hóa đơn trên Cloudinary. */
   attachmentUrl: string | null;
+  /** Mục tiêu tiết kiệm mà giao dịch này góp vào, rút ra hoặc dùng để mua. kind rỗng: đã sửa nên không còn khớp ví của mục tiêu. */
+  goal: { id: number; name: string; icon: string; kind: GoalEntryKind | null } | null;
 };
 /** borrowed: tôi nợ người khác. lent: người khác nợ tôi. */
 export type DebtDirection = "borrowed" | "lent";
@@ -64,6 +66,39 @@ export type DebtDto = {
 };
 /** borrowed, lent: tổng số còn lại của mỗi chiều. */
 export type DebtList = { borrowed: number; lent: number; items: DebtDto[] };
+
+/** reached: đã đủ tiền. noDeadline: không đặt hạn nên không so tiến độ. */
+export type GoalPace = "reached" | "onTrack" | "behind" | "overdue" | "noDeadline";
+/** deposit: góp vào. withdraw: rút ra. purchase: khoản chi lúc mua món. */
+export type GoalEntryKind = "deposit" | "withdraw" | "purchase";
+/** Một lần góp, rút hoặc mua, chính là một giao dịch. wallet: ví lấy tiền (góp), ví nhận (rút) hoặc ví chi (mua). */
+export type GoalEntryDto = { id: number; kind: GoalEntryKind; amount: number; date: string; note: string; wallet: { id: number; name: string } };
+/** Ngày dạng YYYY-MM-DD. saved = start + góp − rút. purchase có giá trị là đã mua. */
+export type GoalDto = {
+  id: number;
+  name: string;
+  icon: string;
+  note: string;
+  target: number;
+  start: number;
+  saved: number;
+  left: number;
+  percent: number;
+  deadline: string | null;
+  createdOn: string;
+  /** Ví giữ tiền. Rỗng khi ví đã bị xóa cùng tài khoản. */
+  wallet: { id: number; name: string } | null;
+  monthsLeft: number | null;
+  perMonth: number | null;
+  pace: GoalPace;
+  behindBy: number;
+  purchase: { id: number; date: string; amount: number } | null;
+  entries: GoalEntryDto[];
+};
+/** Ví đang giữ tiền cho các mục tiêu nhưng số dư ít hơn tổng số các mục tiêu đó đang có. */
+export type GoalShortfall = { wallet: { id: number; name: string }; balance: number; held: number };
+/** saving: tổng số đang để dành của các mục tiêu chưa mua. */
+export type GoalList = { saving: number; items: GoalDto[]; shortfalls: GoalShortfall[] };
 
 export type DayTotals = Record<string, { income: number; expense: number }>;
 export type TransactionPage = { items: TransactionDto[]; dayTotals: DayTotals; total: number; nextCursor: number | null };

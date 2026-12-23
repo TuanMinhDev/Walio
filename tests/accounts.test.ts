@@ -14,6 +14,7 @@ import { addPendingStore, listPendingStores, removePendingStore } from "@/server
 import { getBudgetMonth, saveBudgetMonth } from "@/server/modules/budgets/service";
 import { createCategory } from "@/server/modules/categories/service";
 import { addDebtPayment, createDebt, listDebts } from "@/server/modules/debts/service";
+import { addGoalEntry, createGoal, listGoals } from "@/server/modules/goals/service";
 import { createTransaction, createTransactions, listTransactions } from "@/server/modules/transactions/service";
 import { walletRepo } from "@/server/modules/wallets/repo";
 import { listWallets } from "@/server/modules/wallets/service";
@@ -64,7 +65,7 @@ describe("kho theo tài khoản", () => {
     expect(list.some((a) => a.id === admin.id)).toBe(false);
   });
 
-  it("DB chung → kho A → kho B → DB chung: sổ, danh mục riêng, ngân sách, khoản nợ đi theo, số dư không đổi", async () => {
+  it("DB chung → kho A → kho B → DB chung: sổ, danh mục riêng, ngân sách, khoản nợ, mục tiêu đi theo, số dư không đổi", async () => {
     const admin = await newUser("admin");
     const user = await newMember();
     const [wallet] = await walletRepo.list(user.id);
@@ -77,12 +78,16 @@ describe("kho theo tài khoản", () => {
     // Cho vay 30.000 từ ví, đã thu lại 10.000 vào ví.
     const lent = await createDebt(user, { direction: "lent", person: "Hải", amount: 30_000, startDate: "2026-12-01", dueDate: null, walletId: wallet.id, note: "" });
     await addDebtPayment(user, lent.id, { amount: 10_000, date: "2026-12-02", walletId: wallet.id, note: "" });
+    // Mục tiêu đã mua: khoản chi lúc mua trỏ tới mục tiêu, sang kho mới phải trỏ đúng mục tiêu mới.
+    const goal = await createGoal(user, { name: "Tai nghe", icon: "headphone", target: 300_000, start: 0, deadline: null, walletId: wallet.id, note: "" });
+    await addGoalEntry(user, goal.id, { kind: "purchase", amount: 20_000, date: "2026-12-03", walletId: wallet.id, categoryId: food, note: "" });
     const balanceBefore = (await listWallets(user.id))[0].balance;
 
     const toA = await setDatabase(admin.id, user.id, { dbUrl: KHO_A, leaveOld: false });
-    expect(toA.moved).toMatchObject({ wallets: 1, categories: 1, transactions: 2, budgets: 1, debts: 1 });
+    expect(toA.moved).toMatchObject({ wallets: 1, categories: 1, transactions: 3, budgets: 1, debts: 1, goals: 1 });
     expect(toA.account.db.label).toContain("_kho");
-    expect(toA.account.usage).toMatchObject({ wallets: 1, transactions: 2, debts: 1 });
+    expect(toA.account.usage).toMatchObject({ wallets: 1, transactions: 3, debts: 1 });
+    expect(await db.savingsGoal.count({ where: { userId: user.id } })).toBe(0);
     expect(await db.transaction.count({ where: { userId: user.id } })).toBe(0);
     expect(await db.debt.count({ where: { userId: user.id } })).toBe(0);
 
@@ -96,22 +101,27 @@ describe("kho theo tài khoản", () => {
       expect(debt).toMatchObject({ person: "Hải", remaining: 20_000, wallet: { id: movedWallet.id } });
       expect(debt.payments[0].wallet?.id).toBe(movedWallet.id);
       expect((await listWallets(user.id))[0].balance).toBe(balanceBefore);
+      const [movedGoal] = (await listGoals(user)).items;
+      expect(movedGoal).toMatchObject({ name: "Tai nghe", wallet: { id: movedWallet.id }, purchase: { amount: 20_000 } });
+      expect(movedGoal.entries).toHaveLength(1);
       await createTransaction(user, { ...input, walletId: movedWallet.id, note: "Ở kho A" });
     });
 
     await expect(setDatabase(admin.id, user.id, { dbUrl: KHO_A, leaveOld: false })).rejects.toThrow("đúng DB này rồi");
     const toB = await setDatabase(admin.id, user.id, { dbUrl: KHO_B, leaveOld: false });
-    expect(toB.moved).toMatchObject({ wallets: 1, transactions: 3, debts: 1 });
+    expect(toB.moved).toMatchObject({ wallets: 1, transactions: 4, debts: 1, goals: 1 });
     expect(await clientFor(KHO_A).transaction.count({ where: { userId: user.id } })).toBe(0);
-    expect(await clientFor(KHO_B).transaction.count({ where: { userId: user.id } })).toBe(3);
+    expect(await clientFor(KHO_A).savingsGoal.count({ where: { userId: user.id } })).toBe(0);
+    expect(await clientFor(KHO_B).transaction.count({ where: { userId: user.id } })).toBe(4);
 
     const back = await setDatabase(admin.id, user.id, { dbUrl: "", leaveOld: false });
-    expect(back.moved).toMatchObject({ wallets: 1, categories: 1, transactions: 3, budgets: 1, debts: 1 });
+    expect(back.moved).toMatchObject({ wallets: 1, categories: 1, transactions: 4, budgets: 1, debts: 1, goals: 1 });
     expect(back.account.db.label).toBeNull();
     expect((await ledgerFor(user)).storeId).toBeNull();
     expect(await db.userStore.count({ where: { userId: user.id } })).toBe(0);
     const page = await listTransactions(user.id, { limit: 40 });
-    expect(page.items.map((t) => t.note).sort()).toEqual(["Danh mục riêng", "Trước khi gán", "Ở kho A"]);
+    expect(page.items.map((t) => t.note).sort()).toEqual(["Danh mục riêng", "Mua Tai nghe", "Trước khi gán", "Ở kho A"]);
+    expect(page.items.find((t) => t.note === "Mua Tai nghe")?.goal).toMatchObject({ name: "Tai nghe", kind: "purchase" });
     expect((await listDebts(user)).items[0]).toMatchObject({ person: "Hải", paid: 10_000, remaining: 20_000 });
     expect((await listWallets(user.id))[0].balance).toBe(balanceBefore - 50_000);
     // Ngân sách vẫn trỏ đúng danh mục riêng sau ba lần chuyển.

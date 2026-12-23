@@ -8,6 +8,7 @@ export const transactionSelect = {
   wallet: { select: { id: true, name: true } },
   toWallet: { select: { id: true, name: true } },
   category: { select: { id: true, name: true, icon: true } },
+  goal: { select: { id: true, name: true, icon: true, walletId: true } },
 } satisfies Prisma.TransactionSelect;
 export type TransactionRow = Prisma.TransactionGetPayload<{ select: typeof transactionSelect }>;
 /** Cách nhập và ảnh hóa đơn, chỉ đặt lúc tạo. */
@@ -44,7 +45,8 @@ function buildWhere(userId: number, f: Partial<TransactionQuery>): Prisma.Transa
   };
 }
 
-function toData(input: TransactionInput) {
+/** Các cột của một giao dịch, dùng chung với lần góp, rút, mua của mục tiêu tiết kiệm. */
+export function transactionData(input: TransactionInput) {
   return {
     type: input.type,
     amount: BigInt(input.amount),
@@ -75,8 +77,9 @@ export const transactionRepo = {
       _sum: { amount: true },
     }),
   create: (userId: number, input: TransactionInput, origin: TransactionOrigin = {}) =>
-    ledger().transaction.create({ data: { ...toData(input), ...origin, userId }, select: { id: true } }),
-  update: (userId: number, id: number, input: TransactionInput) =>
-    ledger().transaction.updateMany({ where: { id, userId }, data: toData(input) }),
+    ledger().transaction.create({ data: { ...transactionData(input), ...origin, userId }, select: { id: true } }),
+  /** keepGoal = false: bỏ gắn mục tiêu, vì giao dịch đã sửa không còn là lần góp, rút hay mua của mục tiêu đó. */
+  update: (userId: number, id: number, input: TransactionInput, keepGoal = true) =>
+    ledger().transaction.updateMany({ where: { id, userId }, data: { ...transactionData(input), ...(keepGoal ? {} : { goalId: null }) } }),
   remove: (userId: number, id: number) => ledger().transaction.deleteMany({ where: { id, userId } }),
 };

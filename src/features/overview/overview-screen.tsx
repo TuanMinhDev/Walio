@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import type { Overview } from "@/lib/types";
 import { Attention } from "./attention";
 import { BudgetSummary } from "./budget-summary";
+import { GoalStrip } from "../goals/goal-strip";
 import { RecentPhotos } from "../photos/recent-photos";
 import { Hero } from "./hero";
 import { SpendingTrend } from "./spending-trend";
@@ -39,6 +40,7 @@ function Content({ data }: { data: Overview }) {
   return (
     <>
       <Columns><SpendingTrend data={data} /><Attention budget={data.budget} /></Columns>
+      <GoalStrip />
       <RecentPhotos />
       <Columns>
         <section>
