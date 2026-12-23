@@ -40,8 +40,8 @@ const swipeOf = (offset: number, velocity: number) =>
 
 /**
  * Xem ảnh lớn toàn màn, hết ảnh của ngày thì sang ngày kế.
- * Vuốt trái phải (phím ← →) như xem story: sang trái là ảnh mới hơn. Vuốt lên xuống (phím ↓ ↑) như Locket:
- * vuốt lên xem ảnh cũ hơn, vuốt xuống xem ảnh mới hơn, đang ở ảnh mới nhất mà vuốt xuống thì đóng.
+ * Vuốt trái phải (phím ← →) như xem story: sang trái là ảnh mới hơn. Vuốt lên xuống (phím ↓ ↑) như lướt Locket:
+ * vuốt lên xem ảnh mới hơn, vuốt xuống xem ảnh cũ hơn, đang ở ảnh cũ nhất mà vuốt xuống thì đóng.
  * Thanh trên cùng chia vạch theo số ảnh của ngày đang xem.
  */
 export function PhotoViewer({ photos, startId, onClose }: Props) {
@@ -77,8 +77,9 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
     setAsking(false);
     return true;
   };
-  const older = () => go(-1, { axis: "y", dir: 1 });
-  const newer = () => go(1, { axis: "y", dir: -1 });
+  // Vuốt lên thì ảnh mới hơn trồi từ dưới lên, vuốt xuống thì ảnh cũ hơn tụt từ trên xuống.
+  const newer = () => go(1, { axis: "y", dir: 1 });
+  const older = () => go(-1, { axis: "y", dir: -1 });
   const onDragEnd = (_: unknown, { offset, velocity }: PanInfo) => {
     if (Math.abs(offset.x) >= Math.abs(offset.y)) {
       const side = swipeOf(offset.x, velocity.x);
@@ -86,8 +87,8 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
       return;
     }
     const up = swipeOf(offset.y, velocity.y);
-    if (up < 0) older();
-    else if (up > 0 && !newer()) ref.current?.close();
+    if (up < 0) newer();
+    else if (up > 0 && !older()) ref.current?.close();
   };
 
   if (!photo) return null;
@@ -102,7 +103,7 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
       aria-label={`Ảnh ngày ${formatDayTitle(photo.date, today)}`}
       onClose={onClose}
       onKeyDown={(e) => {
-        const act = { ArrowRight: () => go(1), ArrowLeft: () => go(-1), ArrowDown: older, ArrowUp: newer }[e.key];
+        const act = { ArrowRight: () => go(1), ArrowLeft: () => go(-1), ArrowDown: newer, ArrowUp: older }[e.key];
         if (!act) return;
         e.preventDefault();
         act();
