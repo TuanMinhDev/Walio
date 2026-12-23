@@ -1,6 +1,6 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { Keyboard, Mic, RotateCcw, Sparkles } from "lucide-react";
+import { Keyboard, Mic, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button, ButtonLink, TextButton } from "@/components/ui/button";
@@ -69,8 +69,9 @@ function Thinking({ text }: { text: string }) {
 }
 
 /**
- * Nói để ghi: bật micro ngay khi mở, nghe xong gửi cho AI tách thành các khoản,
- * người dùng sửa lại rồi mới lưu. Không lưu gì khi chưa bấm lưu.
+ * Nói để ghi: bật micro ngay khi mở. Nghe xong, câu nghe được hiện ra để sửa; bấm Chốt mới gửi cho AI tách thành các khoản,
+ * nên câu nghe sai không tốn lượt AI. Các khoản AI tách ra cũng sửa được rồi mới lưu. Không lưu gì khi chưa bấm lưu.
+ * Máy phải ghi âm (trình duyệt không tự nghe ra chữ) thì AI nghe luôn, sửa câu ở bước kết quả.
  */
 export function VoiceSheet({ onClose }: { onClose: () => void }) {
   const today = useToday();
@@ -79,6 +80,8 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
   const categories = useCategories();
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
+  /** Ô chữ đang chứa câu vừa nghe được (chờ chốt), không phải câu tự gõ từ đầu. */
+  const [heardText, setHeardText] = useState(false);
   const [drafts, setDrafts] = useState<EditDraft[] | null>(null);
   const [checked, setChecked] = useState(false);
 
@@ -89,7 +92,12 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
       setChecked(false);
     },
   });
-  const listen = useListen((heard) => parse.mutate(heard));
+  const edit = (text: string, fromSpeech: boolean) => {
+    setTyped(text);
+    setHeardText(fromSpeech);
+    setTyping(true);
+  };
+  const listen = useListen((heard) => ("text" in heard ? edit(heard.text, true) : parse.mutate(heard)));
   const aiOff = status.data?.ai === false;
   const started = useRef(false);
 
@@ -116,8 +124,7 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
   };
   const typeInstead = () => {
     listen.cancel();
-    setTyping(true);
-    setTyped(listen.text);
+    edit(listen.text, false);
   };
 
   const usable = wallets.data?.filter((w) => !w.isArchived) ?? [];
@@ -143,12 +150,15 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
   } else if (typing) {
     body = (
       <form className="grid gap-3 py-2" onSubmit={(e) => { e.preventDefault(); if (typed.trim().length > 1) { setTyping(false); parse.mutate({ text: typed.trim() }); } }}>
-        <label htmlFor="voice-typed" className="text-[14.5px] font-medium text-mut">Gõ như khi nói, nhiều khoản cách nhau bằng dấu phẩy</label>
-        <textarea id="voice-typed" autoFocus rows={3} maxLength={500} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={EXAMPLES[0]}
+        <label htmlFor="voice-typed" className="text-[14.5px] font-medium text-mut">
+          {heardText ? "Bạn vừa nói thế này. Chưa đúng chỗ nào thì sửa, rồi bấm Chốt." : "Gõ như khi nói, nhiều khoản cách nhau bằng dấu phẩy"}
+        </label>
+        <textarea id="voice-typed" autoFocus={!heardText} rows={heardText ? 4 : 3} maxLength={500} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={EXAMPLES[0]}
           className="w-full rounded-2xl border-[1.5px] border-field bg-white px-4 py-3 text-[17px] placeholder:text-[#7d8c8f]" />
         <div className="flex flex-wrap gap-2.5">
-          <Button type="submit" disabled={typed.trim().length < 2}><Sparkles aria-hidden />Tách các khoản</Button>
-          <Button variant="ghost" onClick={restart}><Mic aria-hidden />Nói thay</Button>
+          <Button type="submit" disabled={typed.trim().length < 2}><Sparkles aria-hidden />{heardText ? "Chốt, tách các khoản" : "Tách các khoản"}</Button>
+          <Button variant="ghost" onClick={restart}><Mic aria-hidden />{heardText ? "Nói lại" : "Nói thay"}</Button>
+          {drafts && <Button variant="ghost" onClick={() => setTyping(false)}>Giữ kết quả cũ</Button>}
         </div>
       </form>
     );
@@ -173,7 +183,10 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
         <div className="rounded-2xl bg-tint px-4 py-3">
           <p className="text-[13.5px] text-mut">Bạn vừa nói</p>
           <p className="text-[17px] font-medium">“{transcript}”</p>
-          <TextButton onClick={restart}><RotateCcw aria-hidden />Nói lại</TextButton>
+          <div className="flex flex-wrap gap-x-5">
+            <TextButton onClick={() => edit(transcript, true)}><Pencil aria-hidden />Sửa câu</TextButton>
+            <TextButton onClick={restart}><RotateCcw aria-hidden />Nói lại</TextButton>
+          </div>
         </div>
         {drafts.length ? (
           <>
