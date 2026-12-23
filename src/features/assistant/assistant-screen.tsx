@@ -3,6 +3,7 @@ import { ArrowUp, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { BackButton } from "@/components/back-button";
 import { Mascot } from "@/components/mascot";
 import { Sticker } from "@/components/sticker";
 import { useUser } from "@/components/user-provider";
@@ -86,9 +87,12 @@ export function AssistantScreen() {
   return (
     <div className="page-x flex flex-1 flex-col">
       <header className="flex items-center justify-between gap-3 pt-6 md:pt-10">
-        <div className="min-w-0">
-          <h1>Trợ lý AI</h1>
-          <p className="mt-1 text-[15.5px] text-mut">Hỏi về thu chi, ngân sách và các ví của bạn</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <BackButton />
+          <div className="min-w-0">
+            <h1>Trợ lý AI</h1>
+            <p className="mt-1 text-[15.5px] text-mut">Hỏi về thu chi, ngân sách và các ví của bạn</p>
+          </div>
         </div>
         {items.length > 0 && (
           <button type="button" onClick={reset} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-white px-3.5 text-[14.5px] font-semibold text-strong ring-1 ring-line/70 hover:bg-tint">

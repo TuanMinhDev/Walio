@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { BackButton } from "./back-button";
 
 type Props = { title: string; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode };
 
@@ -8,9 +9,12 @@ export function Page({ title, subtitle, actions, children }: Props) {
   return (
     <div className="flex flex-1 flex-col">
       <header className="page-x flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pt-6 md:pt-10">
-        <div className="min-w-0">
-          <h1>{title}</h1>
-          {subtitle && <p className="mt-1 text-[15.5px] text-mut">{subtitle}</p>}
+        <div className="flex min-w-0 items-center gap-3">
+          <BackButton />
+          <div className="min-w-0">
+            <h1>{title}</h1>
+            {subtitle && <p className="mt-1 text-[15.5px] text-mut">{subtitle}</p>}
+          </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
       </header>

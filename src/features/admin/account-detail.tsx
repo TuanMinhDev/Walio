@@ -1,9 +1,9 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Cloud, Database, KeyRound } from "lucide-react";
+import { Cloud, Database, KeyRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Columns, Page, SectionHead } from "@/components/page";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { LoadError, Loading } from "@/components/ui/empty";
 import { Input } from "@/components/ui/field";
@@ -162,8 +162,7 @@ export function AccountDetailScreen({ id }: { id: number }) {
   const account = useQuery({ queryKey: ["account", id], queryFn: () => api.get<AccountDetail>(`/admin/accounts/${id}`) });
   const a = account.data;
   return (
-    <Page title={a?.name ?? "Tài khoản"} subtitle={a ? `${accountHandle(a)} · đăng ký ${formatDate(a.createdAt.slice(0, 10))}` : "Đang tải"}
-      actions={<ButtonLink variant="light" href="/quan-tri/tai-khoan"><ArrowLeft aria-hidden />Tất cả tài khoản</ButtonLink>}>
+    <Page title={a?.name ?? "Tài khoản"} subtitle={a ? `${accountHandle(a)} · đăng ký ${formatDate(a.createdAt.slice(0, 10))}` : "Đang tải"}>
       {!a ? (
         account.error ? <LoadError error={account.error} onRetry={account.refetch} /> : <Loading rows={6} />
       ) : (

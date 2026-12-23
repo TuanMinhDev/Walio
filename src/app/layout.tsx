@@ -15,6 +15,9 @@ const beVietnam = Be_Vietnam_Pro({
 export const metadata: Metadata = {
   title: { default: "Quản Lý Chi Tiêu", template: "%s | Quản Lý Chi Tiêu" },
   description: "Ghi thu chi, theo dõi ví và ngân sách cá nhân.",
+  applicationName: "Quản Lý Chi Tiêu",
+  // Ghim ra màn hình chính trên iPhone thì mở như ứng dụng, không có thanh địa chỉ.
+  appleWebApp: { capable: true, title: "Chi Tiêu", statusBarStyle: "default" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
