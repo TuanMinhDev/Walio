@@ -40,7 +40,7 @@ function Diagram({ map }: { map: StoreMap }) {
       <div className="grid grid-cols-2 gap-4 *:min-w-0 md:gap-5 lg:grid-cols-4">
         <Stat icon={Users} href="/quan-tri/tai-khoan" label="Tài khoản" value={String(map.accounts.length - waiting)} note={waiting ? `${waiting} người gán trước, chưa đăng ký` : "Đã đăng ký"} />
         <Stat icon={KINDS.db.icon} color={KINDS.db.color} href="/quan-tri/kho-db" label="Kho DB" value={String(map.databases.length)} note={`1 chung, ${privateCount(map.databases)}`} />
-        <Stat icon={KINDS.images.icon} color={KINDS.images.color} href="/quan-tri/kho-anh" label="Kho ảnh" value={String(map.images.filter((n) => !n.missing).length)} note={map.images[0].missing ? `Chưa cài kho chung, ${privateCount(map.images)}` : `1 chung, ${privateCount(map.images)}`} />
+        <Stat icon={KINDS.images.icon} color={KINDS.images.color} href="/quan-tri/kho-anh" label="Kho ảnh" value={String(map.images.filter((n) => !n.missing).length)} note={map.images.some((n) => n.shared && !n.missing) ? `1 chung, ${privateCount(map.images)}` : `Chưa cài kho chung, ${privateCount(map.images)}`} />
         <Stat icon={KINDS.ai.icon} color={KINDS.ai.color} href="/quan-tri/kho-key" label="Key dùng được" value={`${map.keys.filter((k) => k.state === "ready").length}/${map.keys.length}`} note={`${map.keys.filter((k) => k.shared).length} chung, ${privateCount(map.keys)}`} />
       </div>
       <section>

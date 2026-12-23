@@ -62,4 +62,11 @@ describe("sơ đồ kho", () => {
     expect(empty.images[1]).toMatchObject({ name: "Ảnh 1", label: "anh-binh" });
     expect(empty.accounts.every((a) => a.ai.length === 0)).toBe(true);
   });
+
+  it("chưa cài Cloudinary chung mà ai cũng có kho ảnh riêng thì ô kho chung không hiện", () => {
+    const own = { dbUrl: null, dbLabel: null, cloudName: "anh-rieng" };
+    const allPrivate = buildStoreMap({ ...base, sharedCloud: null, users: base.users.map((u) => ({ ...u, store: own })), pending: [] });
+    expect(allPrivate.images).toEqual([expect.objectContaining({ name: "Ảnh 1", label: "anh-rieng", shared: false, accounts: 3 })]);
+    expect(buildStoreMap({ ...base, users: base.users.map((u) => ({ ...u, store: own })), pending: [] }).images[0]).toMatchObject({ name: "Ảnh 1", label: "anh-chung", accounts: 0 });
+  });
 });

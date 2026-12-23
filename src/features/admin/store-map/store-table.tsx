@@ -9,10 +9,10 @@ import type { KeyNode, StoreMap } from "@/lib/types";
 import { countText, detailOf, KINDS, nodesOf, type Kind } from "./kinds";
 import { KEY_STATE, StoreDetail } from "./store-detail";
 
-const TEXT: Record<Kind, { list: string; add: string; addTitle: string; detail: string; help: string }> = {
-  db: { list: "Danh sách DB", add: "Thêm DB", addTitle: "Thêm DB riêng", detail: "Máy chủ / database", help: "DB 1 là DB chung. Các DB sau là DB riêng của từng tài khoản. Bấm một dòng để xem ai đang dùng." },
-  images: { list: "Danh sách kho ảnh", add: "Thêm kho ảnh", addTitle: "Kho ảnh chung", detail: "Cloud name", help: "Mỗi kho ảnh là một tài khoản Cloudinary. Bấm một dòng để xem ai đang dùng." },
-  ai: { list: "Danh sách key", add: "Thêm key", addTitle: "Thêm key chung", detail: "Tên gợi nhớ", help: "Key đánh số theo thứ tự thêm vào. Tài khoản có key riêng chỉ dùng key riêng, còn lại dùng các key chung. Bấm một dòng để xem ai đang dùng." },
+const TEXT: Record<Kind, { list: string; add: string; addTitle: string; detail: string; help: string; empty: string }> = {
+  db: { list: "Danh sách DB", add: "Thêm DB", addTitle: "Thêm DB riêng", detail: "Máy chủ / database", help: "DB 1 là DB chung. Các DB sau là DB riêng của từng tài khoản. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có DB nào." },
+  images: { list: "Danh sách kho ảnh", add: "Thêm kho ảnh", addTitle: "Kho ảnh chung", detail: "Cloud name", help: "Mỗi kho ảnh là một tài khoản Cloudinary. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có kho ảnh nào. Bấm Thêm kho ảnh để nhập Cloudinary chung." },
+  ai: { list: "Danh sách key", add: "Thêm key", addTitle: "Thêm key chung", detail: "Tên gợi nhớ", help: "Key đánh số theo thứ tự thêm vào. Tài khoản có key riêng chỉ dùng key riêng, còn lại dùng các key chung. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có key nào. Nói để ghi, chụp hóa đơn và trợ lý chưa dùng được. Bấm Thêm key để nhập." },
 };
 const TH = "px-2 py-2.5 sm:px-3 text-left text-[13px] font-semibold tracking-wide whitespace-nowrap text-mut uppercase first:pl-0";
 const TD = "px-2 py-3 sm:px-3 align-middle first:pl-0";
@@ -70,7 +70,7 @@ export function StoreTable({ map, kind, addForm }: { map: StoreMap; kind: Kind; 
           </table>
         </div>
       ) : (
-        <p className="mt-3 rounded-2xl bg-warn-bg px-4 py-3 text-warn">Chưa có key nào. Nói để ghi, chụp hóa đơn và trợ lý chưa dùng được. Bấm Thêm key để nhập.</p>
+        <p className="mt-3 rounded-2xl bg-warn-bg px-4 py-3 text-warn">{text.empty}</p>
       )}
       {open && <StoreDetail map={map} kind={kind} node={open} onClose={() => setOpenId(null)} />}
       {adding && <ActionSheet title={text.addTitle} wide onClose={() => setAdding(false)}>{addForm}</ActionSheet>}

@@ -17,7 +17,8 @@ const handleOf = (email: string | null, username: string | null) => email ?? (us
 /**
  * Dựng sơ đồ "tài khoản nào dùng kho nào" từ dữ liệu đã đọc. Hàm thuần, không đụng DB.
  * Kho được đặt tên theo số thứ tự: DB 1, Ảnh 1 là kho chung, các kho riêng nối tiếp theo thứ tự tài khoản; Key 1, Key 2 theo thứ tự thêm khóa.
- * Kho riêng trùng nhau (cùng máy chủ và database, hoặc cùng cloud name) gộp thành một ô. Kho ảnh chung chưa cài thì không được đánh số.
+ * Kho riêng trùng nhau (cùng máy chủ và database, hoặc cùng cloud name) gộp thành một ô. Kho ảnh chung chưa cài thì không được đánh số,
+ * và không ai dùng thì không hiện.
  */
 export function buildStoreMap({ users, pending, keys: keyRows, sharedDb, sharedCloud: cloud }: StoreMapInput): StoreMap {
   const databases = new Map<string, StoreNode>([[SHARED_DB, { id: SHARED_DB, name: "DB 1", label: sharedDb, shared: true, accounts: 0 }]]);
@@ -53,7 +54,9 @@ export function buildStoreMap({ users, pending, keys: keyRows, sharedDb, sharedC
       images: attach(images, "anh", "Ảnh", p.cloudName, SHARED_IMAGES),
     });
   }
-  return { accounts, databases: [...databases.values()], images: [...images.values()], keys: keys.map(({ id, name, label, hint, shared, state, useCount, accounts: used }) => ({ id, name, label, hint, shared, state, useCount, accounts: used })) };
+  // Kho ảnh chung chưa cài mà không ai dùng (mọi người đã có kho riêng) thì bỏ khỏi sơ đồ; còn người dùng thì giữ để admin thấy cần cài.
+  const imageNodes = [...images.values()].filter((n) => !(n.missing && n.accounts === 0));
+  return { accounts, databases: [...databases.values()], images: imageNodes, keys: keys.map(({ id, name, label, hint, shared, state, useCount, accounts: used }) => ({ id, name, label, hint, shared, state, useCount, accounts: used })) };
 }
 
 /** Sơ đồ kho cho màn quản trị. Không trả về link DB, mật khẩu hay khóa: chỉ tên hiển thị và bốn ký tự cuối của khóa. */
