@@ -19,27 +19,30 @@ export function isBirthday(birthday: string | null, today: string) {
 /**
  * Bộ ảnh đại diện có sẵn (Fluent Emoji 3D, public/avatars). Mỗi nhóm tuổi và giới tính có vài hình để chọn,
  * chưa chọn thì app tự lấy hình đầu của nhóm hợp tuổi và giới tính, lớn lên sang nhóm khác thì hình tự đổi theo.
+ * Hình nào cũng chọn được qua nút "Xem thêm", kể cả hình của nhóm tuổi hay giới tính khác. Chỉ dùng hình người.
  */
 export const AVATARS = [
   "boy", "girl", "child", "man", "woman", "man-curly", "woman-curly", "man-student", "woman-student", "man-tech", "woman-tech",
   "man-office", "woman-office", "man-teacher", "woman-teacher", "man-beard", "man-cook", "woman-cook", "man-artist", "woman-artist",
   "woman-headscarf", "man-white", "woman-white", "man-bald", "old-man", "old-woman",
+  "prince", "princess", "man-scientist", "woman-scientist", "man-singer", "woman-singer", "man-doctor", "woman-doctor",
+  "man-pilot", "woman-pilot", "man-farmer", "woman-farmer",
 ] as const;
 export type AvatarId = (typeof AVATARS)[number];
 
 type Group = "kid" | "young" | "middle" | "senior";
 const SETS: Record<Gender, Record<Group, AvatarId[]>> = {
   male: {
-    kid: ["boy", "child", "man-artist"],
-    young: ["man", "man-curly", "man-student", "man-tech"],
-    middle: ["man-office", "man-beard", "man-teacher", "man-cook"],
-    senior: ["old-man", "man-white", "man-bald"],
+    kid: ["boy", "child", "man-artist", "prince"],
+    young: ["man", "man-curly", "man-student", "man-tech", "man-scientist", "man-singer"],
+    middle: ["man-office", "man-beard", "man-teacher", "man-cook", "man-doctor", "man-pilot"],
+    senior: ["old-man", "man-white", "man-bald", "man-farmer"],
   },
   female: {
-    kid: ["girl", "child", "woman-artist"],
-    young: ["woman", "woman-curly", "woman-student", "woman-tech"],
-    middle: ["woman-office", "woman-teacher", "woman-cook", "woman-headscarf"],
-    senior: ["old-woman", "woman-white", "woman-headscarf"],
+    kid: ["girl", "child", "woman-artist", "princess"],
+    young: ["woman", "woman-curly", "woman-student", "woman-tech", "woman-scientist", "woman-singer"],
+    middle: ["woman-office", "woman-teacher", "woman-cook", "woman-headscarf", "woman-doctor", "woman-pilot"],
+    senior: ["old-woman", "woman-white", "woman-headscarf", "woman-farmer"],
   },
 };
 const MIXED: AvatarId[] = ["man", "woman", "man-curly", "woman-curly", "boy", "girl", "man-office", "woman-office"];

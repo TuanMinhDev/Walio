@@ -1,2 +1,4 @@
 Ảnh đại diện 3D lấy từ Fluent Emoji của Microsoft (giấy phép MIT): https://github.com/microsoft/fluentui-emoji
-Tông da Light, thu nhỏ còn 192 px, đổi sang WebP. Tên file là mã lưu trong cột users.avatar (src/lib/profile.ts).
+Chỉ dùng hình người (người dùng không muốn hình con vật). Tông da Light, thu nhỏ còn 192 px, đổi sang WebP (cwebp -q 90 -alpha_q 100 -resize 192 192).
+Tên file là mã lưu trong cột users.avatar (src/lib/profile.ts), tối đa 40 ký tự.
+Đợt 23/12/2026 thêm: prince, princess, man/woman-scientist, man/woman-singer, man/woman-doctor (Health worker), man/woman-pilot, man/woman-farmer.
