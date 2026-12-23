@@ -374,6 +374,8 @@ model Session {
   expiresAt DateTime  @map("expires_at")
   revokedAt DateTime? @map("revoked_at")
   userAgent String    @default("") @map("user_agent") @db.VarChar(255)
+  /// Khi admin "xem app như người dùng": id admin đang mượn phiên này để kiểm tra. Phiên đăng nhập thường để trống.
+  impersonatedById Int? @map("impersonated_by_id")
   createdAt DateTime  @default(now()) @map("created_at")
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

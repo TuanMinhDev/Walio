@@ -16,6 +16,7 @@ import { useAction } from "@/lib/use-action";
 import { accountHandle, PlaceTags } from "./accounts-screen";
 import { AddKeyForm, KeyRow } from "./ai-keys-section";
 import { CloudFields } from "./cloud-section";
+import { ImpersonateButton } from "./impersonate-button";
 
 const movedText = (m: MoveSummary | null) =>
   m ? `Đã chuyển ${m.wallets} ví, ${m.transactions} giao dịch, ${m.budgets} ngân sách, ${m.categories} danh mục riêng, ${m.debts} khoản nợ.` : "Bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.";
@@ -213,6 +214,13 @@ export function AccountDetailScreen({ id }: { id: number }) {
       ) : (
         <>
           <section className="grid gap-3"><PlaceTags account={a} /><NoteSection key={a.note} account={a} /></section>
+          <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+            <div className="min-w-0">
+              <h2>Kiểm tra bằng tài khoản của họ</h2>
+              <p className="mt-1 text-[14.5px] text-mut">Mở app đúng như {a.name} đang thấy. Thao tác gì cũng lưu vào tài khoản của họ, nên bấm Thoát trên thanh báo khi xong.</p>
+            </div>
+            <ImpersonateButton id={a.id} name={a.name} />
+          </section>
           <Columns className="xl:grid-cols-2"><ProfileSection account={a} /><ResetPasswordSection account={a} /></Columns>
           <Columns className="xl:grid-cols-2">
             <div className="grid gap-4 md:gap-5">

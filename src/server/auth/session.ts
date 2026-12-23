@@ -39,6 +39,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     select: { id: true, email: true, username: true, phone: true, name: true, birthday: true, gender: true, avatar: true, role: true, currency: true, timezone: true, tokenVersion: true },
   });
   if (!user || user.tokenVersion !== claim.tokenVersion) return null;
+  // Admin đang xem app như người dùng: kèm tên admin để hiện thanh báo. Admin đó bị xóa thì coi như phiên thường.
+  const impersonator = claim.imp
+    ? await db.user.findFirst({ where: { id: claim.imp, role: "admin" }, select: { id: true, name: true } })
+    : null;
   const { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday } = user;
-  return { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday: birthday ? fromDbDate(birthday) : null };
+  return { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday: birthday ? fromDbDate(birthday) : null, impersonator };
 });

@@ -5,8 +5,11 @@ const ISSUER = "so-thu-chi";
 
 /** Người giữ token: id tài khoản và số phiên bản token hiện tại của tài khoản đó. */
 export type TokenOwner = { id: number; tokenVersion: number };
-/** Chủ token kèm phiên đăng nhập đã phát ra nó. Token cũ (trước khi có refresh token) không có sid. */
-export type TokenClaim = TokenOwner & { sid?: string };
+/**
+ * Chủ token kèm phiên đăng nhập đã phát ra nó. Token cũ (trước khi có refresh token) không có sid.
+ * imp: khi admin "xem app như người dùng", đây là id admin đang mượn phiên — để hiện thanh báo và biết ai đang xem.
+ */
+export type TokenClaim = TokenOwner & { sid?: string; imp?: number };
 
 /** Lỗi khi JWT_SECRET trong .env chưa đặt hoặc quá ngắn, null là ổn. */
 export function jwtSecretProblem() {
@@ -23,8 +26,8 @@ function key() {
   return new TextEncoder().encode(process.env.JWT_SECRET);
 }
 
-export async function signToken({ id, tokenVersion, sid }: TokenClaim, expiresAt: Date) {
-  return new SignJWT(sid ? { ver: tokenVersion, sid } : { ver: tokenVersion })
+export async function signToken({ id, tokenVersion, sid, imp }: TokenClaim, expiresAt: Date) {
+  return new SignJWT({ ver: tokenVersion, ...(sid ? { sid } : {}), ...(imp ? { imp } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(id))
     .setIssuer(ISSUER)
@@ -39,7 +42,12 @@ export async function readToken(token: string): Promise<TokenClaim | null> {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"], issuer: ISSUER });
     const id = Number(payload.sub);
     if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(payload.ver)) return null;
-    return { id, tokenVersion: payload.ver as number, ...(typeof payload.sid === "string" ? { sid: payload.sid } : {}) };
+    return {
+      id,
+      tokenVersion: payload.ver as number,
+      ...(typeof payload.sid === "string" ? { sid: payload.sid } : {}),
+      ...(Number.isInteger(payload.imp) ? { imp: payload.imp as number } : {}),
+    };
   } catch {
     return null;
   }

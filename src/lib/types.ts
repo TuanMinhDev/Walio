@@ -23,6 +23,8 @@ export type CurrentUser = {
   role: Role;
   currency: string;
   timezone: string;
+  /** Có giá trị khi một admin đang "xem app như người dùng" này: tên admin đó, để hiện thanh báo và nút Thoát. */
+  impersonator?: { id: number; name: string } | null;
 };
 export type WalletDto = { id: number; name: string; type: WalletType; openingBalance: number; balance: number; isArchived: boolean };
 export type CategoryDto = { id: number; name: string; type: CategoryType; icon: string; isSystem: boolean };
