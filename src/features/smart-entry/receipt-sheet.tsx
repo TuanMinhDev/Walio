@@ -153,5 +153,5 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
     </Button>
   ) : undefined;
 
-  return <ActionSheet title="Chụp hóa đơn" onClose={onClose} footer={footer}>{body}</ActionSheet>;
+  return <ActionSheet title="Đọc hóa đơn" onClose={onClose} footer={footer}>{body}</ActionSheet>;
 }
