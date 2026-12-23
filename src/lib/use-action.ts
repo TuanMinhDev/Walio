@@ -23,7 +23,7 @@ export function useAction<I = void, R = unknown>(send: (input: I) => Promise<R>,
   const mutation = useMutation<R, Error, I>({
     mutationFn: send,
     onSuccess: async (result) => {
-      if (done) toast(done);
+      if (done) toast(done, "success");
       onDone?.(result);
       await queries.invalidateQueries();
     },
