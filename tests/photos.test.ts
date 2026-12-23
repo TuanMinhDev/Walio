@@ -5,6 +5,7 @@ import { withLedger } from "@/server/ledger/context";
 import { imageVariant } from "@/server/modules/cloudinary/api";
 import { momentSchema } from "@/server/modules/photos/schema";
 import { listPhotoMonth, recentPhotos, removePhoto, saveMoment } from "@/server/modules/photos/service";
+import { saveSmart } from "@/server/modules/smart-entry/service";
 import { createTransactions } from "@/server/modules/transactions/service";
 
 const URL_OF = (name: string) => `https://res.cloudinary.com/thu/image/upload/v1/so-thu-chi/anh/${name}.jpg`;
@@ -79,6 +80,29 @@ describe("ảnh theo ngày", () => {
       expect(calls[1]).toBe("https://api.cloudinary.com/v1_1/thu/image/destroy");
       expect((await db.transaction.findUniqueOrThrow({ where: { id } })).attachmentUrl).toBeNull();
     });
+  });
+
+  it("hóa đơn lưu kèm ảnh thì vào Lưu trữ với nhãn hóa đơn, bỏ tick thì không tải ảnh", async () => {
+    const { user, bank, food } = await newLedger();
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        return new Response(JSON.stringify({ secure_url: URL_OF("hoa-don-moi") }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }),
+    );
+    const transactions = [{ type: "expense" as const, amount: 230_000, date: "2026-12-02", note: "Siêu thị", walletId: bank, categoryId: food }];
+
+    await withLedger(WITH_CLOUD, async () => {
+      await saveSmart(user, { source: "ocr", keepImage: false, transactions }, image());
+      expect(calls).toHaveLength(0);
+      await saveSmart(user, { source: "ocr", keepImage: true, transactions }, image());
+      expect(calls).toEqual(["https://api.cloudinary.com/v1_1/thu/image/upload"]);
+    });
+    const month = await listPhotoMonth(user.id, "2026-12");
+    expect(month.count).toBe(1);
+    expect(month.days[0].photos[0]).toMatchObject({ kind: "receipt", amount: 230_000, note: "Siêu thị" });
   });
 
   it("không cho gắn ảnh vào chuyển ví", () => {

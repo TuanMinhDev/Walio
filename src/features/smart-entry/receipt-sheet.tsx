@@ -1,9 +1,9 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { Camera, ImageUp, Keyboard, ScanLine, TriangleAlert } from "lucide-react";
+import { Camera, ImageUp, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ActionSheet } from "@/components/ui/action-sheet";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { useToday } from "@/components/user-provider";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
@@ -12,7 +12,7 @@ import { useAction } from "@/lib/use-action";
 import { useCategories } from "../settings/use-categories";
 import { useWallets } from "../wallets/use-wallets";
 import { DraftCard } from "./draft-card";
-import { draftProblem, saveDrafts } from "./drafts";
+import { draftProblem, fallbackCategory, saveDrafts } from "./drafts";
 import { shrinkImage } from "./image";
 import { useSmartStatus } from "./use-smart-status";
 
@@ -34,8 +34,9 @@ function Preview({ url, scanning }: { url: string; scanning: boolean }) {
 }
 
 /**
- * Chụp hóa đơn: thu nhỏ ảnh, gửi AI đọc, hiện bản nháp khoản chi kèm chỗ cần kiểm lại.
- * Lưu kèm ảnh thì ảnh được tải lên Cloudinary của kho người dùng.
+ * Đọc hóa đơn: thu nhỏ ảnh, gửi AI đọc, hiện bản nháp khoản chi kèm chỗ cần kiểm lại.
+ * AI không đọc được thì vẫn giữ ảnh và để người dùng tự gõ số tiền. Lưu kèm ảnh (mặc định) thì ảnh được tải lên
+ * Cloudinary của kho người dùng và hiện trong Lưu trữ cùng ảnh chụp món, ghi là Hóa đơn.
  */
 export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
   const today = useToday();
@@ -73,34 +74,54 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
   }, [file]);
 
   const canKeep = status.data?.images === true;
-  const save = useAction(() => saveDrafts("ocr", [draft!], image ? { blob: image.blob, keep: keep && canKeep } : undefined), {
-    done: "Đã lưu khoản chi từ hóa đơn",
+  const active = wallets.data?.filter((w) => !w.isArchived) ?? [];
+  // AI không đọc được (lỗi, hay chưa có khóa): vẫn giữ ảnh, người dùng tự gõ số tiền rồi lưu, ảnh vẫn vào Lưu trữ.
+  const failed = status.data?.ai === false || read.isError;
+  const blank: SmartDraft | null = categories.data && wallets.data
+    ? { type: "expense", amount: 0, note: "", date: today, categoryId: fallbackCategory(categories.data, "expense"), walletId: active[0]?.id ?? null }
+    : null;
+  const current = draft ?? (failed ? blank : null);
+  const keeping = Boolean(image) && keep && canKeep;
+  const save = useAction(() => saveDrafts("ocr", [current!], image ? { blob: image.blob, keep: keeping } : undefined), {
+    done: keeping ? "Đã lưu khoản chi, ảnh hóa đơn nằm trong Lưu trữ" : "Đã lưu khoản chi từ hóa đơn",
     onDone: onClose,
   });
   const trySave = () => {
     setChecked(true);
-    if (draft && !draftProblem(draft)) save.run();
+    if (current && !draftProblem(current)) save.run();
   };
 
   const result = read.data;
+  const retake = (
+    <div className="flex flex-wrap justify-center gap-2.5">
+      <Button size="sm" variant="ghost" onClick={onRetake}><Camera aria-hidden />Chụp lại</Button>
+      <Button size="sm" variant="ghost" onClick={onPickOther}><ImageUp aria-hidden />Chọn ảnh khác</Button>
+    </div>
+  );
+  const card = current && wallets.data && categories.data && (
+    <DraftCard draft={current} index={0} wallets={active} categories={categories.data} today={today}
+      showErrors={checked} noteLabel="Nơi mua" onChange={(patch) => setDraft({ ...current, ...patch })} />
+  );
+  const keepBox = canKeep ? (
+    <label className="flex items-center gap-3 font-medium">
+      <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="size-5 accent-primary" />Lưu ảnh hóa đơn vào Lưu trữ
+    </label>
+  ) : (
+    <p className="text-[14.5px] text-mut">Chưa lưu ảnh được vì chưa có Cloudinary. Giao dịch vẫn lưu bình thường.</p>
+  );
   let body;
-  if (status.data?.ai === false) {
+  if (failed) {
+    const why = read.error?.message ?? status.data?.aiMessage ?? "AI chưa đọc được hóa đơn";
     body = (
-      <div className="grid gap-4 py-2">
-        <p className="rounded-2xl bg-warn-bg px-4 py-3 text-warn">{status.data.aiMessage}. Trong lúc chờ, bạn nhập tay nhé.</p>
-        <ButtonLink href="/giao-dich/them" onClick={onClose}><Keyboard aria-hidden />Nhập tay</ButtonLink>
-      </div>
-    );
-  } else if (read.isError) {
-    body = (
-      <div className="grid gap-4 py-2">
+      <div className="grid gap-4 pt-1">
         {image && <Preview url={image.url} scanning={false} />}
-        <p className="rounded-2xl bg-danger-bg px-4 py-3 text-danger">{read.error.message}</p>
-        <div className="flex flex-wrap gap-2.5">
-          <Button onClick={onRetake}><Camera aria-hidden />Chụp lại</Button>
-          <Button variant="ghost" onClick={onPickOther}><ImageUp aria-hidden />Chọn ảnh khác</Button>
-          <ButtonLink variant="ghost" href="/giao-dich/them" onClick={onClose}><Keyboard aria-hidden />Nhập tay</ButtonLink>
-        </div>
+        {retake}
+        <p className="flex gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[15px] text-warn">
+          <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>{why.replace(/\.?$/, ".")} Bạn tự nhập số tiền bên dưới{canKeep ? ", ảnh hóa đơn vẫn được lưu vào Lưu trữ" : ""}.</span>
+        </p>
+        {card}
+        {keepBox}
       </div>
     );
   } else if (!result || !draft) {
@@ -114,18 +135,12 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
     body = (
       <div className="grid gap-4 pt-1">
         {image && <Preview url={image.url} scanning={false} />}
-        <div className="flex flex-wrap justify-center gap-2.5">
-          <Button size="sm" variant="ghost" onClick={onRetake}><Camera aria-hidden />Chụp lại</Button>
-          <Button size="sm" variant="ghost" onClick={onPickOther}><ImageUp aria-hidden />Chọn ảnh khác</Button>
-        </div>
+        {retake}
         <h3 className="font-semibold">Kiểm tra trước khi lưu{result.merchant && <span className="font-normal text-mut"> · {result.merchant}</span>}</h3>
         {result.warnings.map((w) => (
           <p key={w} className="flex animate-pop gap-2.5 rounded-2xl bg-warn-bg px-4 py-3 text-[15px] text-warn"><TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />{w}</p>
         ))}
-        {wallets.data && categories.data && (
-          <DraftCard draft={draft} index={0} wallets={wallets.data.filter((w) => !w.isArchived)} categories={categories.data} today={today}
-            showErrors={checked} noteLabel="Nơi mua" onChange={(patch) => setDraft({ ...draft, ...patch })} />
-        )}
+        {card}
         {result.items.length > 0 && (
           <details className="group rounded-2xl bg-soft px-4 py-3">
             <summary className="font-semibold">{result.items.length} mặt hàng đọc được</summary>
@@ -136,20 +151,14 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
             </ul>
           </details>
         )}
-        {canKeep ? (
-          <label className="flex items-center gap-3 font-medium">
-            <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} className="size-5 accent-primary" />Lưu kèm ảnh hóa đơn
-          </label>
-        ) : (
-          <p className="text-[14.5px] text-mut">Chưa lưu kèm ảnh được vì chưa có Cloudinary. Giao dịch vẫn lưu bình thường.</p>
-        )}
+        {keepBox}
       </div>
     );
   }
 
-  const footer = draft && result && !read.isError ? (
-    <Button className="w-full" onClick={trySave} disabled={save.pending}>
-      {save.pending ? "Đang lưu…" : draft.amount ? `Lưu khoản chi ${formatMoney(draft.amount)}` : "Lưu khoản chi"}
+  const footer = current && (result || failed) ? (
+    <Button className="w-full" onClick={trySave} disabled={save.pending || !wallets.data}>
+      {save.pending ? "Đang lưu…" : current.amount ? `Lưu khoản ${current.type === "income" ? "thu" : "chi"} ${formatMoney(current.amount)}` : "Lưu khoản chi"}
     </Button>
   ) : undefined;
 
