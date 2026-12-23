@@ -6,6 +6,7 @@ import { useUser } from "@/components/user-provider";
 import { logout } from "../auth/use-auth";
 import { CategoryManager } from "./category-manager";
 import { DownloadLink } from "./download-link";
+import { FaceIdSection } from "./face-id-section";
 import { PasswordForm } from "./password-form";
 import { ProfileForm } from "./profile-form";
 
@@ -17,6 +18,7 @@ export function SettingsScreen() {
         <div className="grid gap-5 lg:gap-6">
           <ProfileForm />
           <PasswordForm />
+          <FaceIdSection />
           <section>
             <h2>Dữ liệu</h2>
             <p className="mt-1 text-[14.5px] text-mut">Tệp CSV mở được bằng Excel. Bản sao lưu gồm ví, danh mục, giao dịch và ngân sách.</p>

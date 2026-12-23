@@ -44,3 +44,20 @@ export async function readToken(token: string): Promise<TokenClaim | null> {
     return null;
   }
 }
+
+/** Thử thách passkey vừa phát, ký lại để cất trong cookie 5 phút. purpose tách lượt bật Face ID với lượt đăng nhập. */
+export type PasskeyChallenge = { challenge: string; purpose: "register" | "login"; userId?: number };
+
+export async function signChallenge(data: PasskeyChallenge, expiresAt: Date) {
+  return new SignJWT({ ...data }).setProtectedHeader({ alg: "HS256" }).setIssuer(`${ISSUER}/passkey`).setExpirationTime(expiresAt).sign(key());
+}
+
+export async function readChallenge(token: string, purpose: PasskeyChallenge["purpose"]): Promise<PasskeyChallenge | null> {
+  try {
+    const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"], issuer: `${ISSUER}/passkey` });
+    if (payload.purpose !== purpose || typeof payload.challenge !== "string") return null;
+    return { challenge: payload.challenge, purpose, ...(typeof payload.userId === "number" ? { userId: payload.userId } : {}) };
+  } catch {
+    return null;
+  }
+}

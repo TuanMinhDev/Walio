@@ -85,6 +85,7 @@ model User {
   debtPayments  DebtPayment[]
   avatarImage   UserAvatar?
   sessions      Session[]
+  passkeys      Passkey[]
 
   @@map("users")
 }
@@ -345,4 +346,22 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+/// Khóa đăng nhập nhanh bằng Face ID, Touch ID hoặc vân tay (passkey). Chỉ lưu khóa công khai, khóa bí mật nằm trong máy.
+model Passkey {
+  /// Mã khóa do máy tạo, dạng base64url.
+  id         String    @id @db.VarChar(255)
+  userId     Int       @map("user_id")
+  publicKey  Bytes     @map("public_key") @db.Blob
+  counter    BigInt    @default(0)
+  transports String    @default("") @db.VarChar(100)
+  /// Tên máy đoán từ trình duyệt lúc bật (iPhone, Android...), để người dùng nhận ra khi muốn tắt.
+  deviceName String    @default("") @map("device_name") @db.VarChar(100)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkeys")
 }

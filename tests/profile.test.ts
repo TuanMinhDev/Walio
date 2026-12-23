@@ -5,7 +5,8 @@ import { setAvatar } from "@/server/auth/avatar";
 import { loginSchema, profileSchema, registerSchema } from "@/server/auth/schema";
 import { login, register, resetPassword, updateProfile } from "@/server/auth/service";
 import { GRACE_MS, refreshSession, revokeSession, sessionIdOf, startSession } from "@/server/auth/sessions";
-import { readToken } from "@/server/auth/token";
+import { deviceNameOf, listPasskeys, removePasskey, verifyLogin } from "@/server/auth/passkeys";
+import { readChallenge, readToken, signChallenge } from "@/server/auth/token";
 import { db } from "@/server/db";
 import { randomPhone, signUp } from "./helpers";
 
@@ -125,3 +126,33 @@ describe("refresh token", () => {
     expect(randomPhone()).toMatch(/^09\d{8}$/);
   });
 });
+
+describe("đăng nhập bằng khuôn mặt", () => {
+  it("thử thách ký sẵn chỉ dùng đúng mục đích, quá hạn là hỏng", async () => {
+    const token = await signChallenge({ challenge: "abc", purpose: "register", userId: 7 }, new Date(Date.now() + 60_000));
+    expect(await readChallenge(token, "register")).toEqual({ challenge: "abc", purpose: "register", userId: 7 });
+    expect(await readChallenge(token, "login")).toBeNull();
+    const old = await signChallenge({ challenge: "abc", purpose: "login" }, new Date(Date.now() - 1000));
+    expect(await readChallenge(old, "login")).toBeNull();
+    expect(await readChallenge(await signToken(), "login")).toBeNull();
+  });
+
+  it("tên máy, khóa lạ bị từ chối, chỉ xóa được khóa của mình", async () => {
+    expect(deviceNameOf("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe("iPhone");
+    expect(deviceNameOf("Mozilla/5.0 (Linux; Android 15)")).toBe("Điện thoại Android");
+    const a = await member();
+    const b = await member();
+    await db.passkey.create({ data: { id: `khoa-${a.id}`, userId: a.id, publicKey: new Uint8Array([1, 2, 3]), deviceName: "iPhone" } });
+    expect(await listPasskeys(a.id)).toMatchObject([{ id: `khoa-${a.id}`, deviceName: "iPhone", lastUsedAt: null }]);
+    await expect(removePasskey(b.id, `khoa-${a.id}`)).rejects.toThrow("Không tìm thấy");
+    const rp = { rpID: "localhost", origin: "http://localhost:3000" };
+    const fake = { id: "khong-co", rawId: "khong-co", type: "public-key", response: {}, clientExtensionResults: {} } as never;
+    await expect(verifyLogin(fake, "abc", rp)).rejects.toThrow("chưa gắn với tài khoản");
+    await expect(verifyLogin({ ...(fake as object), id: `khoa-${a.id}` } as never, "abc", rp)).rejects.toThrow("Không xác thực được");
+    await removePasskey(a.id, `khoa-${a.id}`);
+    expect(await listPasskeys(a.id)).toEqual([]);
+  });
+});
+
+/** Một JWT đăng nhập thường: không được nhận nhầm là thử thách passkey. */
+const signToken = () => import("@/server/auth/token").then((m) => m.signToken({ id: 1, tokenVersion: 0 }, new Date(Date.now() + 60_000)));

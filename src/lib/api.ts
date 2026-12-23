@@ -10,7 +10,7 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 const LOGIN_PATH = "/dang-nhap";
 
 /** Mấy đường này trả 401 vì sai mật khẩu hoặc phiên đã hết hẳn, không làm mới rồi gửi lại. */
-const NO_RETRY = ["/auth/login", "/auth/register", "/auth/refresh"];
+const NO_RETRY = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/passkeys/login"];
 let refreshing: Promise<boolean> | null = null;
 
 /** Token truy cập hết hạn: đổi refresh token lấy token mới. Nhiều yêu cầu cùng gặp 401 thì chỉ làm mới một lần. */

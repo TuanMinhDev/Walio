@@ -125,6 +125,8 @@ export type ReceiptResult = { draft: SmartDraft; merchant: string; items: Receip
 /** ai: có khóa Gemini dùng được. images: lưu được ảnh hóa đơn lên Cloudinary. */
 export type SmartStatus = { ai: boolean; aiMessage: string | null; images: boolean };
 
+/** Một máy đã bật đăng nhập bằng khuôn mặt hoặc vân tay. */
+export type PasskeyDto = { id: string; deviceName: string; createdAt: string; lastUsedAt: string | null };
 export type AiKeyDto = {
   id: number;
   label: string;

@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 import { Sticker } from "@/components/sticker";
 import { Button } from "@/components/ui/button";
 
-type Props = { sticker: string; title: string; subtitle: string; action: string; busy: boolean; error?: string; onSubmit: (form: FormData) => void; children: ReactNode; footer: ReactNode };
+type Props = { sticker: string; title: string; subtitle: string; action: string; busy: boolean; error?: string; onSubmit: (form: FormData) => void; children: ReactNode; footer: ReactNode; extra?: ReactNode };
 
 /** Thẻ chứa form đăng nhập hoặc đăng ký: hình dán, tiêu đề, các ô nhập, lỗi chung, nút gửi và dòng chuyển màn. */
-export function AuthForm({ sticker, title, subtitle, action, busy, error, onSubmit, children, footer }: Props) {
+/** extra: nằm ngay dưới nút gửi, ví dụ nút đăng nhập bằng khuôn mặt. */
+export function AuthForm({ sticker, title, subtitle, action, busy, error, onSubmit, children, footer, extra }: Props) {
   return (
     <motion.form
       noValidate
@@ -36,6 +37,7 @@ export function AuthForm({ sticker, title, subtitle, action, busy, error, onSubm
       <Button type="submit" disabled={busy} className="group mt-1 min-h-[54px] rounded-2xl text-[17px]">
         {busy ? "Đang xử lý…" : <>{action}<ArrowRight aria-hidden className="transition-transform group-hover:translate-x-1" /></>}
       </Button>
+      {extra}
       <p className="border-t border-line/70 pt-4 text-center text-[15px] text-mut">{footer}</p>
     </motion.form>
   );
