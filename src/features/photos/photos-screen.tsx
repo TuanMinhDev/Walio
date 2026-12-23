@@ -21,7 +21,7 @@ export function PhotosScreen() {
   const moment = useMomentCapture();
   const months = Array.from({ length: count }, (_, i) => addMonths(monthOf(today), -i));
   return (
-    <Page title="Ảnh" subtitle="Mỗi ngày một tấm, xem lại tiền đã đi đâu"
+    <Page title="Lưu trữ" subtitle="Ảnh món và hóa đơn theo từng ngày, xem lại tiền đã đi đâu"
       actions={<>
         <Button onClick={moment.open}><Camera aria-hidden />Chụp món</Button>
         <Button variant="light" aria-label="Chọn ảnh có sẵn" className="max-sm:px-3" onClick={moment.pick}><ImageUp aria-hidden /><span className="max-sm:hidden">Chọn ảnh</span></Button>

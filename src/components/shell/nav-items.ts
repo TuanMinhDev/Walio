@@ -5,7 +5,8 @@ export type NavItem = { href: string; label: string; short?: string; icon: Lucid
 
 /** Trợ lý AI mở từ nút nổi góc phải dưới, không nằm trên menu. */
 export const ASSISTANT_PATH = "/tro-ly";
-const PHOTOS: NavItem = { href: "/anh", label: "Ảnh", icon: Images };
+/** Lịch ảnh món và hóa đơn: trên menu gọi là Lưu trữ. */
+const PHOTOS: NavItem = { href: "/anh", label: "Lưu trữ", icon: Images };
 export const DAILY: NavItem[] = [
   { href: "/tong-quan", label: "Tổng quan", icon: LayoutDashboard },
   { href: "/giao-dich", label: "Giao dịch", icon: List },
