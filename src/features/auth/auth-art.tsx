@@ -1,6 +1,8 @@
 "use client";
+import { Camera, ChartColumn, Mic } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import { Mascot as BotArt } from "@/components/mascot";
 import { Sticker } from "@/components/sticker";
 import { cn } from "@/lib/cn";
 
@@ -18,9 +20,9 @@ const FLOATERS = [
   { name: "shopping-bag", size: 46, at: "top-[40%] right-[19%]" },
 ];
 const POINTS = [
-  { sticker: "ui-mic", text: "Nói một câu là ghi xong" },
-  { sticker: "ui-camera", text: "Chụp hóa đơn, tự điền số" },
-  { sticker: "ui-chart", text: "Biết tiền đi đâu mỗi tháng" },
+  { icon: Mic, text: "Nói một câu là ghi xong" },
+  { icon: Camera, text: "Chụp hóa đơn, tự điền số" },
+  { icon: ChartColumn, text: "Biết tiền đi đâu mỗi tháng" },
 ];
 const POP = { type: "spring", stiffness: 260, damping: 17 } as const;
 
@@ -33,10 +35,10 @@ function Mascot() {
   return (
     <div className="relative flex items-center gap-3.5 max-lg:mx-auto max-lg:w-full max-lg:max-w-[456px] lg:my-auto lg:flex-col-reverse lg:gap-6">
       <motion.div aria-hidden initial={{ opacity: 0, scale: 0.4, rotate: -24 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={{ ...POP, delay: 0.15 }}
-        className="relative grid size-[92px] shrink-0 place-items-center rounded-full bg-white/16 ring-1 ring-white/30 backdrop-blur-sm lg:size-[190px]">
+        className="relative grid size-[92px] shrink-0 place-items-center rounded-full bg-white shadow-[0_22px_44px_-20px_#0a1430] lg:size-[190px]">
         <span className="animate-ping-soft absolute inset-0 rounded-full bg-white/15" />
         <motion.span animate={{ y: [0, -7, 0], rotate: [0, -5, 4, 0] }} transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }} className="relative">
-          <Sticker name="ui-robot" size={132} className="size-[64px] lg:size-[132px]" />
+          <BotArt size={132} className="size-[64px] lg:size-[132px]" />
         </motion.span>
       </motion.div>
       <div className="relative min-h-[52px] min-w-0 flex-1 lg:flex lg:min-h-[58px] lg:w-full lg:flex-none lg:justify-center">
@@ -75,8 +77,8 @@ export function AuthArt() {
         <ul className="mt-6 flex flex-wrap gap-2.5">
           {POINTS.map((point, n) => (
             <motion.li key={point.text} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...POP, delay: 0.6 + n * 0.1 }}
-              className="flex items-center gap-2 rounded-full bg-white/14 py-1.5 pr-4 pl-2 text-[14.5px] font-medium ring-1 ring-white/25 backdrop-blur-sm">
-              <Sticker name={point.sticker} size={26} />{point.text}
+              className="flex items-center gap-2 rounded-full bg-white/14 py-2 pr-4 pl-3 text-[14.5px] font-medium ring-1 ring-white/25 backdrop-blur-sm">
+              <point.icon aria-hidden className="size-[18px]" strokeWidth={2} />{point.text}
             </motion.li>
           ))}
         </ul>

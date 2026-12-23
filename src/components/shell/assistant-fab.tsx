@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Sticker } from "../sticker";
+import { Mascot } from "../mascot";
 import { ADD_PATH, ASSISTANT_PATH } from "./nav-items";
 
 /** Câu nhân vật hỏi ở Tổng quan, mỗi lần vào chọn ngẫu nhiên một câu. */
@@ -85,7 +85,7 @@ export function AssistantFab() {
           <span aria-hidden className="animate-ping-soft absolute inset-0 rounded-full bg-primary/20" />
           {/* Nhân vật nhún nhảy nhẹ, có lời thoại thì lắc đầu như đang nói. */}
           <motion.span aria-hidden animate={line ? { rotate: [0, -10, 8, -6, 0], y: [0, -4, 0] } : { y: [0, -4, 0] }} transition={{ duration: line ? 1.4 : 2.6, repeat: Infinity, ease: "easeInOut" }} className="relative">
-            <Sticker name="ui-robot" size={46} />
+            <Mascot size={44} />
           </motion.span>
         </Link>
       </motion.div>

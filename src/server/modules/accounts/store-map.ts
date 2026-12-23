@@ -1,5 +1,5 @@
 import type { AiKey } from "@/generated/prisma/client";
-import type { KeyGroupNode, StoreMap, StoreMapAccount, StoreNode } from "@/lib/types";
+import type { KeyNode, StoreMap, StoreMapAccount, StoreNode } from "@/lib/types";
 import { db } from "@/server/db";
 import { databaseUrl, describeDb } from "@/server/db-config";
 import { keyState } from "../ai/keys";
@@ -12,52 +12,48 @@ export type StoreMapInput = { users: UserRow[]; pending: PendingRow[]; keys: Key
 
 const SHARED_DB = "db:chung";
 const SHARED_IMAGES = "anh:chung";
-const SHARED_KEYS = "ai:chung";
 const handleOf = (email: string | null, username: string | null) => email ?? (username ? `@${username}` : "");
 
 /**
  * Dựng sơ đồ "tài khoản nào dùng kho nào" từ dữ liệu đã đọc. Hàm thuần, không đụng DB.
- * Kho chung luôn đứng đầu. Kho riêng trùng tên (cùng máy chủ và database, hoặc cùng cloud name) gộp thành một ô.
+ * Kho được đặt tên theo số thứ tự: DB 1, Ảnh 1 là kho chung, các kho riêng nối tiếp theo thứ tự tài khoản; Key 1, Key 2 theo thứ tự thêm khóa.
+ * Kho riêng trùng nhau (cùng máy chủ và database, hoặc cùng cloud name) gộp thành một ô. Kho ảnh chung chưa cài thì không được đánh số.
  */
-export function buildStoreMap({ users, pending, keys, sharedDb, sharedCloud: cloud }: StoreMapInput): StoreMap {
-  const databases = new Map<string, StoreNode>([[SHARED_DB, { id: SHARED_DB, label: sharedDb, shared: true, accounts: 0 }]]);
-  const images = new Map<string, StoreNode>([[SHARED_IMAGES, { id: SHARED_IMAGES, label: cloud ?? "Chưa cài Cloudinary chung", shared: true, missing: !cloud, accounts: 0 }]]);
-  const keyGroups = new Map<string, KeyGroupNode>([[SHARED_KEYS, { id: SHARED_KEYS, label: "Nhóm khóa chung", shared: true, accounts: 0, keys: [] }]]);
-  const nameOf = new Map(users.map((u) => [u.id, u.name]));
+export function buildStoreMap({ users, pending, keys: keyRows, sharedDb, sharedCloud: cloud }: StoreMapInput): StoreMap {
+  const databases = new Map<string, StoreNode>([[SHARED_DB, { id: SHARED_DB, name: "DB 1", label: sharedDb, shared: true, accounts: 0 }]]);
+  const images = new Map<string, StoreNode>([[SHARED_IMAGES, { id: SHARED_IMAGES, name: cloud ? "Ảnh 1" : "Chưa có", label: cloud ?? "Chưa cài Cloudinary chung", shared: true, missing: !cloud, accounts: 0 }]]);
+  const userIds = new Set(users.map((u) => u.id));
+  // Khóa riêng của tài khoản không còn trong danh sách (ví dụ admin) thì bỏ qua.
+  const keys: (KeyNode & { ownerId: number | null })[] = keyRows
+    .filter((k) => k.ownerId === null || userIds.has(k.ownerId))
+    .map((k, i) => ({ id: `key:${k.id}`, name: `Key ${i + 1}`, label: k.label, hint: k.hint, shared: k.ownerId === null, state: keyState(k), useCount: k.useCount, accounts: 0, ownerId: k.ownerId }));
 
-  for (const key of keys) {
-    // Khóa riêng của tài khoản không còn trong danh sách (ví dụ admin) thì bỏ qua.
-    if (key.ownerId !== null && !nameOf.has(key.ownerId)) continue;
-    const id = key.ownerId === null ? SHARED_KEYS : `ai:${key.ownerId}`;
-    if (!keyGroups.has(id)) keyGroups.set(id, { id, label: `Khóa riêng của ${nameOf.get(key.ownerId!)}`, shared: false, accounts: 0, keys: [] });
-    keyGroups.get(id)!.keys.push({ id: key.id, label: key.label, hint: key.hint, state: keyState(key), useCount: key.useCount });
-  }
-  keyGroups.get(SHARED_KEYS)!.missing = !keyGroups.get(SHARED_KEYS)!.keys.length;
-
-  const attach = (nodes: Map<string, StoreNode>, prefix: string, label: string | null, sharedId: string) => {
+  const attach = (nodes: Map<string, StoreNode>, prefix: string, title: string, label: string | null, sharedId: string) => {
     const id = label ? `${prefix}:${label}` : sharedId;
-    if (!nodes.has(id)) nodes.set(id, { id, label: label!, shared: false, accounts: 0 });
+    if (!nodes.has(id)) nodes.set(id, { id, name: `${title} ${[...nodes.values()].filter((n) => !n.missing).length + 1}`, label: label!, shared: false, accounts: 0 });
     nodes.get(id)!.accounts++;
     return id;
   };
-  const accounts: StoreMapAccount[] = users.map((u) => {
-    const ai = keyGroups.has(`ai:${u.id}`) ? `ai:${u.id}` : SHARED_KEYS;
-    keyGroups.get(ai)!.accounts++;
-    return {
-      id: `tk:${u.id}`, userId: u.id, name: u.name, handle: handleOf(u.email, u.username), pending: false, ai,
-      db: attach(databases, "db", u.store?.dbUrl ? u.store.dbLabel : null, SHARED_DB),
-      images: attach(images, "anh", u.store?.cloudName ?? null, SHARED_IMAGES),
-    };
-  });
+  /** Có khóa riêng thì chỉ dùng khóa riêng, không thì dùng mọi khóa chung. */
+  const keysFor = (userId: number | null) => {
+    const own = userId === null ? [] : keys.filter((k) => k.ownerId === userId);
+    const used = own.length ? own : keys.filter((k) => k.ownerId === null);
+    for (const k of used) k.accounts++;
+    return used.map((k) => k.id);
+  };
+  const accounts: StoreMapAccount[] = users.map((u) => ({
+    id: `tk:${u.id}`, userId: u.id, name: u.name, handle: handleOf(u.email, u.username), pending: false, ai: keysFor(u.id),
+    db: attach(databases, "db", "DB", u.store?.dbUrl ? u.store.dbLabel : null, SHARED_DB),
+    images: attach(images, "anh", "Ảnh", u.store?.cloudName ?? null, SHARED_IMAGES),
+  }));
   for (const p of pending) {
-    keyGroups.get(SHARED_KEYS)!.accounts++;
     accounts.push({
-      id: `cho:${p.id}`, userId: null, name: p.account.includes("@") ? p.account : `@${p.account}`, handle: "Chưa đăng ký", pending: true, ai: SHARED_KEYS,
-      db: attach(databases, "db", p.dbLabel, SHARED_DB),
-      images: attach(images, "anh", p.cloudName, SHARED_IMAGES),
+      id: `cho:${p.id}`, userId: null, name: p.account.includes("@") ? p.account : `@${p.account}`, handle: "Chưa đăng ký", pending: true, ai: keysFor(null),
+      db: attach(databases, "db", "DB", p.dbLabel, SHARED_DB),
+      images: attach(images, "anh", "Ảnh", p.cloudName, SHARED_IMAGES),
     });
   }
-  return { accounts, databases: [...databases.values()], images: [...images.values()], keyGroups: [...keyGroups.values()] };
+  return { accounts, databases: [...databases.values()], images: [...images.values()], keys: keys.map(({ id, name, label, hint, shared, state, useCount, accounts: used }) => ({ id, name, label, hint, shared, state, useCount, accounts: used })) };
 }
 
 /** Sơ đồ kho cho màn quản trị. Không trả về link DB, mật khẩu hay khóa: chỉ tên hiển thị và bốn ký tự cuối của khóa. */

@@ -20,7 +20,7 @@ export function TransferForm({ wallets }: { wallets: WalletDto[] }) {
   return (
     <form noValidate className="grid gap-[18px]" onSubmit={(e) => { e.preventDefault(); send.run(); }}>
       <h2>Chuyển tiền giữa các ví</h2>
-      <div className="grid grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] items-end gap-1.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-end gap-1 sm:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] sm:gap-1.5">
         <Select label="Từ ví" value={from} onChange={(e) => { const id = Number(e.target.value); if (id === to) setTo(from); setFrom(id); }}>{options}</Select>
         <button type="button" aria-label="Đổi chiều chuyển" onClick={swap} className="grid h-12 place-items-center rounded-xl text-primary transition-[background-color,rotate] duration-300 hover:rotate-180 hover:bg-tint"><ArrowLeftRight className="size-5" /></button>
         <Select label="Sang ví" value={to} onChange={(e) => { const id = Number(e.target.value); if (id === from) setFrom(to); setTo(id); }}>{options}</Select>

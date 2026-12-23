@@ -1,11 +1,11 @@
 "use client";
 import { Info, Plus } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Columns, Page } from "@/components/page";
 import { TransactionRow } from "@/components/transaction-row";
 import { Button } from "@/components/ui/button";
 import { Empty, LoadError, Loading } from "@/components/ui/empty";
-import { WalletCard } from "@/components/wallet-card";
+import { WalletStack } from "@/components/wallet-card";
 import { formatMoney } from "@/lib/money";
 import type { WalletDto } from "@/lib/types";
 import { NO_FILTERS, useTransactions } from "../transactions/use-transactions";
@@ -26,15 +26,12 @@ export function WalletsScreen() {
       actions={<Button variant="light" onClick={() => setEditing("new")}><Plus aria-hidden />Thêm ví</Button>}>
       {!wallets ? error ? <LoadError error={error} onRetry={refetch} /> : <Loading /> : (
         <>
-          {active.length ? (
-            <ul className="grid grid-cols-2 gap-3 sm:gap-[18px] lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
-              {active.map((w, i) => (
-                <li key={w.id} className="animate-rise stagger" style={{ "--i": i } as CSSProperties}><button type="button" aria-label={`Sửa ví ${w.name}`} onClick={() => setEditing(w)} className="block w-full rounded-[18px] text-left"><WalletCard wallet={w} index={i} big /></button></li>
-              ))}
-            </ul>
-          ) : <Empty title="Chưa có ví nào đang dùng" text="Thêm ví để bắt đầu ghi thu chi." />}
+          <Columns className="lg:grid-cols-[minmax(0,460px)_1fr]">
+            {active.length ? <div className="animate-rise mx-auto w-full max-w-[460px]"><WalletStack wallets={active} onSelect={setEditing} /></div> : <Empty title="Chưa có ví nào đang dùng" text="Thêm ví để bắt đầu ghi thu chi." />}
+            {active.length > 1 && <TransferForm wallets={active} />}
+          </Columns>
           {archived.length > 0 && <Archived wallets={archived} onSelect={setEditing} />}
-          <Columns><RecentTransfers />{active.length > 1 && <TransferForm wallets={active} />}</Columns>
+          <RecentTransfers />
         </>
       )}
       {editing && <WalletDialog wallet={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}

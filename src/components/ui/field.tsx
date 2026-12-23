@@ -54,7 +54,7 @@ export function Select({ label, error, hint, children, ...props }: FieldProps & 
     <Field {...{ label, error, hint }}>
       {(control) => (
         <span className="relative block">
-          <select {...control} className={cn(BOX, border(error), "appearance-none pr-10")} {...props}>{children}</select>
+          <select {...control} className={cn(BOX, border(error), "appearance-none truncate pr-10")} {...props}>{children}</select>
           <ChevronDown aria-hidden className="pointer-events-none absolute top-3.5 right-3 size-5 text-mut" />
         </span>
       )}

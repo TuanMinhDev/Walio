@@ -18,47 +18,48 @@ const base: StoreMapInput = {
 describe("sơ đồ kho", () => {
   const map = buildStoreMap(base);
   const account = (name: string) => map.accounts.find((a) => a.name === name)!;
-  const label = (nodes: { id: string; label: string }[], id: string) => nodes.find((n) => n.id === id)!.label;
+  const node = (nodes: { id: string; name: string; label: string }[], id: string) => nodes.find((n) => n.id === id)!;
+  const keyNames = (name: string) => account(name).ai.map((id) => node(map.keys, id).name);
 
-  it("tài khoản chưa gán gì thì dùng DB chung, ảnh chung, khóa chung", () => {
+  it("tài khoản chưa gán gì thì dùng DB 1, Ảnh 1 và mọi khóa chung", () => {
     const an = account("An");
-    expect(label(map.databases, an.db)).toBe("may-chu/so_chung");
-    expect(label(map.images, an.images)).toBe("anh-chung");
-    expect(label(map.keyGroups, an.ai)).toBe("Nhóm khóa chung");
+    expect(node(map.databases, an.db)).toMatchObject({ name: "DB 1", label: "may-chu/so_chung", shared: true });
+    expect(node(map.images, an.images)).toMatchObject({ name: "Ảnh 1", label: "anh-chung" });
+    expect(keyNames("An")).toEqual(["Key 1", "Key 2"]);
   });
 
-  it("tài khoản có kho riêng và khóa riêng thì nối tới đúng kho đó", () => {
+  it("tài khoản có kho riêng và khóa riêng thì nối tới đúng kho đó, chỉ dùng khóa riêng", () => {
     const binh = account("Bình");
     expect(binh.handle).toBe("@binh");
-    expect(label(map.databases, binh.db)).toBe("may-chu/so_binh");
-    expect(label(map.images, binh.images)).toBe("anh-binh");
-    expect(map.keyGroups.find((g) => g.id === binh.ai)).toMatchObject({ label: "Khóa riêng của Bình", shared: false, accounts: 1, keys: [{ id: 3, state: "ready" }] });
+    expect(node(map.databases, binh.db)).toMatchObject({ name: "DB 2", label: "may-chu/so_binh", shared: false });
+    expect(node(map.images, binh.images)).toMatchObject({ name: "Ảnh 2", label: "anh-binh" });
+    expect(keyNames("Bình")).toEqual(["Key 3"]);
+    expect(map.keys[2]).toMatchObject({ label: "Khóa 3", shared: false, accounts: 1, state: "ready" });
   });
 
   it("hai tài khoản cùng một kho ảnh riêng thì gộp một ô, đếm đủ hai", () => {
     expect(account("Chi").images).toBe(account("Bình").images);
     expect(map.images.find((n) => n.label === "anh-binh")!.accounts).toBe(2);
-    expect(label(map.databases, account("Chi").db)).toBe("may-chu/so_chung");
+    expect(node(map.databases, account("Chi").db).name).toBe("DB 1");
   });
 
   it("người được gán trước cũng có trên sơ đồ, dùng khóa chung", () => {
     const khach = account("khach@test.local");
     expect(khach).toMatchObject({ pending: true, userId: null });
-    expect(label(map.databases, khach.db)).toBe("may-chu/so_khach");
-    expect(label(map.images, khach.images)).toBe("anh-chung");
+    expect(node(map.databases, khach.db)).toMatchObject({ name: "DB 3", label: "may-chu/so_khach" });
+    expect(node(map.images, khach.images).name).toBe("Ảnh 1");
+    expect(keyNames("khach@test.local")).toEqual(["Key 1", "Key 2"]);
   });
 
-  it("đếm số tài khoản của kho chung và ghi trạng thái từng khóa, bỏ khóa của tài khoản không còn", () => {
+  it("đếm số tài khoản của kho chung, ghi trạng thái từng khóa, bỏ khóa của tài khoản không còn", () => {
     expect(map.databases[0]).toMatchObject({ shared: true, accounts: 2 });
-    const shared = map.keyGroups[0];
-    expect(shared.accounts).toBe(3);
-    expect(shared.keys.map((k) => k.state)).toEqual(["ready", "off"]);
-    expect(map.keyGroups.flatMap((g) => g.keys).some((k) => k.id === 4)).toBe(false);
+    expect(map.keys.map((k) => [k.name, k.state, k.accounts])).toEqual([["Key 1", "ready", 3], ["Key 2", "off", 3], ["Key 3", "ready", 1]]);
   });
 
-  it("chưa cài Cloudinary chung hoặc chưa có khóa chung thì đánh dấu thiếu", () => {
+  it("chưa cài Cloudinary chung thì ô đó không được đánh số, kho ảnh riêng bắt đầu từ Ảnh 1", () => {
     const empty = buildStoreMap({ ...base, sharedCloud: null, keys: [] });
-    expect(empty.images[0]).toMatchObject({ missing: true, label: "Chưa cài Cloudinary chung" });
-    expect(empty.keyGroups[0].missing).toBe(true);
+    expect(empty.images[0]).toMatchObject({ missing: true, name: "Chưa có" });
+    expect(empty.images[1]).toMatchObject({ name: "Ảnh 1", label: "anh-binh" });
+    expect(empty.accounts.every((a) => a.ai.length === 0)).toBe(true);
   });
 });

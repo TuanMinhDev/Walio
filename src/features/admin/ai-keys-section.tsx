@@ -80,7 +80,7 @@ export function AddKeyForm({ count, endpoint = "/admin/ai-keys" }: { count: numb
   );
 }
 
-function ModelPicker({ settings }: { settings: AiSettings }) {
+export function ModelPicker({ settings }: { settings: AiSettings }) {
   const [model, setModel] = useState(settings.model);
   const hasKey = settings.keys.some((k) => k.isActive && k.state !== "invalid");
   const models = useQuery({ queryKey: ["ai-models"], queryFn: () => api.get<AiModelOption[]>("/admin/ai-models"), enabled: hasKey, staleTime: 3600_000 });

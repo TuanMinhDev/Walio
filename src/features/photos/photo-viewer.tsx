@@ -141,7 +141,7 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
             </div>
           ) : (
             <div className="flex gap-2.5">
-              <ButtonLink size="sm" variant="light" href={`/giao-dich/${photo.id}`} className="flex-1">Xem giao dịch</ButtonLink>
+              <ButtonLink size="sm" variant="light" href={`/giao-dich/${photo.id}/sua`} className="flex-1">Xem giao dịch</ButtonLink>
               <button type="button" onClick={() => setAsking(true)}
                 className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-[14.5px] font-semibold text-white inset-ring-[1.5px] inset-ring-white/25 transition-colors hover:bg-white/10">
                 <ImageOff aria-hidden className="size-5" />Bỏ ảnh

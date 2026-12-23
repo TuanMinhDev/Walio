@@ -156,10 +156,13 @@ export type PhotoDto = TransactionDto & { kind: "receipt" | "moment"; thumb: str
 /** Ảnh của một tháng, gom theo ngày, ngày mới nhất trước. spent: tổng chi của các khoản có ảnh. */
 export type PhotoMonth = { month: string; count: number; spent: number; days: { date: string; photos: PhotoDto[] }[] };
 
-/** Một kho (DB hoặc Cloudinary) trên sơ đồ quản trị. shared: kho chung; missing: kho chung chưa được cài; accounts: số tài khoản đang dùng. */
-export type StoreNode = { id: string; label: string; shared: boolean; missing?: boolean; accounts: number };
-/** Một nhóm khóa AI: nhóm chung hoặc nhóm riêng của một tài khoản. */
-export type KeyGroupNode = StoreNode & { keys: Pick<AiKeyDto, "id" | "label" | "hint" | "state" | "useCount">[] };
-/** Một tài khoản trên sơ đồ. pending: admin gán trước, người đó chưa đăng ký. db, images, ai là id của kho đang dùng. */
-export type StoreMapAccount = { id: string; userId: number | null; name: string; handle: string; pending: boolean; db: string; images: string; ai: string };
-export type StoreMap = { accounts: StoreMapAccount[]; databases: StoreNode[]; images: StoreNode[]; keyGroups: KeyGroupNode[] };
+/**
+ * Một kho trên sơ đồ quản trị. name: tên theo số thứ tự ("DB 1", "Ảnh 2", "Key 3"); label: tên thật để nhận ra.
+ * shared: kho chung; missing: kho chung chưa được cài; accounts: số tài khoản đang dùng.
+ */
+export type StoreNode = { id: string; name: string; label: string; shared: boolean; missing?: boolean; accounts: number };
+/** Một khóa AI trên sơ đồ. Khóa chung dùng cho mọi tài khoản chưa có khóa riêng. */
+export type KeyNode = StoreNode & { hint: string; state: AiKeyDto["state"]; useCount: number };
+/** Một tài khoản trên sơ đồ. pending: admin gán trước, người đó chưa đăng ký. db, images là id của kho đang dùng; ai là id các khóa đang dùng. */
+export type StoreMapAccount = { id: string; userId: number | null; name: string; handle: string; pending: boolean; db: string; images: string; ai: string[] };
+export type StoreMap = { accounts: StoreMapAccount[]; databases: StoreNode[]; images: StoreNode[]; keys: KeyNode[] };

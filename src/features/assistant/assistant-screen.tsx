@@ -3,6 +3,7 @@ import { ArrowUp, RotateCcw } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Mascot } from "@/components/mascot";
 import { Sticker } from "@/components/sticker";
 import { useUser } from "@/components/user-provider";
 import { cn } from "@/lib/cn";
@@ -22,7 +23,7 @@ function Bubble({ item }: { item: ChatItem }) {
   const mine = item.role === "user";
   return (
     <motion.li layout initial={{ opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING} className={cn("flex items-end gap-2.5", mine && "justify-end")}>
-      {!mine && <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-tint"><Sticker name="ui-robot" size={24} /></span>}
+      {!mine && <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-tint"><Mascot size={26} /></span>}
       <p className={cn("max-w-[min(85%,560px)] rounded-[22px] px-4 py-2.5 text-[15.5px] leading-relaxed whitespace-pre-wrap wrap-anywhere",
         mine ? "accent-bg rounded-br-lg text-white shadow-[0_10px_20px_-14px_var(--primary)]" : "rounded-bl-lg bg-white ring-1 ring-line/60 shadow-[0_10px_24px_-20px_#0f172a40]",
         item.failed && "bg-danger-bg text-danger ring-0")}>
@@ -36,7 +37,7 @@ function Bubble({ item }: { item: ChatItem }) {
 function Typing() {
   return (
     <motion.li initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} role="status" aria-label="Trợ lý đang trả lời" className="flex items-end gap-2.5">
-      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-tint"><Sticker name="ui-robot" size={24} /></span>
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-tint"><Mascot size={26} /></span>
       <span className="flex gap-1.5 rounded-[22px] rounded-bl-lg bg-white px-4 py-4 ring-1 ring-line/60">
         {[0, 1, 2].map((i) => <motion.span key={i} className="size-2 rounded-full bg-primary" animate={{ y: [0, -5, 0], opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }} />)}
       </span>
@@ -48,7 +49,7 @@ function Welcome({ name, onPick, disabled }: { name: string; onPick: (text: stri
   return (
     <div className="m-auto grid w-full max-w-[640px] justify-items-center gap-4 py-6 text-center">
       <motion.span aria-hidden animate={{ y: [0, -8, 0] }} transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }} className="grid size-24 place-items-center rounded-[32px] bg-white shadow-[0_22px_44px_-22px_var(--primary)] ring-1 ring-line/50">
-        <Sticker name="ui-robot" size={64} />
+        <Mascot size={66} />
       </motion.span>
       <div>
         <h2 className="text-[22px] md:text-[26px]">Chào {name}, mình giúp gì được?</h2>
@@ -101,7 +102,7 @@ export function AssistantScreen() {
           <Sticker name="ui-warning" size={24} />
           <span>
             Chưa dùng được trợ lý: {status.data?.aiMessage ?? "AI chưa sẵn sàng"}.
-            {user.role === "admin" && <> Bạn nhập khóa ở <Link href="/quan-tri/dich-vu" className="font-semibold underline">Khóa AI và ảnh</Link>.</>}
+            {user.role === "admin" && <> Bạn nhập khóa ở <Link href="/quan-tri/kho-key" className="font-semibold underline">Kho key</Link>.</>}
           </span>
         </p>
       )}
