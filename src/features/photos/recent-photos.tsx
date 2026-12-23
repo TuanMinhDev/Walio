@@ -24,7 +24,7 @@ export function RecentPhotos() {
     <section>
       <SectionHead title="Ảnh gần đây"><TextLink href="/anh">Xem lịch ảnh</TextLink></SectionHead>
       <div className="-mx-1 mt-2 flex snap-x gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
-        <motion.button type="button" onClick={moment.open} whileHover={{ y: -4 }} whileTap={{ scale: 0.95 }}
+        <motion.button type="button" onClick={moment.choose} whileHover={{ y: -4 }} whileTap={{ scale: 0.95 }}
           className={`${TILE} grid place-content-center justify-items-center gap-1 border-2 border-dashed border-primary/35 bg-tint text-primary`}>
           <Camera className="size-6" />
           <span className="text-[12.5px] font-semibold">Chụp món</span>

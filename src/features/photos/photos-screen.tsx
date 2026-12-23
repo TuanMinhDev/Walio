@@ -30,7 +30,7 @@ export function PhotosScreen() {
         {months.map((month, i) => (
           <Fragment key={month}>
             {i > 0 && <span aria-hidden className="mx-auto -my-1 h-6 border-l-2 border-dashed border-[#b9c6e6] lg:hidden" />}
-            <MonthCard month={month} today={today} onOpen={(photos, id) => setViewing({ photos, id })} onCapture={moment.open} />
+            <MonthCard month={month} today={today} onOpen={(photos, id) => setViewing({ photos, id })} onCapture={moment.choose} />
           </Fragment>
         ))}
       </div>

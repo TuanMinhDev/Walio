@@ -2,6 +2,7 @@
 import { motion } from "motion/react";
 import { Camera, ImageUp, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PhotoSourceSheet } from "@/components/photo-source-sheet";
 import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
 import { useToday } from "@/components/user-provider";
@@ -105,11 +106,12 @@ export function MomentSheet({ file, onClose, onRetake, onPickOther }: Props) {
 type Open = { file: File; n: number } | null;
 
 /**
- * Nút chụp món dùng ở bất cứ đâu: open() mở máy ảnh sau, pick() mở thư viện ảnh.
- * Đặt element vào cây giao diện để có ô chọn tệp ẩn và tấm Chụp món.
+ * Nút chụp món dùng ở bất cứ đâu: choose() hỏi chụp mới hay chọn ảnh có sẵn, open() mở thẳng máy ảnh, pick() mở thẳng thư viện ảnh.
+ * Đặt element vào cây giao diện để có ô chọn tệp ẩn, tấm hỏi lấy ảnh từ đâu và tấm Chụp món.
  */
-export function useMomentCapture(): { open: () => void; pick: () => void; element: ReactNode } {
+export function useMomentCapture(): { choose: () => void; open: () => void; pick: () => void; element: ReactNode } {
   const [state, setState] = useState<Open>(null);
+  const [choosing, setChoosing] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -119,12 +121,17 @@ export function useMomentCapture(): { open: () => void; pick: () => void; elemen
   };
   const open = () => camera.current?.click();
   const pick = () => gallery.current?.click();
+  const choose = () => setChoosing(true);
   const element = (
     <>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
       <input ref={gallery} type="file" accept="image/*" hidden onChange={onFile} />
+      {choosing && (
+        <PhotoSourceSheet title="Chụp món" cameraHint="Mở máy ảnh, chụp món vừa mua hay vừa ăn" galleryHint="Ảnh món đã chụp sẵn trong máy"
+          onCamera={() => { setChoosing(false); open(); }} onGallery={() => { setChoosing(false); pick(); }} onClose={() => setChoosing(false)} />
+      )}
       {state && <MomentSheet key={state.n} file={state.file} onClose={() => setState(null)} onRetake={open} onPickOther={pick} />}
     </>
   );
-  return { open, pick, element };
+  return { choose, open, pick, element };
 }

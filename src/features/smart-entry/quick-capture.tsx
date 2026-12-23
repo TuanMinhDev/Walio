@@ -1,9 +1,9 @@
 "use client";
-import { Camera, ImageUp, Keyboard, Mic } from "lucide-react";
+import { Camera, Keyboard, Mic } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
-import { ActionSheet } from "@/components/ui/action-sheet";
+import { PhotoSourceSheet } from "@/components/photo-source-sheet";
 import { cn } from "@/lib/cn";
 import { ReceiptSheet } from "./receipt-sheet";
 import { VoiceSheet } from "./voice-sheet";
@@ -19,9 +19,6 @@ const Lift = ({ i, children }: { i: number; children: ReactNode }) => (
     {children}
   </motion.div>
 );
-
-const CHOICE = "flex w-full items-center gap-3.5 rounded-2xl bg-soft px-4 py-3.5 text-left transition hover:bg-tint";
-const CHOICE_ICON = "grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-white";
 
 /**
  * Ba cách ghi nhanh trên nền màu của Tổng quan: bấm Nói là bật micro ngay, bấm Chụp hóa đơn thì chọn chụp mới
@@ -58,18 +55,8 @@ export function QuickCapture() {
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
       <input ref={gallery} type="file" accept="image/*" hidden onChange={onFile} />
       {choosing && (
-        <ActionSheet title="Hóa đơn" onClose={() => setChoosing(false)}>
-          <div className="grid gap-2.5">
-            <button type="button" onClick={() => pick(camera)} className={CHOICE}>
-              <span aria-hidden className={CHOICE_ICON}><Camera className="size-5" /></span>
-              <span className="min-w-0"><b className="block text-[16px] text-ink">Chụp ảnh</b><small className="block text-[14px] text-mut">Mở máy ảnh, chụp tờ hóa đơn</small></span>
-            </button>
-            <button type="button" onClick={() => pick(gallery)} className={CHOICE}>
-              <span aria-hidden className={CHOICE_ICON}><ImageUp className="size-5" /></span>
-              <span className="min-w-0"><b className="block text-[16px] text-ink">Chọn từ thư viện ảnh</b><small className="block text-[14px] text-mut">Ảnh hóa đơn đã chụp, hóa đơn điện tử hay ảnh chụp màn hình</small></span>
-            </button>
-          </div>
-        </ActionSheet>
+        <PhotoSourceSheet title="Hóa đơn" cameraHint="Mở máy ảnh, chụp tờ hóa đơn" galleryHint="Ảnh hóa đơn đã chụp, hóa đơn điện tử hay ảnh chụp màn hình"
+          onCamera={() => pick(camera)} onGallery={() => pick(gallery)} onClose={() => setChoosing(false)} />
       )}
       {open?.kind === "voice" && <VoiceSheet onClose={() => setOpen(null)} />}
       {open?.kind === "receipt" && (

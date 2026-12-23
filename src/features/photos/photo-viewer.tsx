@@ -19,16 +19,29 @@ type Props = {
   onClose: () => void;
 };
 
-/** Vuốt quá chừng này (px) mới đổi ảnh, vuốt ngắn hơn thì ảnh bật về chỗ cũ. */
+/** Vuốt quá chừng này (px), hoặc hất nhanh quá FLICK px/giây, mới đổi ảnh; vuốt ngắn hơn thì ảnh bật về chỗ cũ. */
 const SWIPE = 70;
-const slide = {
-  enter: (dir: number) => ({ x: dir * 80, opacity: 0, scale: 0.96 }),
-  center: { x: 0, opacity: 1, scale: 1 },
-  exit: (dir: number) => ({ x: dir * -80, opacity: 0, scale: 0.96 }),
+const FLICK = 500;
+
+/** Ảnh mới đi vào theo trục nào và từ phía nào: dir 1 là từ phải (hoặc từ dưới) vào, ảnh cũ ra phía ngược lại. */
+type Move = { axis: "x" | "y"; dir: number };
+const shift = ({ axis, dir }: Move, sign: number) => {
+  const d = dir * sign * (axis === "x" ? 80 : 140);
+  return axis === "x" ? { x: d, y: 0 } : { x: 0, y: d };
 };
+const slide = {
+  enter: (move: Move) => ({ ...shift(move, 1), opacity: 0, scale: 0.96 }),
+  center: { x: 0, y: 0, opacity: 1, scale: 1 },
+  exit: (move: Move) => ({ ...shift(move, -1), opacity: 0, scale: 0.96 }),
+};
+/** Vuốt đủ xa hoặc đủ nhanh theo một trục thì trả về hướng vuốt (-1 hoặc 1), không thì 0. */
+const swipeOf = (offset: number, velocity: number) =>
+  Math.abs(offset) > SWIPE || (Math.abs(velocity) > FLICK && Math.sign(velocity) === Math.sign(offset)) ? Math.sign(offset) : 0;
 
 /**
- * Xem ảnh lớn toàn màn: vuốt trái phải hoặc phím ← → để qua ảnh khác, hết ảnh của ngày thì sang ngày kế.
+ * Xem ảnh lớn toàn màn, hết ảnh của ngày thì sang ngày kế.
+ * Vuốt trái phải (phím ← →) như xem story: sang trái là ảnh mới hơn. Vuốt lên xuống (phím ↓ ↑) như Locket:
+ * vuốt lên xem ảnh cũ hơn, vuốt xuống xem ảnh mới hơn, đang ở ảnh mới nhất mà vuốt xuống thì đóng.
  * Thanh trên cùng chia vạch theo số ảnh của ngày đang xem.
  */
 export function PhotoViewer({ photos, startId, onClose }: Props) {
@@ -36,7 +49,7 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLParagraphElement>(null);
   const [index, setIndex] = useState(() => Math.max(0, photos.findIndex((p) => p.id === startId)));
-  const [dir, setDir] = useState(1);
+  const [move, setMove] = useState<Move>({ axis: "x", dir: 1 });
   const [asking, setAsking] = useState(false);
   // Bỏ ảnh xong danh sách ngắn lại: giữ vị trí, không vượt quá ảnh cuối.
   const at = Math.min(index, photos.length - 1);
@@ -55,16 +68,26 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
 
   const remove = useAction((id: number) => api.delete(`/photos/${id}`), { done: "Đã bỏ ảnh, giao dịch vẫn giữ", onDone: () => setAsking(false) });
 
-  const go = (step: number) => {
+  /** step 1 là ảnh mới hơn, -1 là ảnh cũ hơn. Trả về false khi hết ảnh theo hướng đó. */
+  const go = (step: number, nextMove: Move = { axis: "x", dir: step }) => {
     const next = at + step;
-    if (next < 0 || next >= photos.length) return;
-    setDir(step);
+    if (next < 0 || next >= photos.length) return false;
+    setMove(nextMove);
     setIndex(next);
     setAsking(false);
+    return true;
   };
-  const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.x < -SWIPE) go(1);
-    else if (info.offset.x > SWIPE) go(-1);
+  const older = () => go(-1, { axis: "y", dir: 1 });
+  const newer = () => go(1, { axis: "y", dir: -1 });
+  const onDragEnd = (_: unknown, { offset, velocity }: PanInfo) => {
+    if (Math.abs(offset.x) >= Math.abs(offset.y)) {
+      const side = swipeOf(offset.x, velocity.x);
+      if (side) go(-side);
+      return;
+    }
+    const up = swipeOf(offset.y, velocity.y);
+    if (up < 0) older();
+    else if (up > 0 && !newer()) ref.current?.close();
   };
 
   if (!photo) return null;
@@ -79,8 +102,10 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
       aria-label={`Ảnh ngày ${formatDayTitle(photo.date, today)}`}
       onClose={onClose}
       onKeyDown={(e) => {
-        if (e.key === "ArrowRight") go(1);
-        if (e.key === "ArrowLeft") go(-1);
+        const act = { ArrowRight: () => go(1), ArrowLeft: () => go(-1), ArrowDown: older, ArrowUp: newer }[e.key];
+        if (!act) return;
+        e.preventDefault();
+        act();
       }}
       className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#0b0e14] text-white backdrop:bg-black/80"
     >
@@ -102,11 +127,11 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
 
         <div className="relative my-4 grid min-h-0 flex-1 place-items-center">
           <button type="button" aria-label="Ảnh trước" disabled={at === 0} onClick={() => go(-1)} className={cn(arrow, "left-2 lg:-left-16")}><ChevronLeft className="size-6" /></button>
-          <AnimatePresence initial={false} custom={dir} mode="popLayout">
-            <motion.figure key={photo.id} custom={dir} variants={slide} initial="enter" animate="center" exit="exit"
+          <AnimatePresence initial={false} custom={move} mode="popLayout">
+            <motion.figure key={photo.id} custom={move} variants={slide} initial="enter" animate="center" exit="exit"
               transition={{ type: "spring", stiffness: 300, damping: 26 }}
-              drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={0.5} onDragEnd={onDragEnd}
-              className="grid size-full cursor-grab touch-pan-y place-items-center active:cursor-grabbing">
+              drag dragDirectionLock dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }} dragElastic={0.5} onDragEnd={onDragEnd}
+              className="grid size-full cursor-grab touch-none place-items-center active:cursor-grabbing">
               <span className="relative block w-fit max-w-full">
                 {/* eslint-disable-next-line @next/next/no-img-element -- ảnh trên Cloudinary đã có bản cỡ vừa */}
                 <img src={photo.large} alt={photo.note || photo.category?.name || "Ảnh"} draggable={false}
