@@ -33,7 +33,8 @@ function layout(map: StoreMap) {
   return { stores, heads, height, leftTop: (height - left) / 2, rightTop: (height - right) / 2 };
 }
 
-const subOf = (node: StoreNode, kind: Kind) => `${detailOf(node, kind)} · ${node.missing ? "" : node.shared ? "Chung · " : "Riêng · "}${countText(node.accounts)}`;
+const subOf = (node: StoreNode, kind: Kind) =>
+  `${detailOf(node, kind)} · ${node.free ? "Còn trống, sẽ tự cấp" : `${node.missing ? "" : node.shared ? "Chung · " : "Riêng · "}${countText(node.accounts)}`}`;
 
 /**
  * Sơ đồ nối mỗi tài khoản tới DB, kho ảnh và các key nó đang dùng.

@@ -8,10 +8,10 @@ import { Tag } from "@/components/ui/tag";
 import type { KeyNode, StoreMap } from "@/lib/types";
 import { AccountModal } from "../account-detail";
 import { countText, detailOf, KINDS, nodesOf, type Kind } from "./kinds";
-import { KEY_STATE, StoreDetail } from "./store-detail";
+import { KEY_STATE, KindTag, StoreDetail } from "./store-detail";
 
 const TEXT: Record<Kind, { list: string; add: string; addTitle: string; detail: string; help: string; empty: string }> = {
-  db: { list: "Danh sách DB", add: "Thêm DB", addTitle: "Thêm DB riêng", detail: "Máy chủ / database", help: "DB 1 là DB chung. Các DB sau là DB riêng của từng tài khoản. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có DB nào." },
+  db: { list: "Danh sách DB", add: "Thêm DB", addTitle: "Thêm DB", detail: "Tài khoản DB @ máy chủ / database", help: "DB 1 là DB chung. Các DB sau là DB riêng; dòng Còn trống là DB trong kho tự cấp, chờ người đăng ký tiếp theo nhận. Bấm một dòng để xem chi tiết.", empty: "Chưa có DB nào." },
   images: { list: "Danh sách kho ảnh", add: "Thêm kho ảnh", addTitle: "Kho ảnh chung", detail: "Cloud name", help: "Mỗi kho ảnh là một tài khoản Cloudinary. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có kho ảnh nào. Bấm Thêm kho ảnh để nhập Cloudinary chung." },
   ai: { list: "Danh sách key", add: "Thêm key", addTitle: "Thêm key chung", detail: "Tên gợi nhớ", help: "Key đánh số theo thứ tự thêm vào. Tài khoản có key riêng chỉ dùng key riêng, còn lại dùng các key chung. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có key nào. Nói để ghi, chụp hóa đơn và trợ lý chưa dùng được. Bấm Thêm key để nhập." },
 };
@@ -62,9 +62,9 @@ export function StoreTable({ map, kind, addForm }: { map: StoreMap; kind: Kind; 
                     </button>
                   </td>
                   <td className={`${TD} max-w-[320px] wrap-anywhere max-sm:hidden`}>{detailOf(node, kind)}</td>
-                  <td className={TD}>{node.missing ? <Tag tone="warn">Chưa cài</Tag> : <Tag tone={node.shared ? "tint" : "good"}>{node.shared ? "Chung" : "Riêng"}</Tag>}</td>
+                  <td className={TD}><KindTag node={node} /></td>
                   {kind === "ai" && <td className={TD}><Tag tone={KEY_STATE[(node as KeyNode).state].tone}>{KEY_STATE[(node as KeyNode).state].text}</Tag></td>}
-                  <td className={`${TD} whitespace-nowrap`}><span className="max-sm:hidden">{countText(node.accounts)}</span><span className="tabular font-semibold sm:hidden">{node.accounts}</span></td>
+                  <td className={`${TD} whitespace-nowrap`}><span className="max-sm:hidden">{node.free ? "Chờ người nhận" : countText(node.accounts)}</span><span className="tabular font-semibold sm:hidden">{node.accounts}</span></td>
                   <td className={`${TD} w-8 pr-0 text-mut`}><ChevronRight aria-hidden className="size-5" /></td>
                 </tr>
               ))}

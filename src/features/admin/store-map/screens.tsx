@@ -9,6 +9,7 @@ import type { AiSettings, StoreMap } from "@/lib/types";
 import { AddKeyForm, ModelPicker } from "../ai-keys-section";
 import { CloudSection } from "../cloud-section";
 import { PendingStores } from "../pending-stores";
+import { PoolAddForm } from "../storage-pool";
 import { StoreDiagram } from "./diagram";
 import { KINDS, type Kind } from "./kinds";
 import { StoreTable } from "./store-table";
@@ -33,11 +34,12 @@ function Stat({ icon: Icon, color, href, label, value, note }: { icon: LucideIco
 function Diagram({ map }: { map: StoreMap }) {
   const waiting = map.accounts.filter((a) => a.pending).length;
   const privateCount = (nodes: { shared: boolean }[]) => `${nodes.filter((n) => !n.shared).length} riêng`;
+  const freeDbs = map.databases.filter((n) => n.free).length;
   return (
     <>
       <div className="grid grid-cols-2 gap-4 *:min-w-0 md:gap-5 lg:grid-cols-4">
         <Stat icon={Users} href="/quan-tri/tai-khoan" label="Người dùng" value={String(map.accounts.length - waiting)} note={waiting ? `${waiting} người gán trước, chưa đăng ký` : "Đã đăng ký"} />
-        <Stat icon={KINDS.db.icon} color={KINDS.db.color} href="/quan-tri/kho-db" label="Kho DB" value={String(map.databases.length)} note={`1 chung, ${privateCount(map.databases)}`} />
+        <Stat icon={KINDS.db.icon} color={KINDS.db.color} href="/quan-tri/kho-db" label="Kho DB" value={String(map.databases.length)} note={`1 chung, ${privateCount(map.databases.filter((n) => !n.free))}${freeDbs ? `, ${freeDbs} còn trống` : ""}`} />
         <Stat icon={KINDS.images.icon} color={KINDS.images.color} href="/quan-tri/kho-anh" label="Kho ảnh" value={String(map.images.filter((n) => !n.missing).length)} note={map.images.some((n) => n.shared && !n.missing) ? `1 chung, ${privateCount(map.images)}` : `Chưa cài kho chung, ${privateCount(map.images)}`} />
         <Stat icon={KINDS.ai.icon} color={KINDS.ai.color} href="/quan-tri/kho-key" label="Key dùng được" value={`${map.keys.filter((k) => k.state === "ready").length}/${map.keys.length}`} note={`${map.keys.filter((k) => k.shared).length} chung, ${privateCount(map.keys)}`} />
       </div>
@@ -68,9 +70,25 @@ function ModelSection() {
 }
 
 const KEY_NOTE = "Key thêm ở đây vào nhóm key chung, dùng cho mọi tài khoản chưa có key riêng. Key riêng của một người thì thêm trong tài khoản của họ.";
-const DB_NOTE = "Người đã đăng ký thì mở một DB ở bảng rồi chuyển người vào, hoặc đổi trong mục Người dùng. Ở đây gán trước cho người chưa đăng ký.";
+const POOL_NOTE = "Bỏ sẵn link các DB trống. Ai đăng ký mà chưa được gán trước sẽ nhận lần lượt một DB trống làm DB riêng; hết DB trống thì dùng DB 1 chung.";
+const DB_NOTE = "Người đã đăng ký thì mở một DB ở bảng rồi chuyển người vào, hoặc đổi trong mục Người dùng. Ở đây gán sẵn DB cho một người chưa đăng ký.";
+function AddDatabase() {
+  return (
+    <div className="grid gap-5">
+      <div>
+        <h3 className="font-semibold">Thêm DB trống vào kho tự cấp</h3>
+        <p className="mt-1 mb-3 text-[14.5px] text-mut">{POOL_NOTE}</p>
+        <PoolAddForm />
+      </div>
+      <div className="border-t border-line pt-4">
+        <p className="mb-3 text-[14.5px] text-mut">{DB_NOTE}</p>
+        <PendingStores />
+      </div>
+    </div>
+  );
+}
 const STORES: Record<Kind, { title: string; subtitle: string; addForm: (map: StoreMap) => ReactNode; below?: ReactNode }> = {
-  db: { title: "Kho DB", subtitle: "Các DB chứa sổ thu chi, đặt tên DB 1, DB 2 theo thứ tự", addForm: () => <><p className="mb-3 text-[14.5px] text-mut">{DB_NOTE}</p><PendingStores /></> },
+  db: { title: "Kho DB", subtitle: "Các DB chứa sổ thu chi, đặt tên DB 1, DB 2 theo thứ tự", addForm: () => <AddDatabase /> },
   ai: {
     title: "Kho key", subtitle: "Các key Gemini cho Nói, Chụp hóa đơn và Trợ lý, đặt tên Key 1, Key 2 theo thứ tự", below: <ModelSection />,
     addForm: (map) => <><p className="mb-3 text-[14.5px] text-mut">{KEY_NOTE}</p><AddKeyForm count={map.keys.length} /></>,

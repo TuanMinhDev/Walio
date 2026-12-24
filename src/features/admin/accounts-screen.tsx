@@ -9,7 +9,6 @@ import type { AccountDto } from "@/lib/types";
 import { AccountModal } from "./account-detail";
 import { accountHandle, PlaceTags } from "./account-tags";
 import { PendingStores } from "./pending-stores";
-import { StoragePool } from "./storage-pool";
 
 function AccountRow({ account, onOpen }: { account: AccountDto; onOpen: () => void }) {
   return (
@@ -63,7 +62,6 @@ export function AccountsScreen() {
         )}
       </section>
       {openId !== null && <AccountModal id={openId} onClose={() => setOpenId(null)} />}
-      <StoragePool />
       <PendingStores />
     </Page>
   );

@@ -1,9 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { sameDatabase } from "@/server/ledger/clients";
-import { addStoragePool, claimPoolDb, listStoragePool, removeStoragePool } from "@/server/modules/accounts/pool";
+import { parseDbUrl } from "@/server/db-config";
+import { clientFor, dropClient, sameDatabase } from "@/server/ledger/clients";
+import { dropDatabase } from "@/server/modules/accounts/database";
+import { addStoragePool, claimPoolDb, listStoragePool, recycleDbIfEmpty, removeStoragePool } from "@/server/modules/accounts/pool";
 import { seal } from "@/server/secrets";
 import { newUser } from "./helpers";
+
+/** Một link DB thật dùng được để thử recycle: cùng máy chủ TiDB test nhưng tên database riêng, cố định để dễ dọn. */
+const RECYCLE_DB = "recycle_test_pool";
+function throwawayUrl() {
+  const c = parseDbUrl(process.env.DATABASE_URL!);
+  return `mysql://${encodeURIComponent(c.user)}:${encodeURIComponent(c.password)}@${c.host}:${c.port}/${RECYCLE_DB}`;
+}
 
 const TEST_PREFIX = "pooltest/";
 async function poolRow(name: string, url: string) {
@@ -13,6 +22,15 @@ async function poolRow(name: string, url: string) {
 const cleanup = () => db.storagePool.deleteMany({ where: { dbLabel: { startsWith: TEST_PREFIX } } });
 beforeAll(cleanup);
 afterAll(cleanup);
+// Dọn database thử recycle, kể cả khi test trước đó lỗi/timeout để nó còn sót lại.
+afterAll(async () => {
+  try {
+    await dropClient(throwawayUrl());
+    await dropDatabase(throwawayUrl());
+  } catch {
+    /* DB thử không tồn tại thì thôi */
+  }
+});
 
 describe("sameDatabase phân biệt cluster theo user", () => {
   it("khác user là khác DB dù cùng host và tên database", () => {
@@ -47,4 +65,35 @@ describe("kho DB cấp tự động", () => {
   it("không bỏ DB chung .env vào kho", async () => {
     await expect(addStoragePool(1, { dbUrl: process.env.DATABASE_URL!, note: "" })).rejects.toThrow("DB chung");
   });
+});
+
+describe("recycle DB cũ sau khi chuyển người", () => {
+  it("còn tài khoản trỏ tới thì giữ nguyên, không xoá", async () => {
+    const url = "mysql://keep.root:p@h:4000/db_keep";
+    const u = await newUser();
+    await db.userStore.create({ data: { userId: u.id, dbUrl: seal(url), dbLabel: `${TEST_PREFIX}keep`, note: "" } });
+    expect(await recycleDbIfEmpty(url)).toBe(false); // host giả cũng không bị đụng vì trả về sớm
+    await db.userStore.deleteMany({ where: { userId: u.id } });
+  });
+
+  it("không bao giờ đụng DB chung .env", async () => {
+    expect(await recycleDbIfEmpty(process.env.DATABASE_URL!)).toBe(false);
+  });
+
+  it("hết người: xoá sạch, dựng lại và trả dòng kho về còn trống", async () => {
+    const url = throwawayUrl();
+    const u = await newUser();
+    const row = await db.storagePool.create({
+      data: { dbUrl: seal(url), dbLabel: `${TEST_PREFIX}recycle`, assignedUserId: u.id, assignedAt: new Date() },
+    });
+    try {
+      expect(await recycleDbIfEmpty(url)).toBe(true);
+      expect((await db.storagePool.findUnique({ where: { id: row.id } }))?.assignedUserId).toBeNull();
+      // DB được dựng lại sạch: có danh mục hệ thống.
+      expect(await clientFor(url).category.count()).toBeGreaterThan(0);
+    } finally {
+      await dropClient(url);
+      await dropDatabase(url);
+    }
+  }, 120_000); // dựng lại toàn bộ migration trên DB thật (TiDB Singapore) nên chậm
 });

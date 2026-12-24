@@ -5,10 +5,10 @@ import { newUser, randomPhone, signUp } from "./helpers";
 import { register } from "@/server/auth/service";
 import { db } from "@/server/db";
 import { parseDbUrl } from "@/server/db-config";
-import { clientFor, dropClient } from "@/server/ledger/clients";
+import { clientFor, dropClient, sameDatabase } from "@/server/ledger/clients";
 import { withLedger } from "@/server/ledger/context";
 import { ledgerFor } from "@/server/ledger/resolve";
-import { seal } from "@/server/secrets";
+import { seal, unseal } from "@/server/secrets";
 import { getAccount, listAccounts, setDatabase, setImages } from "@/server/modules/accounts/service";
 import { addPendingStore, listPendingStores, removePendingStore } from "@/server/modules/accounts/pending";
 import { getBudgetMonth, saveBudgetMonth } from "@/server/modules/budgets/service";
@@ -37,6 +37,13 @@ async function newMember(name = "Kho") {
   return { ...owner, email, username: null, name, timezone: "Asia/Ho_Chi_Minh", currency: "VND" };
 }
 
+/** Dòng kho tự cấp trỏ tới một DB thử (do dọn DB cũ tạo ra): lấy ra rồi xóa, để người đăng ký sau trong test không nhận nhầm DB thử. */
+async function takePoolRows(url: string) {
+  const rows = (await db.storagePool.findMany()).filter((r) => sameDatabase(unseal(r.dbUrl) ?? "", url));
+  await db.storagePool.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+  return rows;
+}
+
 afterEach(() => vi.unstubAllGlobals());
 afterAll(async () => {
   // Giao dịch và khoản nợ chặn xóa danh mục và ví, nên xóa trước rồi mới xóa tài khoản (kho riêng đi theo tài khoản).
@@ -44,6 +51,7 @@ afterAll(async () => {
   await db.transaction.deleteMany({ where: { userId: { in: accounts } } });
   await db.user.deleteMany({ where: { id: { in: accounts } } });
   for (const url of [KHO_A, KHO_B]) {
+    await takePoolRows(url);
     await dropClient(url);
     const { database, ...server } = parseDbUrl(url);
     const conn = await createConnection({ ...server, allowPublicKeyRetrieval: true });
@@ -88,6 +96,7 @@ describe("kho theo tài khoản", () => {
     const balanceBefore = (await listWallets(user.id))[0].balance;
 
     const toA = await setDatabase(admin.id, user.id, { dbUrl: KHO_A, leaveOld: false });
+    expect(toA.recycled).toBe(false);
     expect(toA.moved).toMatchObject({ wallets: 1, categories: 3, transactions: 4, budgets: 1, debts: 1, goals: 1 });
     expect(toA.account.db.label).toContain("_kho");
     expect(toA.account.usage).toMatchObject({ wallets: 1, transactions: 4, debts: 1 });
@@ -117,9 +126,17 @@ describe("kho theo tài khoản", () => {
     expect(await clientFor(KHO_A).transaction.count({ where: { userId: user.id } })).toBe(0);
     expect(await clientFor(KHO_A).savingsGoal.count({ where: { userId: user.id } })).toBe(0);
     expect(await clientFor(KHO_B).transaction.count({ where: { userId: user.id } })).toBe(5);
+    // Kho A không còn ai và không còn dòng nào: đã xóa sạch, dựng lại, trả về kho tự cấp (còn trống).
+    expect(toB.recycled).toBe(true);
+    const freed = await takePoolRows(KHO_A);
+    expect(freed.map((r) => r.assignedUserId)).toEqual([null]);
+    expect(await clientFor(KHO_A).wallet.count()).toBe(0);
+    expect(await clientFor(KHO_A).category.count({ where: { userId: null } })).toBeGreaterThan(0);
 
     const back = await setDatabase(admin.id, user.id, { dbUrl: "", leaveOld: false });
     expect(back.moved).toMatchObject({ wallets: 1, categories: 3, transactions: 5, budgets: 1, debts: 1, goals: 1 });
+    expect(back.recycled).toBe(true);
+    expect(await takePoolRows(KHO_B)).toHaveLength(1);
     expect(back.account.db.label).toBeNull();
     expect((await ledgerFor(user)).storeId).toBeNull();
     expect(await db.userStore.count({ where: { userId: user.id } })).toBe(0);
@@ -136,7 +153,7 @@ describe("kho theo tài khoản", () => {
     // Ngân sách vẫn trỏ đúng danh mục riêng sau ba lần chuyển, tiền chi gồm cả danh mục phụ.
     const budget = await getBudgetMonth(user.id, "2026-12", "2026-12-22");
     expect(budget.items.find((i) => i.name === "Riêng của tôi")).toMatchObject({ limit: 100_000, spent: 100_000 });
-  }, SLOW);
+  }, 2 * SLOW); // hai lần dọn DB cũ, mỗi lần dựng lại cả bảng trên TiDB ở xa
 
   it("tài khoản chỉ có số điện thoại cũng gán được; leaveOld bắt đầu sổ mới, sổ cũ để nguyên", async () => {
     const admin = await newUser("admin");
@@ -169,6 +186,13 @@ describe("kho theo tài khoản", () => {
     const back = await setDatabase(admin.id, guest.id, { dbUrl: "", sameAs: { kind: "user", id: shared.id }, leaveOld: false });
     expect(back.account.db.label).toBeNull();
     expect(await db.wallet.count({ where: { userId: guest.id } })).toBe(1);
+    // Kho B còn Chủ kho nên không dọn.
+    expect(back.recycled).toBe(false);
+    // Chủ kho đi mà bỏ lại sổ cũ (leaveOld): DB không còn ai trỏ tới nhưng còn dữ liệu, vẫn giữ nguyên.
+    const out = await setDatabase(admin.id, owner.id, { dbUrl: "", leaveOld: true });
+    expect(out.recycled).toBe(false);
+    expect(await clientFor(KHO_B).wallet.count({ where: { userId: owner.id } })).toBe(1);
+    expect(await takePoolRows(KHO_B)).toHaveLength(0);
   }, SLOW);
 });
 

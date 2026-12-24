@@ -15,6 +15,7 @@ import { addKey, keyState, keysOf } from "../ai/keys";
 import { checkCloud, sharedCloud } from "../cloudinary/service";
 import { checkDbUrl, ensureDatabase } from "./database";
 import { moveImages } from "./images";
+import { recycleDbIfEmpty } from "./pool";
 import type { SameAs, SetDatabaseInput, SetImagesInput } from "./schema";
 
 const memberSelect = {
@@ -101,11 +102,6 @@ async function saveStore(user: Member, adminId: number, patch: Partial<StoreFiel
   await db.userStore.upsert({ where: { userId: user.id }, create: { userId: user.id, createdById: adminId, ...next }, update: next });
 }
 
-/**
- * Đổi DB chứa sổ của một tài khoản: DB chung sang DB riêng, DB riêng sang DB riêng khác, hoặc về DB chung.
- * Dựng bảng ở DB mới, chép sổ sang, đếm lại đủ mới xóa ở DB cũ, rồi mới ghi lựa chọn mới.
- * Ghi lựa chọn lỗi thì đưa sổ về chỗ cũ. leaveOld: không chép, tài khoản bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.
- */
 /** Kho của một tài khoản hay một dòng gán trước, khi admin chọn "dùng kho có sẵn" thay vì dán link hay khóa. */
 async function storeOf(ref: SameAs): Promise<Pick<UserStore, "dbUrl" | "cloudName" | "cloudKey" | "cloudSecret">> {
   const select = { dbUrl: true, cloudName: true, cloudKey: true, cloudSecret: true } as const;
@@ -116,7 +112,14 @@ async function storeOf(ref: SameAs): Promise<Pick<UserStore, "dbUrl" | "cloudNam
   return row.store ?? { dbUrl: null, cloudName: null, cloudKey: null, cloudSecret: null };
 }
 
-export async function setDatabase(adminId: number, id: number, input: SetDatabaseInput): Promise<{ account: AccountDetail; moved: MoveSummary | null }> {
+/**
+ * Đổi DB chứa sổ của một tài khoản: DB chung sang DB riêng, DB riêng sang DB riêng khác, hoặc về DB chung.
+ * Dựng bảng ở DB mới, chép sổ sang, đếm lại đủ mới xóa ở DB cũ, rồi mới ghi lựa chọn mới.
+ * Ghi lựa chọn lỗi thì đưa sổ về chỗ cũ. leaveOld: không chép, tài khoản bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.
+ * Chuyển xong mà DB riêng cũ không còn ai dùng và không còn dòng dữ liệu nào thì xóa sạch DB đó và trả về kho cấp tự động
+ * (recycled). Dọn lỗi thì chỉ ghi log: sổ đã sang chỗ mới, DB cũ để nguyên.
+ */
+export async function setDatabase(adminId: number, id: number, input: SetDatabaseInput): Promise<{ account: AccountDetail; moved: MoveSummary | null; recycled: boolean }> {
   const user = await member(id);
   // Chọn kho có sẵn: lấy link của nơi đang dùng kho đó. Nơi đó dùng DB chung thì là về DB chung.
   const target = input.sameAs ? storeDbUrl(await storeOf(input.sameAs)) : input.dbUrl || null;
@@ -165,11 +168,30 @@ export async function setDatabase(adminId: number, id: number, input: SetDatabas
     if (source && moved) await moveLedger(user.id, to, source).catch((back) => console.error("Chưa đưa được sổ về chỗ cũ:", back));
     throw error;
   }
+  // Kiểm trước khi đóng kết nối cũ: sổ đã chép đi (không phải leaveOld) và DB cũ không còn dòng nào của ai.
+  const oldEmpty = Boolean(currentUrl && from && moved) && (await ledgerEmpty(from!).catch(() => false));
   if (currentUrl) {
     forgetPrepared(currentUrl);
     await dropClient(currentUrl);
   }
-  return { account: await getAccount(id), moved };
+  let recycled = false;
+  if (currentUrl && oldEmpty) {
+    try {
+      recycled = await recycleDbIfEmpty(currentUrl);
+    } catch (error) {
+      console.error("Chưa dọn được DB cũ sau khi chuyển sổ:", error);
+    }
+  }
+  return { account: await getAccount(id), moved, recycled };
+}
+
+/** DB không còn dòng sổ nào của ai (danh mục hệ thống không tính). Còn thì không được xóa, dù không còn ai trỏ tới. */
+async function ledgerEmpty(client: PrismaClient) {
+  const counts = await Promise.all([
+    client.wallet.count(), client.transaction.count(), client.budget.count(), client.debt.count(), client.debtPayment.count(),
+    client.savingsGoal.count(), client.category.count({ where: { userId: { not: null } } }),
+  ]);
+  return counts.every((n) => n === 0);
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildStoreMap, type StoreMapInput } from "@/server/modules/accounts/store-map";
+import { seal } from "@/server/secrets";
+import { buildStoreMap, dbRef, type StoreMapInput } from "@/server/modules/accounts/store-map";
 
 const key = (id: number, ownerId: number | null, extra: Partial<StoreMapInput["keys"][number]> = {}) =>
   ({ id, label: `Khóa ${id}`, hint: `…k${id}`, useCount: 0, ownerId, isActive: true, status: "ok" as const, cooldownUntil: null, ...extra });
@@ -8,10 +9,10 @@ const base: StoreMapInput = {
   sharedCloud: "anh-chung",
   users: [
     { id: 1, name: "An", email: "an@test.local", username: null, store: null },
-    { id: 2, name: "Bình", email: null, username: "binh", store: { dbUrl: "da-ma-hoa", dbLabel: "may-chu/so_binh", cloudName: "anh-binh" } },
-    { id: 3, name: "Chi", email: "chi@test.local", username: null, store: { dbUrl: null, dbLabel: null, cloudName: "anh-binh" } },
+    { id: 2, name: "Bình", email: null, username: "binh", store: { dbKey: "k-binh", dbLabel: "may-chu/so_binh", cloudName: "anh-binh" } },
+    { id: 3, name: "Chi", email: "chi@test.local", username: null, store: { dbKey: null, dbLabel: null, cloudName: "anh-binh" } },
   ],
-  pending: [{ id: 9, account: "khach@test.local", dbLabel: "may-chu/so_khach", cloudName: null }],
+  pending: [{ id: 9, account: "khach@test.local", dbKey: "k-khach", dbLabel: "may-chu/so_khach", cloudName: null }],
   keys: [key(1, null), key(2, null, { isActive: false }), key(3, 2), key(4, 77)],
 };
 
@@ -64,9 +65,39 @@ describe("sơ đồ kho", () => {
   });
 
   it("chưa cài Cloudinary chung mà ai cũng có kho ảnh riêng thì ô kho chung không hiện", () => {
-    const own = { dbUrl: null, dbLabel: null, cloudName: "anh-rieng" };
+    const own = { dbKey: null, dbLabel: null, cloudName: "anh-rieng" };
     const allPrivate = buildStoreMap({ ...base, sharedCloud: null, users: base.users.map((u) => ({ ...u, store: own })), pending: [] });
     expect(allPrivate.images).toEqual([expect.objectContaining({ name: "Ảnh 1", label: "anh-rieng", shared: false, accounts: 3 })]);
     expect(buildStoreMap({ ...base, users: base.users.map((u) => ({ ...u, store: own })), pending: [] }).images[0]).toMatchObject({ name: "Ảnh 1", label: "anh-chung", accounts: 0 });
+  });
+
+  it("hai cluster cùng máy chủ, cùng tên database, khác tài khoản DB là hai DB; nhãn kèm tài khoản DB", () => {
+    const one = dbRef(seal("mysql://c1.root:mk1@gw.tidb.test:4000/so_thu_chi"), "gw.tidb.test/so_thu_chi");
+    const two = dbRef(seal("mysql://c2.root:mk2@gw.tidb.test:4000/so_thu_chi"), "gw.tidb.test/so_thu_chi");
+    expect(one.dbKey).not.toBe(two.dbKey);
+    expect(dbRef(seal("mysql://c1.root:mat-khau-moi@GW.tidb.test:4000/so_thu_chi"), null).dbKey).toBe(one.dbKey);
+    expect(one.dbLabel).toBe("c1.root@gw.tidb.test/so_thu_chi");
+    expect(JSON.stringify([one, two])).not.toContain("mk1");
+    expect(dbRef(null, null)).toEqual({ dbKey: null, dbLabel: null });
+    expect(dbRef("khong-giai-ma-duoc", "nhan-cu").dbLabel).toBe("nhan-cu");
+
+    const users = [
+      { id: 1, name: "An", email: null, username: "an", store: { ...one, cloudName: null } },
+      { id: 2, name: "Bình", email: null, username: "binh", store: { ...two, cloudName: null } },
+    ];
+    const map = buildStoreMap({ ...base, users, pending: [] });
+    expect(map.databases.map((n) => [n.name, n.accounts])).toEqual([["DB 1", 0], ["DB 2", 1], ["DB 3", 1]]);
+  });
+
+  it("DB còn trống trong kho cấp tự động đứng cuối, chưa ai dùng; DB đã cấp thì không hiện thêm ô", () => {
+    const pool = [
+      { id: 5, dbKey: "k-binh", dbLabel: "may-chu/so_binh", note: "", assignedUserId: 2 },
+      { id: 6, dbKey: "k-trong", dbLabel: "may-chu/so_trong", note: "cluster số 2", assignedUserId: null },
+    ];
+    const map = buildStoreMap({ ...base, pool });
+    expect(map.databases.map((n) => n.name)).toEqual(["DB 1", "DB 2", "DB 3", "DB 4"]);
+    expect(map.databases[3]).toMatchObject({ label: "may-chu/so_trong", free: true, poolId: 6, note: "cluster số 2", accounts: 0, shared: false });
+    expect(map.databases.filter((n) => n.free)).toHaveLength(1);
+    expect(map.accounts.some((a) => a.db === map.databases[3].id)).toBe(false);
   });
 });

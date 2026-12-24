@@ -226,7 +226,8 @@ export type PhotoMonth = { month: string; count: number; spent: number; days: { 
  * Một kho trên sơ đồ quản trị. name: tên theo số thứ tự ("DB 1", "Ảnh 2", "Key 3"); label: tên thật để nhận ra.
  * shared: kho chung; missing: kho chung chưa được cài; accounts: số tài khoản đang dùng.
  */
-export type StoreNode = { id: string; name: string; label: string; shared: boolean; missing?: boolean; accounts: number };
+/** free: DB còn trống trong kho cấp tự động (poolId là dòng trong kho, note là ghi chú của admin), người đăng ký sau sẽ nhận. */
+export type StoreNode = { id: string; name: string; label: string; shared: boolean; missing?: boolean; accounts: number; free?: boolean; poolId?: number; note?: string };
 /** Một khóa AI trên sơ đồ. Khóa chung dùng cho mọi tài khoản chưa có khóa riêng. */
 export type KeyNode = StoreNode & { hint: string; state: AiKeyDto["state"]; useCount: number };
 /** Một tài khoản trên sơ đồ. pending: admin gán trước, người đó chưa đăng ký. db, images là id của kho đang dùng; ai là id các khóa đang dùng. */

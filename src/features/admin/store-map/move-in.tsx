@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import type { ImageMoveSummary, MoveSummary, StoreMap, StoreNode } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { Confirm, FromTo } from "../confirm-step";
-import { currentNode, imagesText, movedText, refOf, subOf, type MoveKind } from "../store-choices";
+import { currentNode, emptiesText, imagesText, movedText, refOf, subOf, type MoveKind } from "../store-choices";
 import { usersOf } from "./kinds";
 
 /**
@@ -24,10 +24,12 @@ export function MoveIn({ map, kind, node }: { map: StoreMap; kind: MoveKind; nod
   const candidates = map.accounts.filter((a) => a.userId !== null && !inside.includes(a));
   const person = candidates.find((a) => String(a.userId) === pick);
   const from = person && currentNode(map, kind, person);
+  // DB riêng cũ chỉ còn mỗi người này: chuyển đi là DB đó trống, app sẽ dọn.
+  const empties = kind === "db" && from && !from.shared && usersOf(map, kind, from.id).length === 1;
   const body = node.shared ? (kind === "db" ? { dbUrl: "" } : { shared: true }) : inside[0] ? { sameAs: refOf(inside[0]) } : null;
-  const move = useAction((payload: object) => api.put<{ moved?: MoveSummary | null; images?: ImageMoveSummary }>(`/admin/accounts/${person!.userId}/${kind === "db" ? "database" : "images"}`, payload), {
+  const move = useAction((payload: object) => api.put<{ moved?: MoveSummary | null; recycled?: boolean; images?: ImageMoveSummary }>(`/admin/accounts/${person!.userId}/${kind === "db" ? "database" : "images"}`, payload), {
     onDone: (r) => {
-      toast(kind === "db" ? movedText(r.moved ?? null) : imagesText(r.images!), "success");
+      toast(kind === "db" ? movedText(r.moved ?? null, r.recycled) : imagesText(r.images!), "success");
       setAsking(false);
       setPick("");
       setLeaveOld(false);
@@ -63,6 +65,7 @@ export function MoveIn({ map, kind, node }: { map: StoreMap; kind: MoveKind; nod
             <>
               <p>Chép sổ của <b>{person.name}</b> sang {node.name}, đếm lại cho khớp rồi mới xóa ở {where(from)}. Lỗi giữa chừng thì sổ vẫn ở chỗ cũ.</p>
               {inside.length > 0 && <p className="rounded-xl bg-tint px-3.5 py-2.5 text-[14.5px] text-strong">{node.name} đang có sổ của {inside.length} người khác. Sổ của mỗi người vẫn tách riêng, không ai thấy sổ của ai.</p>}
+              {empties && !leaveOld && <p className="rounded-xl bg-warn-bg px-3.5 py-2.5 text-[14.5px] text-warn">{emptiesText(from.name)}</p>}
               <p className="text-mut">Nên làm lúc người này không ghi sổ. Ảnh không đổi chỗ.</p>
               <label className="flex items-start gap-3 rounded-xl bg-soft px-3.5 py-3">
                 <input type="checkbox" checked={leaveOld} onChange={(e) => setLeaveOld(e.target.checked)} className="mt-1 size-5 accent-primary" />

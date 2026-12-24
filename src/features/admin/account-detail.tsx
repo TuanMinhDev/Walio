@@ -19,7 +19,7 @@ import { AddKeyForm, KeyRow } from "./ai-keys-section";
 import { CloudFields } from "./cloud-section";
 import { Confirm, FromTo, StepHost } from "./confirm-step";
 import { ImpersonateButton } from "./impersonate-button";
-import { choiceText, imagesText, movedText, othersText, storeChoices, type MoveKind, type StoreChoice } from "./store-choices";
+import { choiceText, emptiesText, imagesText, movedText, othersText, storeChoices, type MoveKind, type StoreChoice } from "./store-choices";
 
 const NEW = "moi";
 const useStoreMap = () => useQuery({ queryKey: ["store-map"], queryFn: () => api.get<StoreMap>("/admin/store-map") });
@@ -47,9 +47,9 @@ function DatabaseSection({ account, map }: { account: AccountDetail; map: StoreM
   const [dbUrl, setDbUrl] = useState("");
   const [asking, setAsking] = useState(false);
   const [leaveOld, setLeaveOld] = useState(false);
-  const move = useAction((body: object) => api.put<{ moved: MoveSummary | null }>(`/admin/accounts/${account.id}/database`, body), {
-    onDone: ({ moved }) => {
-      toast(movedText(moved), "success");
+  const move = useAction((body: object) => api.put<{ moved: MoveSummary | null; recycled: boolean }>(`/admin/accounts/${account.id}/database`, body), {
+    onDone: ({ moved, recycled }) => {
+      toast(movedText(moved, recycled), "success");
       setAsking(false);
       setPick("");
       setDbUrl("");
@@ -110,6 +110,9 @@ function DatabaseSection({ account, map }: { account: AccountDetail; map: StoreM
             <p className="rounded-xl bg-tint px-3.5 py-2.5 text-[14.5px] text-strong">
               {chosen.node.name} đang có sổ của {chosen.others.length} người khác. Sổ của mỗi người vẫn tách riêng, không ai thấy sổ của ai.
             </p>
+          )}
+          {current && !current.node.shared && !current.others.length && !leaveOld && (
+            <p className="rounded-xl bg-warn-bg px-3.5 py-2.5 text-[14.5px] text-warn">{emptiesText(current.node.name)}</p>
           )}
           <p className="text-mut">Nên làm lúc người này không ghi sổ. Ảnh không đổi chỗ, vẫn ở Cloudinary đang dùng.</p>
           <label className="flex items-start gap-3 rounded-xl bg-soft px-3.5 py-3">

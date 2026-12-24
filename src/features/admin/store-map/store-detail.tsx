@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import type { KeyNode, StoreMap, StoreNode } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { StepHost } from "../confirm-step";
+import { CopyLink } from "../storage-pool";
 import { detailOf, usersOf, type Kind } from "./kinds";
 import { MoveIn } from "./move-in";
 
@@ -45,6 +46,38 @@ function KeyActions({ node, onGone }: { node: KeyNode; onGone: () => void }) {
   );
 }
 
+/** Chung, riêng, còn trống (kho tự cấp) hay chưa cài. */
+export function KindTag({ node }: { node: StoreNode }) {
+  if (node.missing) return <Tag tone="warn">Chưa cài</Tag>;
+  if (node.free) return <Tag tone="mut">Còn trống</Tag>;
+  return <Tag tone={node.shared ? "tint" : "good"}>{node.shared ? "Chung" : "Riêng"}</Tag>;
+}
+
+/** DB còn trống trong kho tự cấp: chưa ai dùng, người đăng ký tiếp theo nhận. Copy link để truy vấn, hoặc bỏ khỏi kho (bấm hai lần). */
+function FreeDb({ node, onGone }: { node: StoreNode; onGone: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const remove = useAction(() => api.delete(`/admin/storage-pool/${node.poolId}`), { done: `Đã bỏ ${node.name} khỏi kho`, onDone: onGone });
+  return (
+    <div className="grid gap-3">
+      <p className="rounded-xl bg-soft px-3.5 py-2.5 text-[14.5px]">
+        Chưa ai dùng. Người đăng ký mới mà chưa được gán trước sẽ nhận DB này làm DB riêng; các DB còn trống được cấp lần lượt từ trên xuống.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="flex items-center gap-1 text-[14.5px] text-mut"><CopyLink path={`/admin/storage-pool/${node.poolId}/link`} label={`Copy link ${node.name}`} />Copy link để truy vấn</span>
+        {asking ? (
+          <>
+            <Button size="sm" variant="danger" disabled={remove.pending} onClick={() => remove.run()}>Bỏ hẳn {node.name} khỏi kho</Button>
+            <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>Giữ lại</Button>
+          </>
+        ) : (
+          <Button size="sm" variant="dangerGhost" onClick={() => setAsking(true)}><Trash2 aria-hidden />Bỏ khỏi kho</Button>
+        )}
+      </div>
+      <p className="text-[13.5px] text-mut">Bỏ khỏi kho chỉ xóa link khỏi app, không xóa gì trong DB đó.</p>
+    </div>
+  );
+}
+
 /**
  * Modal chi tiết một kho: tên thật, là chung hay riêng, danh sách tài khoản đang dùng, và (với DB, kho ảnh) chuyển người vào kho.
  * Bấm Xem ở một người thì mở modal người đó thay cho modal kho (onOpenAccount).
@@ -58,11 +91,13 @@ export function StoreDetail({ map, kind, node, onClose, onOpenAccount }: { map: 
           <div>
             <p className="text-[15.5px] font-medium wrap-anywhere">{detailOf(node, kind)}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {node.missing ? <Tag tone="warn">Chưa cài</Tag> : <Tag tone={node.shared ? "tint" : "good"}>{node.shared ? "Chung" : "Riêng"}</Tag>}
+              <KindTag node={node} />
+              {node.note && <Tag tone="mut">{node.note}</Tag>}
               {kind === "ai" && <Tag tone={KEY_STATE[(node as KeyNode).state].tone}>{KEY_STATE[(node as KeyNode).state].text}</Tag>}
               {kind === "ai" && <Tag tone="mut">Đã dùng {(node as KeyNode).useCount} lần</Tag>}
             </div>
           </div>
+          {node.free ? <FreeDb node={node} onGone={onClose} /> : (<>
           <div>
             <h3 className="font-semibold">Đang dùng: {users.length} tài khoản</h3>
             {users.length ? (
@@ -92,6 +127,7 @@ export function StoreDetail({ map, kind, node, onClose, onOpenAccount }: { map: 
           </div>
           {kind === "ai" ? <KeyActions node={node as KeyNode} onGone={onClose} /> : <p className="text-[14.5px] text-mut">{CHANGE[kind][node.shared ? "shared" : "own"]}</p>}
           {kind !== "ai" && !node.missing && <MoveIn map={map} kind={kind} node={node} />}
+          </>)}
         </div>
       </StepHost>
     </ActionSheet>

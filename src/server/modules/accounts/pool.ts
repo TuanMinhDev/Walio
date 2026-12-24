@@ -2,8 +2,9 @@ import type { StoragePoolDto } from "@/lib/types";
 import { db } from "@/server/db";
 import { describeDb } from "@/server/db-config";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
-import { sameDatabase } from "@/server/ledger/clients";
+import { dropClient, sameDatabase } from "@/server/ledger/clients";
 import { seal, unseal } from "@/server/secrets";
+import { dropDatabase } from "./database";
 import { prepareDatabase } from "./pending";
 import type { StoragePoolInput } from "./schema";
 
@@ -76,6 +77,49 @@ export async function revealPoolLink(id: number): Promise<string> {
 export async function revealAccountDbLink(userId: number): Promise<string | null> {
   const store = await db.userStore.findUnique({ where: { userId }, select: { dbUrl: true } });
   return store?.dbUrl ? unseal(store.dbUrl) : null;
+}
+
+/** DB này còn tài khoản (user_store) hoặc dòng gán trước (pending_store) nào trỏ tới không? Link lưu đã mã hóa. */
+async function stillInUse(url: string): Promise<boolean> {
+  const [stores, pendings] = await Promise.all([
+    db.userStore.findMany({ where: { dbUrl: { not: null } }, select: { dbUrl: true } }),
+    db.pendingStore.findMany({ where: { dbUrl: { not: null } }, select: { dbUrl: true } }),
+  ]);
+  return [...stores, ...pendings].some((r) => {
+    const link = r.dbUrl && unseal(r.dbUrl);
+    return link ? sameDatabase(link, url) : false;
+  });
+}
+
+/**
+ * Dọn một DB cũ sau khi đã chuyển người ra khỏi nó. CHỈ chạy khi không còn ai dùng: không user_store,
+ * không pending_store nào trỏ tới (so theo sameDatabase: host + user + database), và không phải DB chung .env.
+ * Khi trống: ngắt kết nối cũ, XOÁ SẠCH schema, dựng lại sạch, rồi trả cluster trống về kho (còn trống).
+ * Trả về true nếu đã recycle; false nếu DB vẫn còn người dùng (giữ nguyên, không đụng gì).
+ * GỌI SAU KHI chuyển kho đã chép + đếm khớp dữ liệu và user_store đã đổi sang DB mới.
+ */
+export async function recycleDbIfEmpty(oldUrl: string): Promise<boolean> {
+  const url = oldUrl.trim();
+  if (!url) return false;
+  // Không bao giờ đụng DB chung trong .env.
+  if (sameDatabase(url, process.env.DATABASE_URL ?? "")) return false;
+  // Còn bất kỳ tài khoản hay dòng gán trước nào trỏ tới thì giữ nguyên.
+  if (await stillInUse(url)) return false;
+
+  // Hết người: ngắt client cũ, xoá sạch schema rồi dựng lại sạch để cấp cho người sau.
+  await dropClient(url);
+  await dropDatabase(url);
+  await prepareDatabase(url);
+
+  // Trả về kho: có sẵn dòng cho DB này thì đặt lại thành còn trống, chưa có thì tạo dòng mới.
+  const rows = await db.storagePool.findMany({ select: { id: true, dbUrl: true } });
+  const existing = rows.find((r) => sameDatabase(unseal(r.dbUrl) || "", url));
+  if (existing) {
+    await db.storagePool.update({ where: { id: existing.id }, data: { assignedUserId: null, assignedAt: null } });
+  } else {
+    await db.storagePool.create({ data: { dbUrl: seal(url), dbLabel: describeDb(url), note: "" } });
+  }
+  return true;
 }
 
 /**

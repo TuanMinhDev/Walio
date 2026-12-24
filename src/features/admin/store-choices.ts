@@ -28,7 +28,8 @@ export const subOf = (node: StoreNode, kind: MoveKind) =>
 /** Các kho người này có thể chuyển sang, theo thứ tự trên sơ đồ. Kho ảnh chung chưa cài thì không có. */
 export function storeChoices(map: StoreMap, kind: MoveKind, userId: number): StoreChoice[] {
   return nodesOf(map, kind)
-    .filter((node) => !node.missing)
+    // DB còn trống trong kho tự cấp để dành cho người đăng ký mới, không chọn làm chỗ chuyển tới.
+    .filter((node) => !node.missing && !node.free)
     .map((node) => {
       const users = usersOf(map, kind, node.id);
       const others = users.filter((u) => u.userId !== userId);
@@ -46,7 +47,11 @@ export const choiceText = (c: StoreChoice) =>
 export const othersText = (c: StoreChoice) =>
   c.others.length ? `Đang có: ${c.others.map((u) => u.name).join(", ")}. Sổ và ảnh của mỗi người vẫn tách riêng.` : "Chưa ai dùng kho này.";
 
-export const movedText = (m: MoveSummary | null) =>
-  m ? `Đã chuyển ${m.wallets} ví, ${m.transactions} giao dịch, ${m.budgets} ngân sách, ${m.categories} danh mục riêng, ${m.debts} khoản nợ.` : "Bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.";
+export const movedText = (m: MoveSummary | null, recycled = false) =>
+  (m ? `Đã chuyển ${m.wallets} ví, ${m.transactions} giao dịch, ${m.budgets} ngân sách, ${m.categories} danh mục riêng, ${m.debts} khoản nợ.` : "Bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.") +
+  (recycled ? " DB cũ không còn ai dùng nên đã được xóa sạch và trả về kho tự cấp." : "");
+/** Chuyển người này đi thì DB riêng cũ không còn ai: báo trước là app sẽ dọn DB đó. */
+export const emptiesText = (name: string) =>
+  `Sau khi chuyển, ${name} không còn ai dùng. Nếu trong đó không còn dữ liệu nào, app xóa sạch ${name} rồi trả về kho tự cấp để người đăng ký sau nhận.`;
 export const imagesText = (r: ImageMoveSummary) =>
   `Đã chép ${r.moved} ảnh sang chỗ mới.${r.leftBehind ? ` ${r.leftBehind} ảnh cũ chưa xóa được ở Cloudinary cũ (không có khóa của nó), bạn tự xóa nếu cần.` : ""}`;
