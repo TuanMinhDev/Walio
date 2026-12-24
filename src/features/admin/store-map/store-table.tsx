@@ -12,7 +12,7 @@ import { KEY_STATE, KindTag, StoreDetail } from "./store-detail";
 
 const TEXT: Record<Kind, { list: string; add: string; addTitle: string; detail: string; help: string; empty: string }> = {
   db: { list: "Danh sách DB", add: "Thêm DB", addTitle: "Thêm DB", detail: "Tài khoản DB @ máy chủ / database", help: "DB 1 là DB chung. Các DB sau là DB riêng; dòng Còn trống là DB trong kho tự cấp, chờ người đăng ký tiếp theo nhận. Bấm một dòng để xem chi tiết.", empty: "Chưa có DB nào." },
-  images: { list: "Danh sách kho ảnh", add: "Thêm kho ảnh", addTitle: "Kho ảnh chung", detail: "Cloud name", help: "Mỗi kho ảnh là một tài khoản Cloudinary. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có kho ảnh nào. Bấm Thêm kho ảnh để nhập Cloudinary chung." },
+  images: { list: "Danh sách kho ảnh", add: "Thêm kho ảnh", addTitle: "Thêm kho ảnh", detail: "Cloud name", help: "Mỗi kho ảnh là một tài khoản Cloudinary. Ảnh 1 là kho chung, bấm vào để sửa khóa. Dòng Chưa ai dùng chờ người đăng ký tiếp theo nhận, hoặc chọn cho ai đó ở mục Người dùng.", empty: "Chưa có kho ảnh nào." },
   ai: { list: "Danh sách key", add: "Thêm key", addTitle: "Thêm key chung", detail: "Tên gợi nhớ", help: "Key đánh số theo thứ tự thêm vào. Tài khoản có key riêng chỉ dùng key riêng, còn lại dùng các key chung. Bấm một dòng để xem ai đang dùng.", empty: "Chưa có key nào. Nói để ghi, chụp hóa đơn và trợ lý chưa dùng được. Bấm Thêm key để nhập." },
 };
 const TH = "px-2 py-2.5 sm:px-3 text-left text-[13px] font-semibold tracking-wide whitespace-nowrap text-mut uppercase first:pl-0";

@@ -4,6 +4,7 @@ import { z, type ZodType } from "zod";
 import type { CurrentUser } from "@/lib/types";
 import { getCurrentUser } from "../auth/session";
 import { withLedger } from "../ledger/context";
+import { assertWritable } from "../ledger/lock";
 import { ledgerFor } from "../ledger/resolve";
 import { AppError, badRequest, forbidden, unauthorized } from "./errors";
 
@@ -79,7 +80,9 @@ function build<U, B, Q>(access: Access, schemas: Schemas<B, Q>, run: (ctx: Conte
       const params = (await args.params) as Record<string, string>;
       const exec = () => run({ req, user: user as U, body: body as B, query: query as Q, params });
       // Người dùng đọc ghi sổ ở kho của mình: kho riêng admin gán, hoặc DB trong .env. Admin không có sổ.
-      const result = access === "user" && user ? await withLedger(await ledgerFor(user), exec) : await exec();
+      const own = access === "user" && user ? await ledgerFor(user) : null;
+      if (own) assertWritable(own, req.method);
+      const result = own ? await withLedger(own, exec) : await exec();
       return result instanceof Response ? result : NextResponse.json(result ?? { ok: true });
     } catch (error) {
       return toResponse(error);

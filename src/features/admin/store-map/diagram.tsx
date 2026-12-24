@@ -34,7 +34,7 @@ function layout(map: StoreMap) {
 }
 
 const subOf = (node: StoreNode, kind: Kind) =>
-  `${detailOf(node, kind)} · ${node.free ? "Còn trống, sẽ tự cấp" : `${node.missing ? "" : node.shared ? "Chung · " : "Riêng · "}${countText(node.accounts)}`}`;
+  `${detailOf(node, kind)} · ${node.free ? (node.poolId ? "Còn trống, sẽ tự cấp" : "Chưa ai dùng, sẽ tự cấp") : `${node.missing ? "" : node.shared ? "Chung · " : "Riêng · "}${countText(node.accounts)}`}`;
 
 /**
  * Sơ đồ nối mỗi tài khoản tới DB, kho ảnh và các key nó đang dùng.

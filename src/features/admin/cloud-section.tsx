@@ -57,3 +57,25 @@ export function CloudSection() {
     </section>
   );
 }
+
+/**
+ * Thêm một kho ảnh riêng (tài khoản Cloudinary) ở trang Kho ảnh: kho mới vào danh sách thành "chưa ai dùng",
+ * rồi chọn cho người dùng ở mục Người dùng. Đây là chỗ duy nhất nhập khóa Cloudinary riêng.
+ */
+export function ImageStoreForm({ onDone }: { onDone?: () => void }) {
+  const empty = { cloudName: "", apiKey: "", apiSecret: "" };
+  const [value, setValue] = useState(empty);
+  const [note, setNote] = useState("");
+  const add = useAction(() => api.post("/admin/image-stores", { ...value, note }), {
+    done: "Đã thêm kho ảnh, giờ chọn được cho người dùng",
+    onDone: () => { setValue(empty); setNote(""); onDone?.(); },
+  });
+  return (
+    <form noValidate data-plain className="grid gap-3" onSubmit={(e) => { e.preventDefault(); add.run(); }}>
+      <p className="text-[14.5px] text-mut">Mỗi kho ảnh là một tài khoản Cloudinary. Lấy khóa ở cloudinary.com, mục Settings, API Keys. App thử khóa trước khi lưu.</p>
+      <CloudFields value={value} onChange={setValue} hasSecret={false} errorOf={add.errorOf} />
+      <Input label="Ghi chú (nếu có)" value={note} maxLength={255} autoComplete="off" placeholder="Ví dụ: Cloudinary của nhà Hà" onChange={(e) => setNote(e.target.value)} error={add.errorOf("note")} />
+      <div><Button type="submit" disabled={!value.cloudName.trim() || !value.apiKey.trim() || !value.apiSecret.trim() || add.pending}>{add.pending ? "Đang kiểm…" : "Kiểm và thêm"}</Button></div>
+    </form>
+  );
+}

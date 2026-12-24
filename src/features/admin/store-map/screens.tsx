@@ -7,8 +7,7 @@ import { Empty, LoadError, Loading } from "@/components/ui/empty";
 import { api } from "@/lib/api";
 import type { AiSettings, StoreMap } from "@/lib/types";
 import { AddKeyForm, ModelPicker } from "../ai-keys-section";
-import { CloudSection } from "../cloud-section";
-import { PendingStores } from "../pending-stores";
+import { ImageStoreForm } from "../cloud-section";
 import { PoolAddForm } from "../storage-pool";
 import { StoreDiagram } from "./diagram";
 import { KINDS, type Kind } from "./kinds";
@@ -70,20 +69,12 @@ function ModelSection() {
 }
 
 const KEY_NOTE = "Key thêm ở đây vào nhóm key chung, dùng cho mọi tài khoản chưa có key riêng. Key riêng của một người thì thêm trong tài khoản của họ.";
-const POOL_NOTE = "Bỏ sẵn link các DB trống. Ai đăng ký mà chưa được gán trước sẽ nhận lần lượt một DB trống làm DB riêng; hết DB trống thì dùng DB 1 chung.";
-const DB_NOTE = "Người đã đăng ký thì mở một DB ở bảng rồi chuyển người vào, hoặc đổi trong mục Người dùng. Ở đây gán sẵn DB cho một người chưa đăng ký.";
+const POOL_NOTE = "DB mới vào danh sách thành dòng Còn trống. Ai đăng ký mà chưa được gán trước sẽ nhận lần lượt một DB còn trống làm DB riêng; muốn dành cho ai thì chọn DB đó ở mục Người dùng.";
 function AddDatabase() {
   return (
-    <div className="grid gap-5">
-      <div>
-        <h3 className="font-semibold">Thêm DB trống vào kho tự cấp</h3>
-        <p className="mt-1 mb-3 text-[14.5px] text-mut">{POOL_NOTE}</p>
-        <PoolAddForm />
-      </div>
-      <div className="border-t border-line pt-4">
-        <p className="mb-3 text-[14.5px] text-mut">{DB_NOTE}</p>
-        <PendingStores />
-      </div>
+    <div className="grid gap-3">
+      <p className="text-[14.5px] text-mut">{POOL_NOTE}</p>
+      <PoolAddForm />
     </div>
   );
 }
@@ -93,7 +84,7 @@ const STORES: Record<Kind, { title: string; subtitle: string; addForm: (map: Sto
     title: "Kho key", subtitle: "Các key Gemini cho Nói, Chụp hóa đơn và Trợ lý, đặt tên Key 1, Key 2 theo thứ tự", below: <ModelSection />,
     addForm: (map) => <><p className="mb-3 text-[14.5px] text-mut">{KEY_NOTE}</p><AddKeyForm count={map.keys.length} /></>,
   },
-  images: { title: "Kho ảnh", subtitle: "Các tài khoản Cloudinary lưu ảnh, đặt tên Ảnh 1, Ảnh 2 theo thứ tự", addForm: () => <CloudSection /> },
+  images: { title: "Kho ảnh", subtitle: "Các tài khoản Cloudinary lưu ảnh, đặt tên Ảnh 1, Ảnh 2 theo thứ tự", addForm: () => <ImageStoreForm /> },
 };
 
 /** Màn của một kho: bảng các kho đã đánh số, nút Thêm ở góc trên phải, bấm một dòng để xem ai đang dùng. */

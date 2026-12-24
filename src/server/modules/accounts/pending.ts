@@ -4,17 +4,15 @@ import { emailSchema, phoneSchema, usernameSchema } from "@/server/auth/schema";
 import { db } from "@/server/db";
 import { describeDb } from "@/server/db-config";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
-import { clientFor, dropClient, sameDatabase } from "@/server/ledger/clients";
-import { applyMigrations } from "@/server/ledger/migrate";
-import { syncSystemCategories } from "@/server/ledger/prepare";
-import { seal } from "@/server/secrets";
-import { checkCloud, cloudSchema } from "../cloudinary/service";
-import { checkDbUrl, ensureDatabase } from "./database";
+import { unseal } from "@/server/secrets";
+import { assignPoolDb } from "./pool";
+import { storeOf } from "./refs";
 import type { PendingStoreInput } from "./schema";
 
 /**
- * Gán trước nơi lưu cho người chưa đăng ký. Khi có người đăng ký đúng email hoặc tên đăng nhập đã gán,
+ * Gán trước nơi lưu cho người chưa đăng ký. Khi có người đăng ký đúng số điện thoại, email hoặc tên đăng nhập đã gán,
  * sổ và ảnh của họ vào thẳng DB riêng, Cloudinary riêng ngay từ đầu, không qua DB chung.
+ * DB và kho ảnh chọn trong danh sách có sẵn; DB còn trống trong kho tự cấp được chọn thì giữ chỗ, không cấp cho người khác.
  */
 const select = { id: true, account: true, dbLabel: true, cloudName: true, note: true, createdAt: true } as const;
 const toDto = (row: { id: number; account: string; dbLabel: string | null; cloudName: string | null; note: string; createdAt: Date }): PendingStoreDto => ({
@@ -34,43 +32,24 @@ function parseAccount(text: string) {
   return result.data;
 }
 
-/** Vào thử DB, tạo database và bảng sẵn, để lúc người đó đăng ký không còn gì phải dựng. */
-export async function prepareDatabase(url: string) {
-  checkDbUrl(url);
-  if (sameDatabase(url, process.env.DATABASE_URL ?? "")) throw badRequest("Đây là DB chung trong .env. Người chưa gán vốn đã dùng DB này.", "dbUrl");
-  await ensureDatabase(url);
-  try {
-    const client = clientFor(url);
-    await applyMigrations(client);
-    await syncSystemCategories(client);
-  } catch (error) {
-    console.error("Gán trước kho riêng:", error);
-    await dropClient(url);
-    throw badRequest("Chưa dựng được kho trong DB này. Kiểm tra link và quyền tạo bảng của tài khoản DB.", "dbUrl");
-  }
-}
-
 export async function addPendingStore(adminId: number, input: PendingStoreInput): Promise<PendingStoreDto> {
   const account = parseAccount(input.account);
-  const taken = await db.user.findFirst({ where: account.includes("@") ? { email: account } : { username: account }, select: { id: true } });
-  if (taken) throw conflict("Người này đã đăng ký rồi. Mở tài khoản của họ trong danh sách để gán.", "account");
-  if (await db.pendingStore.findUnique({ where: { account } })) throw conflict("Đã gán trước cho người này rồi. Xóa dòng cũ nếu muốn gán lại.", "account");
+  const taken = await db.user.findFirst({ where: account.includes("@") ? { email: account } : PHONE_RE.test(account) ? { phone: account } : { username: account }, select: { id: true } });
+  if (taken) throw conflict("Người này đã đăng ký rồi. Mở tài khoản của họ trong danh sách để chuyển kho.", "account");
+  if (await db.pendingStore.findUnique({ where: { account } })) throw conflict("Đã gán trước cho người này rồi. Bỏ dòng cũ nếu muốn gán lại.", "account");
 
-  const wantsCloud = Boolean(input.cloudName || input.apiKey || input.apiSecret);
-  if (!input.dbUrl && !wantsCloud) throw badRequest("Nhập link DB riêng hoặc Cloudinary riêng", "dbUrl");
-  let cloud = {};
-  if (wantsCloud) {
-    const parsed = cloudSchema.safeParse({ cloudName: input.cloudName, apiKey: input.apiKey, apiSecret: input.apiSecret });
-    if (!parsed.success) throw badRequest(parsed.error.issues[0].message, String(parsed.error.issues[0].path[0] ?? "cloudName"));
-    const creds = await checkCloud(parsed.data, null);
-    cloud = { cloudName: creds.cloudName, cloudKey: creds.apiKey, cloudSecret: seal(creds.apiSecret) };
-  }
-  if (input.dbUrl) await prepareDatabase(input.dbUrl);
+  // Kho chọn trong danh sách: lấy link và khóa đã lưu của kho đó. Kho đó là chỗ chung thì coi như không gán.
+  const dbUrl = input.db ? (await storeOf(input.db, "db")).dbUrl : null;
+  const cloud = input.images ? await storeOf(input.images, "images") : null;
+  if (!dbUrl && !cloud?.cloudName) throw badRequest("Chọn một DB riêng hoặc một kho ảnh riêng", "db");
+  const link = dbUrl ? unseal(dbUrl) : null;
+  if (dbUrl && !link) throw badRequest("Không đọc được link của DB này, có thể JWT_SECRET đã đổi.", "db");
 
   const row = await db.pendingStore.create({
     data: {
-      account, note: input.note, createdById: adminId, ...cloud,
-      ...(input.dbUrl ? { dbUrl: seal(input.dbUrl), dbLabel: describeDb(input.dbUrl) } : {}),
+      account, note: input.note, createdById: adminId,
+      ...(dbUrl && link ? { dbUrl, dbLabel: describeDb(link) } : {}),
+      ...(cloud?.cloudName ? { cloudName: cloud.cloudName, cloudKey: cloud.cloudKey, cloudSecret: cloud.cloudSecret } : {}),
     },
     select,
   });
@@ -97,5 +76,7 @@ export async function claimPendingStore(user: { id: number; email: string | null
     db.userStore.create({ data: { userId: user.id, dbUrl, dbLabel, cloudName, cloudKey, cloudSecret, note, createdById } }),
     db.pendingStore.delete({ where: { id: pending.id } }),
   ]);
+  // DB lấy từ kho tự cấp thì giờ đã thuộc về người này.
+  await assignPoolDb(dbUrl, user.id);
   return true;
 }

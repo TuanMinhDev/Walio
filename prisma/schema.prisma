@@ -67,6 +67,8 @@ model User {
   tokenVersion Int       @default(0) @map("token_version")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
+  /// Đang chuyển DB hoặc kho ảnh: tới giờ này thì sổ chỉ xem, không ghi. Null là không khóa.
+  movingUntil  DateTime? @map("moving_until")
 
   wallets       Wallet[]
   categories    Category[]
@@ -125,6 +127,7 @@ model Category {
   type      CategoryType
   icon      String       @default("tag") @db.VarChar(40)
   createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at")
 
   user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
@@ -303,6 +306,7 @@ model DebtPayment {
   walletId    Int?     @map("wallet_id")
   note        String   @default("") @db.VarChar(255)
   createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
   debt   Debt    @relation(fields: [debtId], references: [id], onDelete: Cascade)
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -377,6 +381,21 @@ model StoragePool {
 
   @@index([assignedUserId])
   @@map("storage_pool")
+}
+
+/// Kho ảnh riêng (một tài khoản Cloudinary) admin nhập ở trang Kho ảnh. Chưa ai dùng thì hiện "chưa ai dùng";
+/// chọn kho này cho một người thì khóa được chép sang user_stores (hoặc pending_stores khi gán trước). Không tự cấp cho người mới.
+model ImageStore {
+  id          Int      @id @default(autoincrement())
+  cloudName   String   @unique @map("cloud_name") @db.VarChar(100)
+  cloudKey    String   @map("cloud_key") @db.VarChar(100)
+  /// API secret đã mã hóa.
+  cloudSecret String   @map("cloud_secret") @db.Text
+  note        String   @default("") @db.VarChar(255)
+  createdById Int?     @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("image_stores")
 }
 
 /// Ảnh đại diện người dùng tự tải lên, đã thu nhỏ còn 256 px trên trình duyệt. Nhỏ nên để luôn trong DB, không cần kho ảnh.

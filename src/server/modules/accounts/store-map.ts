@@ -16,8 +16,10 @@ type UserRow = { id: number; name: string; email: string | null; username: strin
 type PendingRow = DbRef & { id: number; account: string; cloudName: string | null };
 /** Một dòng của kho DB cấp tự động. Dòng chưa cấp cho ai hiện thành một DB "còn trống". */
 type PoolRow = { id: number; dbKey: string; dbLabel: string; note: string; assignedUserId: number | null };
+/** Một kho ảnh nhập ở trang Kho ảnh. Chưa ai dùng thì hiện thành kho ảnh "chưa ai dùng". */
+type ImageRow = { id: number; cloudName: string; note: string };
 type KeyRow = Pick<AiKey, "id" | "label" | "hint" | "useCount" | "ownerId" | "isActive" | "status" | "cooldownUntil">;
-export type StoreMapInput = { users: UserRow[]; pending: PendingRow[]; pool?: PoolRow[]; keys: KeyRow[]; sharedDb: string; sharedCloud: string | null };
+export type StoreMapInput = { users: UserRow[]; pending: PendingRow[]; pool?: PoolRow[]; imageStores?: ImageRow[]; keys: KeyRow[]; sharedDb: string; sharedCloud: string | null };
 
 const SHARED_DB = "db:chung";
 const SHARED_IMAGES = "anh:chung";
@@ -29,7 +31,7 @@ const handleOf = (email: string | null, username: string | null) => email ?? (us
  * Kho riêng trùng nhau (cùng dbKey, hoặc cùng cloud name) gộp thành một ô. Kho ảnh chung chưa cài thì không được đánh số,
  * và không ai dùng thì không hiện. DB còn trống trong kho cấp tự động đứng cuối, đánh số tiếp theo.
  */
-export function buildStoreMap({ users, pending, pool = [], keys: keyRows, sharedDb, sharedCloud: cloud }: StoreMapInput): StoreMap {
+export function buildStoreMap({ users, pending, pool = [], imageStores = [], keys: keyRows, sharedDb, sharedCloud: cloud }: StoreMapInput): StoreMap {
   const databases = new Map<string, StoreNode>([[SHARED_DB, { id: SHARED_DB, name: "DB 1", label: sharedDb, shared: true, accounts: 0 }]]);
   const images = new Map<string, StoreNode>([[SHARED_IMAGES, { id: SHARED_IMAGES, name: cloud ? "Ảnh 1" : "Chưa có", label: cloud ?? "Chưa cài Cloudinary chung", shared: true, missing: !cloud, accounts: 0 }]]);
   const userIds = new Set(users.map((u) => u.id));
@@ -60,7 +62,7 @@ export function buildStoreMap({ users, pending, pool = [], keys: keyRows, shared
   }));
   for (const p of pending) {
     accounts.push({
-      id: `cho:${p.id}`, userId: null, name: p.account.includes("@") ? p.account : `@${p.account}`, handle: "Chưa đăng ký", pending: true, ai: keysFor(null),
+      id: `cho:${p.id}`, userId: null, name: p.account.includes("@") || /^[\d+]/.test(p.account) ? p.account : `@${p.account}`, handle: "Chưa đăng ký", pending: true, ai: keysFor(null),
       db: dbOf(p),
       images: attach(images, "anh", "Ảnh", p.cloudName, p.cloudName, SHARED_IMAGES),
     });
@@ -70,6 +72,12 @@ export function buildStoreMap({ users, pending, pool = [], keys: keyRows, shared
     const id = `db:${p.dbKey}`;
     if (p.assignedUserId !== null || databases.has(id)) continue;
     databases.set(id, { id, name: nextName(databases, "DB"), label: p.dbLabel, shared: false, accounts: 0, free: true, poolId: p.id, note: p.note });
+  }
+  // Kho ảnh đã nhập ở trang Kho ảnh mà chưa ai dùng: hiện để chọn cho người dùng. Đang có người dùng thì đã có ô ở trên.
+  for (const s of imageStores) {
+    const id = `anh:${s.cloudName}`;
+    if (images.has(id) || s.cloudName === cloud) continue;
+    images.set(id, { id, name: nextName(images, "Ảnh"), label: s.cloudName, shared: false, accounts: 0, free: true, imageId: s.id, note: s.note });
   }
   // Kho ảnh chung chưa cài mà không ai dùng (mọi người đã có kho riêng) thì bỏ khỏi sơ đồ; còn người dùng thì giữ để admin thấy cần cài.
   const imageNodes = [...images.values()].filter((n) => !(n.missing && n.accounts === 0));
@@ -94,10 +102,11 @@ export function dbRef(sealed: string | null, saved: string | null): DbRef {
 
 /** Sơ đồ kho cho màn quản trị. Không trả về link DB, mật khẩu hay khóa: chỉ tên hiển thị và bốn ký tự cuối của khóa. */
 export async function getStoreMap(): Promise<StoreMap> {
-  const [users, pending, pool, keys, cloud] = await Promise.all([
+  const [users, pending, pool, imageStores, keys, cloud] = await Promise.all([
     db.user.findMany({ where: { role: "user" }, orderBy: { id: "asc" }, select: { id: true, name: true, email: true, username: true, store: { select: { dbUrl: true, dbLabel: true, cloudName: true } } } }),
     db.pendingStore.findMany({ orderBy: { id: "asc" }, select: { id: true, account: true, dbUrl: true, dbLabel: true, cloudName: true } }),
     db.storagePool.findMany({ orderBy: { id: "asc" }, select: { id: true, dbUrl: true, dbLabel: true, note: true, assignedUserId: true } }),
+    db.imageStore.findMany({ orderBy: { id: "asc" }, select: { id: true, cloudName: true, note: true } }),
     db.aiKey.findMany({ orderBy: { id: "asc" }, select: { id: true, label: true, hint: true, useCount: true, ownerId: true, isActive: true, status: true, cooldownUntil: true } }),
     sharedCloud(),
   ]);
@@ -105,6 +114,7 @@ export async function getStoreMap(): Promise<StoreMap> {
     users: users.map(({ store, ...u }) => ({ ...u, store: store && { ...dbRef(store.dbUrl, store.dbLabel), cloudName: store.cloudName } })),
     pending: pending.map(({ dbUrl, dbLabel, ...p }) => ({ ...p, ...dbRef(dbUrl, dbLabel) })),
     pool: pool.map(({ dbUrl, dbLabel, ...p }) => { const ref = dbRef(dbUrl, dbLabel); return { ...p, dbKey: ref.dbKey!, dbLabel: ref.dbLabel! }; }),
+    imageStores,
     keys,
     sharedDb: describeDb(databaseUrl()),
     sharedCloud: cloud?.cloudName ?? null,

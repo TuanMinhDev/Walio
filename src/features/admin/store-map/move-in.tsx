@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import type { ImageMoveSummary, MoveSummary, StoreMap, StoreNode } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { Confirm, FromTo } from "../confirm-step";
-import { currentNode, emptiesText, imagesText, movedText, refOf, subOf, type MoveKind } from "../store-choices";
+import { currentNode, emptiesText, imagesText, movedText, pickRef, subOf, type MoveKind } from "../store-choices";
 import { usersOf } from "./kinds";
 
 /**
@@ -26,7 +26,8 @@ export function MoveIn({ map, kind, node }: { map: StoreMap; kind: MoveKind; nod
   const from = person && currentNode(map, kind, person);
   // DB riêng cũ chỉ còn mỗi người này: chuyển đi là DB đó trống, app sẽ dọn.
   const empties = kind === "db" && from && !from.shared && usersOf(map, kind, from.id).length === 1;
-  const body = node.shared ? (kind === "db" ? { dbUrl: "" } : { shared: true }) : inside[0] ? { sameAs: refOf(inside[0]) } : null;
+  const ref = pickRef(map, kind, node);
+  const body = ref ? { sameAs: ref } : node.shared ? (kind === "db" ? { dbUrl: "" } : { shared: true }) : null;
   const move = useAction((payload: object) => api.put<{ moved?: MoveSummary | null; recycled?: boolean; images?: ImageMoveSummary }>(`/admin/accounts/${person!.userId}/${kind === "db" ? "database" : "images"}`, payload), {
     onDone: (r) => {
       toast(kind === "db" ? movedText(r.moved ?? null, r.recycled) : imagesText(r.images!), "success");

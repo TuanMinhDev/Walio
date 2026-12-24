@@ -4,8 +4,7 @@ import { describeDb } from "@/server/db-config";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
 import { dropClient, sameDatabase } from "@/server/ledger/clients";
 import { seal, unseal } from "@/server/secrets";
-import { dropDatabase } from "./database";
-import { prepareDatabase } from "./pending";
+import { dropDatabase, prepareDatabase } from "./database";
 import type { StoragePoolInput } from "./schema";
 
 /**
@@ -122,13 +121,34 @@ export async function recycleDbIfEmpty(oldUrl: string): Promise<boolean> {
   return true;
 }
 
+/** Link (đã giải mã) các DB đang gán trước cho người chưa đăng ký. */
+async function reservedDbs(): Promise<string[]> {
+  const rows = await db.pendingStore.findMany({ where: { dbUrl: { not: null } }, select: { dbUrl: true } });
+  return rows.map((r) => unseal(r.dbUrl!)).filter((link): link is string => !!link);
+}
+
+/**
+ * Admin chọn một DB còn trống của kho cho ai (chuyển sổ, hoặc người gán trước vừa đăng ký) thì DB đó thuộc về người này,
+ * không tự cấp cho người đăng ký mới nữa. DB không nằm trong kho, hoặc đã cấp rồi, thì không đổi gì.
+ */
+export async function assignPoolDb(sealedUrl: string | null, userId: number) {
+  const link = sealedUrl && unseal(sealedUrl);
+  if (!link) return;
+  const rows = await db.storagePool.findMany({ where: { assignedUserId: null }, select: { id: true, dbUrl: true } });
+  const ids = rows.filter((r) => sameDatabase(unseal(r.dbUrl) ?? "", link)).map((r) => r.id);
+  if (ids.length) await db.storagePool.updateMany({ where: { id: { in: ids }, assignedUserId: null }, data: { assignedUserId: userId, assignedAt: new Date() } });
+}
+
 /**
  * Gọi khi đăng ký nếu không có gán trước: lấy DB trống đầu tiên trong kho làm DB riêng của người mới.
  * Dùng updateMany có điều kiện để hai người đăng ký cùng lúc không nhận trùng một DB.
  */
 export async function claimPoolDb(user: { id: number }): Promise<boolean> {
   for (let attempt = 0; attempt < 5; attempt++) {
-    const free = await db.storagePool.findFirst({ where: { assignedUserId: null }, orderBy: { id: "asc" } });
+    // DB đang được gán trước cho người chưa đăng ký thì giữ chỗ cho họ, không cấp cho người khác.
+    const reserved = await reservedDbs();
+    const rows = await db.storagePool.findMany({ where: { assignedUserId: null }, orderBy: { id: "asc" } });
+    const free = rows.find((r) => { const link = unseal(r.dbUrl); return !link || !reserved.some((x) => sameDatabase(link, x)); });
     if (!free) return false;
     const { count } = await db.storagePool.updateMany({
       where: { id: free.id, assignedUserId: null },

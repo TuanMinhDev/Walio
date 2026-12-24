@@ -3,6 +3,7 @@ import { toDbDate } from "@/lib/dates";
 import { normalizePhone, PHONE_RE } from "@/lib/phone";
 import { db } from "../db";
 import { ledgerFor } from "../ledger/resolve";
+import { claimImageStore } from "../modules/accounts/image-stores";
 import { claimPendingStore } from "../modules/accounts/pending";
 import { claimPoolDb } from "../modules/accounts/pool";
 import { AppError, badRequest, conflict, notFound } from "../http/errors";
@@ -76,9 +77,13 @@ export async function register(input: RegisterInput): Promise<TokenOwner> {
     throw error;
   }
   try {
-    // Ưu tiên nơi admin gán trước theo email/sđt; không có thì lấy một DB trống trong kho cấp tự động làm DB riêng.
+    // Ưu tiên nơi admin gán trước theo email/sđt; không có thì lấy một DB trống và một kho ảnh trống làm nơi lưu riêng.
     const claimed = await claimPendingStore(user);
-    if (!claimed) await claimPoolDb(user);
+    if (!claimed) {
+      // Hai kho độc lập: kho DB lỗi thì vẫn thử nhận kho ảnh.
+      await claimPoolDb(user).catch((error) => console.error("Chưa nhận được DB riêng:", error));
+      await claimImageStore(user);
+    }
   } catch (error) {
     // Chưa nhận được thì tài khoản dùng DB chung, dòng gán trước / DB trong kho còn đó để admin xử lý sau.
     console.error("Chưa nhận được kho riêng:", error);

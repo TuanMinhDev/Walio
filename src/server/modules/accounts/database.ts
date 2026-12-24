@@ -1,6 +1,9 @@
 import { createConnection } from "mariadb";
 import { parseDbUrl } from "@/server/db-config";
 import { badRequest } from "@/server/http/errors";
+import { clientFor, dropClient, sameDatabase } from "@/server/ledger/clients";
+import { applyMigrations } from "@/server/ledger/migrate";
+import { syncSystemCategories } from "@/server/ledger/prepare";
 
 const RESERVED = new Set(["sys", "mysql", "information_schema", "performance_schema", "metrics_schema", "test"]);
 
@@ -47,5 +50,21 @@ export async function ensureDatabase(url: string) {
     if (/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|timeout/i.test(text)) throw badRequest(`Không tới được máy chủ ${server.host}`, "dbUrl");
     if (/certificate|TLS|SSL/i.test(text)) throw badRequest(`Kết nối mã hóa tới ${server.host} không đạt`, "dbUrl");
     throw badRequest(`Không vào được DB: ${text}`, "dbUrl");
+  }
+}
+
+/** Vào thử DB, tạo database và bảng sẵn, để lúc người đó đăng ký không còn gì phải dựng. */
+export async function prepareDatabase(url: string) {
+  checkDbUrl(url);
+  if (sameDatabase(url, process.env.DATABASE_URL ?? "")) throw badRequest("Đây là DB chung trong .env. Người chưa gán vốn đã dùng DB này.", "dbUrl");
+  await ensureDatabase(url);
+  try {
+    const client = clientFor(url);
+    await applyMigrations(client);
+    await syncSystemCategories(client);
+  } catch (error) {
+    console.error("Gán trước kho riêng:", error);
+    await dropClient(url);
+    throw badRequest("Chưa dựng được kho trong DB này. Kiểm tra link và quyền tạo bảng của tài khoản DB.", "dbUrl");
   }
 }

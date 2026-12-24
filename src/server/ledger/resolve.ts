@@ -5,6 +5,7 @@ import { AppError } from "../http/errors";
 import { unseal } from "../secrets";
 import { clientFor } from "./clients";
 import { MAIN_LEDGER, type CloudCreds, type Ledger } from "./context";
+import { isMoving } from "./lock";
 import { prepareLedger } from "./prepare";
 
 type Owner = Pick<CurrentUser, "id" | "email" | "name" | "timezone" | "currency">;
@@ -44,11 +45,12 @@ export async function openStoreDb(url: string, owner: Owner) {
  * thiếu thứ nào thì dùng thứ chung (DB trong .env, Cloudinary chung, khóa chung).
  */
 export async function ledgerFor(owner: Owner): Promise<Ledger> {
-  const row = await db.user.findUnique({ where: { id: owner.id }, select: { store: true, _count: { select: { ownAiKeys: true } } } });
+  const row = await db.user.findUnique({ where: { id: owner.id }, select: { store: true, movingUntil: true, _count: { select: { ownAiKeys: true } } } });
   const keyOwner = row?._count.ownAiKeys ? owner.id : null;
+  const moving = isMoving(row?.movingUntil);
   const store = row?.store;
-  if (!store) return { ...MAIN_LEDGER, keyOwner };
+  if (!store) return { ...MAIN_LEDGER, keyOwner, moving };
   const url = storeDbUrl(store);
   const client = url ? await openStoreDb(url, owner) : db;
-  return { client, storeId: url ? store.id : null, cloud: storeCloud(store), keyOwner };
+  return { client, storeId: url ? store.id : null, cloud: storeCloud(store), keyOwner, moving };
 }

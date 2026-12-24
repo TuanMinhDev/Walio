@@ -7,6 +7,7 @@ import { Tag } from "@/components/ui/tag";
 import { api } from "@/lib/api";
 import type { KeyNode, StoreMap, StoreNode } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
+import { CloudSection } from "../cloud-section";
 import { StepHost } from "../confirm-step";
 import { CopyLink } from "../storage-pool";
 import { detailOf, usersOf, type Kind } from "./kinds";
@@ -20,7 +21,7 @@ export const KEY_STATE = {
 } as const;
 const CHANGE: Record<Exclude<Kind, "ai">, { shared: string; own: string }> = {
   db: { shared: "DB chung lấy từ DATABASE_URL trong .env, đổi ở máy chủ rồi khởi động lại.", own: "Muốn đưa ai ra khỏi DB này, bấm Xem ở người đó rồi chọn DB khác." },
-  images: { shared: "Sửa kho ảnh chung bằng nút Thêm ở bảng.", own: "Muốn đưa ai ra khỏi kho ảnh này, bấm Xem ở người đó rồi chọn kho khác." },
+  images: { shared: "Đây là kho ảnh chung, dùng cho mọi tài khoản chưa có kho riêng. Sửa khóa ngay bên dưới.", own: "Muốn đưa ai ra khỏi kho ảnh này, bấm Xem ở người đó rồi chọn kho khác." },
 };
 
 /** Bật, tắt, thử lại hoặc xóa một key. Xóa phải bấm hai lần. */
@@ -49,21 +50,27 @@ function KeyActions({ node, onGone }: { node: KeyNode; onGone: () => void }) {
 /** Chung, riêng, còn trống (kho tự cấp) hay chưa cài. */
 export function KindTag({ node }: { node: StoreNode }) {
   if (node.missing) return <Tag tone="warn">Chưa cài</Tag>;
-  if (node.free) return <Tag tone="mut">Còn trống</Tag>;
+  if (node.free) return <Tag tone="mut">{node.poolId ? "Còn trống" : "Chưa ai dùng"}</Tag>;
   return <Tag tone={node.shared ? "tint" : "good"}>{node.shared ? "Chung" : "Riêng"}</Tag>;
 }
 
-/** DB còn trống trong kho tự cấp: chưa ai dùng, người đăng ký tiếp theo nhận. Copy link để truy vấn, hoặc bỏ khỏi kho (bấm hai lần). */
-function FreeDb({ node, onGone }: { node: StoreNode; onGone: () => void }) {
+/**
+ * Kho chưa ai dùng. DB còn trống trong kho tự cấp: người đăng ký tiếp theo nhận, copy được link để truy vấn.
+ * Kho ảnh chưa ai dùng: cũng cấp cho người đăng ký tiếp theo. Cả hai bỏ khỏi danh sách được (bấm hai lần).
+ */
+function FreeStore({ node, onGone }: { node: StoreNode; onGone: () => void }) {
   const [asking, setAsking] = useState(false);
-  const remove = useAction(() => api.delete(`/admin/storage-pool/${node.poolId}`), { done: `Đã bỏ ${node.name} khỏi kho`, onDone: onGone });
+  const isDb = Boolean(node.poolId);
+  const remove = useAction(() => api.delete(isDb ? `/admin/storage-pool/${node.poolId}` : `/admin/image-stores/${node.imageId}`), { done: `Đã bỏ ${node.name} khỏi danh sách`, onDone: onGone });
   return (
     <div className="grid gap-3">
       <p className="rounded-xl bg-soft px-3.5 py-2.5 text-[14.5px]">
-        Chưa ai dùng. Người đăng ký mới mà chưa được gán trước sẽ nhận DB này làm DB riêng; các DB còn trống được cấp lần lượt từ trên xuống.
+        {isDb
+          ? "Chưa ai dùng. Người đăng ký mới mà chưa được gán trước sẽ nhận DB này làm DB riêng; các DB còn trống được cấp lần lượt từ trên xuống."
+          : "Chưa ai dùng. Người đăng ký mới mà chưa được gán trước sẽ nhận kho ảnh này; các kho còn trống được cấp lần lượt từ trên xuống. Muốn cho ai dùng ngay thì chuyển họ vào ở dưới."}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1 text-[14.5px] text-mut"><CopyLink path={`/admin/storage-pool/${node.poolId}/link`} label={`Copy link ${node.name}`} />Copy link để truy vấn</span>
+        {isDb && <span className="flex items-center gap-1 text-[14.5px] text-mut"><CopyLink path={`/admin/storage-pool/${node.poolId}/link`} label={`Copy link ${node.name}`} />Copy link để truy vấn</span>}
         {asking ? (
           <>
             <Button size="sm" variant="danger" disabled={remove.pending} onClick={() => remove.run()}>Bỏ hẳn {node.name} khỏi kho</Button>
@@ -73,7 +80,7 @@ function FreeDb({ node, onGone }: { node: StoreNode; onGone: () => void }) {
           <Button size="sm" variant="dangerGhost" onClick={() => setAsking(true)}><Trash2 aria-hidden />Bỏ khỏi kho</Button>
         )}
       </div>
-      <p className="text-[13.5px] text-mut">Bỏ khỏi kho chỉ xóa link khỏi app, không xóa gì trong DB đó.</p>
+      <p className="text-[13.5px] text-mut">{isDb ? "Bỏ khỏi kho chỉ xóa link khỏi app, không xóa gì trong DB đó." : "Bỏ khỏi danh sách chỉ xóa khóa khỏi app, không xóa gì trên Cloudinary."}</p>
     </div>
   );
 }
@@ -97,7 +104,7 @@ export function StoreDetail({ map, kind, node, onClose, onOpenAccount }: { map: 
               {kind === "ai" && <Tag tone="mut">Đã dùng {(node as KeyNode).useCount} lần</Tag>}
             </div>
           </div>
-          {node.free ? <FreeDb node={node} onGone={onClose} /> : (<>
+          {node.free ? <><FreeStore node={node} onGone={onClose} />{kind !== "ai" && <MoveIn map={map} kind={kind} node={node} />}</> : (<>
           <div>
             <h3 className="font-semibold">Đang dùng: {users.length} tài khoản</h3>
             {users.length ? (
@@ -126,6 +133,7 @@ export function StoreDetail({ map, kind, node, onClose, onOpenAccount }: { map: 
             {node.missing && users.length > 0 && <p className="mt-2 rounded-xl bg-warn-bg px-3.5 py-2.5 text-[14.5px] text-warn">Kho ảnh chung chưa cài nên các tài khoản này chưa lưu được ảnh.</p>}
           </div>
           {kind === "ai" ? <KeyActions node={node as KeyNode} onGone={onClose} /> : <p className="text-[14.5px] text-mut">{CHANGE[kind][node.shared ? "shared" : "own"]}</p>}
+          {kind === "images" && node.shared && <CloudSection />}
           {kind !== "ai" && !node.missing && <MoveIn map={map} kind={kind} node={node} />}
           </>)}
         </div>

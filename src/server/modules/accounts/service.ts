@@ -6,6 +6,7 @@ import { describeDb } from "@/server/db-config";
 import { AppError, badRequest, notFound } from "@/server/http/errors";
 import { dropClient, sameDatabase } from "@/server/ledger/clients";
 import type { CloudCreds } from "@/server/ledger/context";
+import { withMoveLock } from "@/server/ledger/lock";
 import { moveLedger } from "@/server/ledger/move";
 import { forgetPrepared } from "@/server/ledger/prepare";
 import { openStoreDb, storeCloud, storeDbUrl } from "@/server/ledger/resolve";
@@ -15,8 +16,9 @@ import { addKey, keyState, keysOf } from "../ai/keys";
 import { checkCloud, sharedCloud } from "../cloudinary/service";
 import { checkDbUrl, ensureDatabase } from "./database";
 import { moveImages } from "./images";
-import { recycleDbIfEmpty } from "./pool";
-import type { SameAs, SetDatabaseInput, SetImagesInput } from "./schema";
+import { assignPoolDb, recycleDbIfEmpty } from "./pool";
+import { storeOf } from "./refs";
+import type { SetDatabaseInput, SetImagesInput } from "./schema";
 
 const memberSelect = {
   id: true, name: true, email: true, username: true, phone: true, birthday: true, gender: true, role: true, timezone: true, currency: true, createdAt: true, store: true,
@@ -102,27 +104,19 @@ async function saveStore(user: Member, adminId: number, patch: Partial<StoreFiel
   await db.userStore.upsert({ where: { userId: user.id }, create: { userId: user.id, createdById: adminId, ...next }, update: next });
 }
 
-/** Kho của một tài khoản hay một dòng gán trước, khi admin chọn "dùng kho có sẵn" thay vì dán link hay khóa. */
-async function storeOf(ref: SameAs): Promise<Pick<UserStore, "dbUrl" | "cloudName" | "cloudKey" | "cloudSecret">> {
-  const select = { dbUrl: true, cloudName: true, cloudKey: true, cloudSecret: true } as const;
-  const row = ref.kind === "user"
-    ? (await db.user.findUnique({ where: { id: ref.id }, select: { role: true, store: { select } } }))
-    : { role: "user", store: await db.pendingStore.findUnique({ where: { id: ref.id }, select }) };
-  if (!row || row.role === "admin") throw notFound("kho");
-  return row.store ?? { dbUrl: null, cloudName: null, cloudKey: null, cloudSecret: null };
-}
-
 /**
  * Đổi DB chứa sổ của một tài khoản: DB chung sang DB riêng, DB riêng sang DB riêng khác, hoặc về DB chung.
- * Dựng bảng ở DB mới, chép sổ sang, đếm lại đủ mới xóa ở DB cũ, rồi mới ghi lựa chọn mới.
- * Ghi lựa chọn lỗi thì đưa sổ về chỗ cũ. leaveOld: không chép, tài khoản bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.
+ * Trong lúc chuyển, người đó chỉ xem được sổ (withMoveLock). Dựng bảng ở DB mới, chép sổ sang, so khớp từng dòng rồi mới
+ * xóa ở DB cũ và ghi lựa chọn mới; lỗi ở đâu thì sổ vẫn ở chỗ cũ (xem moveLedger). leaveOld: không chép, tài khoản bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.
  * Chuyển xong mà DB riêng cũ không còn ai dùng và không còn dòng dữ liệu nào thì xóa sạch DB đó và trả về kho cấp tự động
  * (recycled). Dọn lỗi thì chỉ ghi log: sổ đã sang chỗ mới, DB cũ để nguyên.
  */
-export async function setDatabase(adminId: number, id: number, input: SetDatabaseInput): Promise<{ account: AccountDetail; moved: MoveSummary | null; recycled: boolean }> {
+export const setDatabase = (adminId: number, id: number, input: SetDatabaseInput) => withMoveLock(id, () => moveDatabase(adminId, id, input));
+
+async function moveDatabase(adminId: number, id: number, input: SetDatabaseInput): Promise<{ account: AccountDetail; moved: MoveSummary | null; recycled: boolean }> {
   const user = await member(id);
   // Chọn kho có sẵn: lấy link của nơi đang dùng kho đó. Nơi đó dùng DB chung thì là về DB chung.
-  const target = input.sameAs ? storeDbUrl(await storeOf(input.sameAs)) : input.dbUrl || null;
+  const target = input.sameAs ? storeDbUrl(await storeOf(input.sameAs, "db")) : input.dbUrl || null;
   if (target) {
     checkDbUrl(target);
     if (sameDatabase(target, process.env.DATABASE_URL ?? "")) throw badRequest("Đây là DB chung trong .env. Muốn đưa sổ về DB chung thì bấm Về DB chung.", "dbUrl");
@@ -151,23 +145,20 @@ export async function setDatabase(adminId: number, id: number, input: SetDatabas
     }
   }
 
+  const commit = () => saveStore(user, adminId, { dbUrl: target ? seal(target) : null, dbLabel: target ? describeDb(target) : null });
   let from: PrismaClient | null = null;
   let moved: MoveSummary | null = null;
   if (!input.leaveOld) {
     const source = currentUrl ? await openStoreDb(currentUrl, user) : db;
     from = source;
-    moved = await moveLedger(user.id, source, to);
-  } else if (!(await to.wallet.count({ where: { userId: user.id } }))) {
+    moved = await moveLedger(user.id, source, to, commit);
+  } else {
     // Bắt đầu sổ mới thì có sẵn ví tiền mặt như lúc đăng ký.
-    await to.wallet.create({ data: { userId: user.id, name: "Tiền mặt", type: "cash" } });
+    if (!(await to.wallet.count({ where: { userId: user.id } }))) await to.wallet.create({ data: { userId: user.id, name: "Tiền mặt", type: "cash" } });
+    await commit();
   }
-  try {
-    await saveStore(user, adminId, { dbUrl: target ? seal(target) : null, dbLabel: target ? describeDb(target) : null });
-  } catch (error) {
-    const source = from;
-    if (source && moved) await moveLedger(user.id, to, source).catch((back) => console.error("Chưa đưa được sổ về chỗ cũ:", back));
-    throw error;
-  }
+  // Chọn DB còn trống trong kho tự cấp: DB đó giờ thuộc về người này, không cấp cho người đăng ký mới nữa.
+  if (target) await assignPoolDb(seal(target), user.id);
   // Kiểm trước khi đóng kết nối cũ: sổ đã chép đi (không phải leaveOld) và DB cũ không còn dòng nào của ai.
   const oldEmpty = Boolean(currentUrl && from && moved) && (await ledgerEmpty(from!).catch(() => false));
   if (currentUrl) {
@@ -197,20 +188,23 @@ async function ledgerEmpty(client: PrismaClient) {
 /**
  * Đổi Cloudinary lưu ảnh của một tài khoản: sang Cloudinary riêng, riêng khác, hoặc về Cloudinary chung.
  * Ảnh đang có được chép sang Cloudinary mới rồi mới xóa ở chỗ cũ (xem moveImages). Lỗi thì không đổi gì.
+ * Trong lúc chuyển, người đó chỉ xem được sổ.
  */
-export async function setImages(adminId: number, id: number, input: SetImagesInput): Promise<{ account: AccountDetail; images: ImageMoveSummary }> {
+export const setImages = (adminId: number, id: number, input: SetImagesInput) => withMoveLock(id, () => changeImages(adminId, id, input));
+
+async function changeImages(adminId: number, id: number, input: SetImagesInput): Promise<{ account: AccountDetail; images: ImageMoveSummary }> {
   const user = await member(id);
   const own = user.store ? storeCloud(user.store) : null;
   const shared = await sharedCloud();
   let next: CloudCreds | null = null;
   // Chọn kho có sẵn: dùng đúng Cloudinary (kèm khóa đã lưu) của nơi đang dùng nó. Nơi đó dùng Cloudinary chung thì là về chung.
-  const picked = "sameAs" in input ? await storeOf(input.sameAs) : null;
+  const picked = "sameAs" in input ? await storeOf(input.sameAs, "images") : null;
   if ("shared" in input || (picked && !picked.cloudName)) {
     if (!user.store?.cloudName) throw badRequest("Tài khoản này đang dùng Cloudinary chung rồi");
   } else if (picked) {
     if (picked.cloudName === user.store?.cloudName) throw badRequest("Tài khoản này đang dùng đúng Cloudinary này rồi");
     const creds = storeCloud(picked);
-    if (!creds) throw badRequest("Không đọc được khóa của Cloudinary này, có thể JWT_SECRET đã đổi. Chọn Cloudinary mới và nhập lại khóa.");
+    if (!creds) throw badRequest("Không đọc được khóa của Cloudinary này, có thể JWT_SECRET đã đổi. Thêm lại kho này ở trang Kho ảnh.");
     next = await checkCloud(creds, own);
   } else if ("cloudName" in input) {
     next = await checkCloud(input, own);

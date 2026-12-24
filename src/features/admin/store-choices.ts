@@ -3,8 +3,11 @@ import { nodesOf, targetsOf, usersOf } from "./store-map/kinds";
 
 /** Kho DB hoặc kho ảnh, loại kho mà một người dùng có thể chuyển qua lại. */
 export type MoveKind = "db" | "images";
-/** Nơi đang dùng một kho: máy chủ lấy link và khóa của nơi này, trình duyệt không thấy mật khẩu. */
-export type StoreRef = { kind: "user" | "pending"; id: number };
+/**
+ * Một kho có sẵn, gửi lên máy chủ thay cho link hay khóa: nơi đang dùng kho đó (user, pending), một DB còn trống
+ * trong kho tự cấp (pool), hoặc một kho ảnh chưa ai dùng (image). Máy chủ tự lấy link và khóa, trình duyệt không thấy mật khẩu.
+ */
+export type StoreRef = { kind: "user" | "pending" | "pool" | "image"; id: number };
 
 /** Một lựa chọn trong ô "Chuyển sang": một kho có sẵn trên sơ đồ. body là thứ gửi lên máy chủ khi chọn nó. */
 export type StoreChoice = {
@@ -19,23 +22,36 @@ export type StoreChoice = {
 
 export const refOf = (account: StoreMapAccount): StoreRef =>
   account.userId ? { kind: "user", id: account.userId } : { kind: "pending", id: Number(account.id.split(":")[1]) };
+/** Kho chưa ai dùng: DB còn trống trong kho tự cấp hoặc kho ảnh đã nhập ở trang Kho ảnh. */
+const freeRef = (node: StoreNode): StoreRef | null => (node.poolId ? { kind: "pool", id: node.poolId } : node.imageId ? { kind: "image", id: node.imageId } : null);
+/** Cách chỉ tới một kho trên sơ đồ: null là kho chung; kho riêng thì qua người đang dùng nó, chưa ai dùng thì qua dòng trong kho. */
+export function pickRef(map: StoreMap, kind: MoveKind, node: StoreNode, except?: number): StoreRef | null {
+  if (node.shared) return null;
+  const user = usersOf(map, kind, node.id).find((u) => except === undefined || u.userId !== except);
+  return user ? refOf(user) : freeRef(node);
+}
+/** Chữ ngắn cho kho chưa ai dùng. */
+export const freeText = (node: StoreNode) => (node.poolId ? "còn trống" : "chưa ai dùng");
 
 /** Tên database thôi, bỏ máy chủ dài dòng. DB 2, DB 3 đã khác nhau nên không sợ nhầm. */
 export const shortDb = (label: string) => label.split("/").pop() || label;
 export const subOf = (node: StoreNode, kind: MoveKind) =>
   node.shared ? (kind === "db" ? "DB chung" : `${node.label} (chung)`) : kind === "db" ? shortDb(node.label) : node.label;
 
-/** Các kho người này có thể chuyển sang, theo thứ tự trên sơ đồ. Kho ảnh chung chưa cài thì không có. */
+/**
+ * Các kho người này có thể chuyển sang, theo thứ tự trên sơ đồ: kho chung, kho riêng đang có người, rồi kho chưa ai dùng
+ * (DB còn trống trong kho tự cấp, kho ảnh mới nhập). Kho ảnh chung chưa cài thì không có.
+ */
 export function storeChoices(map: StoreMap, kind: MoveKind, userId: number): StoreChoice[] {
   return nodesOf(map, kind)
-    // DB còn trống trong kho tự cấp để dành cho người đăng ký mới, không chọn làm chỗ chuyển tới.
-    .filter((node) => !node.missing && !node.free)
+    .filter((node) => !node.missing)
     .map((node) => {
       const users = usersOf(map, kind, node.id);
       const others = users.filter((u) => u.userId !== userId);
       const current = users.some((u) => u.userId === userId);
-      const shared = kind === "db" ? { dbUrl: "" } : { shared: true };
-      return { node, sub: subOf(node, kind), others, current, body: node.shared || !others[0] ? shared : { sameAs: refOf(others[0]) } };
+      const ref = pickRef(map, kind, node, userId);
+      const body = ref ? { sameAs: ref } : kind === "db" ? { dbUrl: "" } : { shared: true };
+      return { node, sub: subOf(node, kind), others, current, body };
     });
 }
 
@@ -43,9 +59,11 @@ export function storeChoices(map: StoreMap, kind: MoveKind, userId: number): Sto
 export const currentNode = (map: StoreMap, kind: MoveKind, account: StoreMapAccount) => nodesOf(map, kind).find((n) => n.id === targetsOf(account, kind)[0]);
 
 export const choiceText = (c: StoreChoice) =>
-  `${c.node.name} · ${c.sub}${c.current ? " (đang dùng)" : c.others.length ? ` · ${c.others.length} người` : " · chưa ai dùng"}`;
+  `${c.node.name} · ${c.sub}${c.current ? " (đang dùng)" : c.others.length ? ` · ${c.others.length} người` : ` · ${freeText(c.node)}`}`;
 export const othersText = (c: StoreChoice) =>
-  c.others.length ? `Đang có: ${c.others.map((u) => u.name).join(", ")}. Sổ và ảnh của mỗi người vẫn tách riêng.` : "Chưa ai dùng kho này.";
+  c.others.length ? `Đang có: ${c.others.map((u) => u.name).join(", ")}. Sổ và ảnh của mỗi người vẫn tách riêng.`
+    : c.node.poolId ? "DB còn trống trong kho tự cấp. Chọn cho người này thì DB đó thuộc về họ, không cấp cho người mới nữa."
+    : "Kho ảnh chưa ai dùng. Chọn cho người này thì không cấp cho người mới nữa.";
 
 export const movedText = (m: MoveSummary | null, recycled = false) =>
   (m ? `Đã chuyển ${m.wallets} ví, ${m.transactions} giao dịch, ${m.budgets} ngân sách, ${m.categories} danh mục riêng, ${m.debts} khoản nợ.` : "Bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.") +

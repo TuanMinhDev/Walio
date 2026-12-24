@@ -100,4 +100,21 @@ describe("sơ đồ kho", () => {
     expect(map.databases.filter((n) => n.free)).toHaveLength(1);
     expect(map.accounts.some((a) => a.db === map.databases[3].id)).toBe(false);
   });
+
+  it("kho ảnh trong danh sách mà chưa ai dùng đứng cuối; kho đã có người dùng hay trùng kho chung thì không hiện thêm ô", () => {
+    const imageStores = [
+      { id: 1, cloudName: "anh-binh", note: "" },
+      { id: 2, cloudName: "anh-moi", note: "chị Hà" },
+      { id: 3, cloudName: "anh-chung", note: "" },
+    ];
+    const map = buildStoreMap({ ...base, imageStores });
+    expect(map.images.map((n) => n.name)).toEqual(["Ảnh 1", "Ảnh 2", "Ảnh 3"]);
+    expect(map.images[2]).toMatchObject({ label: "anh-moi", free: true, imageId: 2, note: "chị Hà", accounts: 0, shared: false });
+    expect(map.images.filter((n) => n.free)).toHaveLength(1);
+  });
+
+  it("người gán trước ghi số điện thoại nguyên, tên đăng nhập thì thêm @", () => {
+    const pending = [{ id: 1, account: "0912345678", dbKey: null, dbLabel: null, cloudName: "anh-binh" }, { id: 2, account: "khach", dbKey: null, dbLabel: null, cloudName: "anh-binh" }];
+    expect(buildStoreMap({ ...base, pending }).accounts.filter((a) => a.pending).map((a) => a.name)).toEqual(["0912345678", "@khach"]);
+  });
 });

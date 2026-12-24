@@ -4,13 +4,15 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { newUser, randomPhone, signUp } from "./helpers";
 import { register } from "@/server/auth/service";
 import { db } from "@/server/db";
-import { parseDbUrl } from "@/server/db-config";
+import { describeDb, parseDbUrl } from "@/server/db-config";
 import { clientFor, dropClient, sameDatabase } from "@/server/ledger/clients";
 import { withLedger } from "@/server/ledger/context";
 import { ledgerFor } from "@/server/ledger/resolve";
 import { seal, unseal } from "@/server/secrets";
 import { getAccount, listAccounts, setDatabase, setImages } from "@/server/modules/accounts/service";
+import { addImageStore, removeImageStore } from "@/server/modules/accounts/image-stores";
 import { addPendingStore, listPendingStores, removePendingStore } from "@/server/modules/accounts/pending";
+import type { PendingStoreInput } from "@/server/modules/accounts/schema";
 import { getBudgetMonth, saveBudgetMonth } from "@/server/modules/budgets/service";
 import { createCategory } from "@/server/modules/categories/service";
 import { addDebtPayment, createDebt, listDebts } from "@/server/modules/debts/service";
@@ -273,42 +275,107 @@ describe("chuyển ảnh sang Cloudinary khác", () => {
   });
 });
 
+/** Giả Cloudinary chỉ để kiểm khóa: ping luôn trả ok. */
+const cloudOk = () => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ status: "ok" }), { status: 200, headers: { "Content-Type": "application/json" } })));
+/** Các dòng kho tự cấp và kho ảnh test tạo ra, dọn khi xong để người đăng ký ở file test khác không nhận nhầm. */
+const poolIds: number[] = [];
+const imageIds: number[] = [];
+afterAll(async () => {
+  await db.storagePool.deleteMany({ where: { id: { in: poolIds } } });
+  await db.imageStore.deleteMany({ where: { id: { in: imageIds } } });
+});
+/** Một dòng kho tự cấp trỏ vào DB thử (đã dựng bảng từ các test trên). Tạo xong phải dùng ngay, kẻo người đăng ký sau nhận mất. */
+async function poolRow(url: string) {
+  const row = await db.storagePool.create({ data: { dbUrl: seal(url), dbLabel: describeDb(url) } });
+  poolIds.push(row.id);
+  return row;
+}
+/** Một kho ảnh trong danh sách Kho ảnh. Tên cloud ngẫu nhiên cho khỏi trùng với lần chạy trước. */
+async function imageStore(adminId: number) {
+  cloudOk();
+  const row = await addImageStore(adminId, { cloudName: `kho${randomUUID().slice(0, 8)}`, apiKey: "123", apiSecret: "bi-mat", note: "" });
+  imageIds.push(row.id);
+  return row;
+}
+
+describe("kho chọn sẵn ở trang Kho DB, Kho ảnh", () => {
+  it("thêm kho ảnh: kiểm khóa, không nhận trùng; còn người dùng thì không bỏ được", async () => {
+    const admin = await newUser("admin");
+    const user = await newMember("Kho ảnh");
+    const store = await imageStore(admin.id);
+    await expect(addImageStore(admin.id, { cloudName: store.cloudName, apiKey: "123", apiSecret: "bi-mat", note: "" })).rejects.toThrow("đã có trong danh sách");
+    const { account } = await setImages(admin.id, user.id, { sameAs: { kind: "image", id: store.id } });
+    expect(account).toMatchObject({ images: { name: store.cloudName }, cloudKey: "123" });
+    await expect(removeImageStore(store.id)).rejects.toThrow("đang có người dùng");
+    await setImages(admin.id, user.id, { shared: true });
+    await removeImageStore(store.id);
+    await expect(removeImageStore(store.id)).rejects.toThrow("Không tìm thấy");
+  }, SLOW);
+
+  it("chọn DB còn trống trong kho tự cấp: sổ sang DB đó, dòng trong kho thành của người này; chọn sai loại kho thì từ chối", async () => {
+    const admin = await newUser("admin");
+    const user = await newMember("Nhận DB trống");
+    const row = await poolRow(KHO_B);
+    const { account } = await setDatabase(admin.id, user.id, { dbUrl: "", sameAs: { kind: "pool", id: row.id }, leaveOld: true });
+    expect(account.db.label).toContain("_kho2");
+    expect((await db.storagePool.findUnique({ where: { id: row.id } }))?.assignedUserId).toBe(user.id);
+    await expect(setDatabase(admin.id, user.id, { dbUrl: "", sameAs: { kind: "image", id: 1 }, leaveOld: true })).rejects.toThrow("không phải DB");
+    await expect(setImages(admin.id, user.id, { sameAs: { kind: "pool", id: row.id } })).rejects.toThrow("không phải kho ảnh");
+    await expect(setDatabase(admin.id, user.id, { dbUrl: "", sameAs: { kind: "pool", id: 2_000_000_000 }, leaveOld: true })).rejects.toThrow("Không tìm thấy");
+  }, SLOW);
+});
+
 describe("gán kho trước khi đăng ký", () => {
-  const pending = (over: object = {}) => ({ account: "", dbUrl: "", cloudName: "", apiKey: "", apiSecret: "", note: "", ...over });
+  const pending = (over: Partial<PendingStoreInput> = {}): PendingStoreInput => ({ account: "", db: null, images: null, note: "", ...over });
   const made: string[] = [];
   afterAll(async () => {
     await db.pendingStore.deleteMany({ where: { account: { in: made } } });
   });
   const fresh = (account: string) => (made.push(account), account);
 
-  it("từ chối người đã đăng ký, DB chung, tên sai, dòng không gán gì và gán trùng", async () => {
+  it("từ chối người đã đăng ký, admin, sai loại kho, tên sai, dòng không gán gì và gán trùng", async () => {
     const admin = await newUser("admin");
     const member = await newMember();
-    await expect(addPendingStore(admin.id, pending({ account: member.email, dbUrl: KHO_A }))).rejects.toThrow("đã đăng ký rồi");
+    const sharer = await newMember("Có DB riêng");
+    await db.userStore.create({ data: { userId: sharer.id, dbUrl: seal(KHO_A), dbLabel: describeDb(KHO_A), createdById: admin.id } });
+    const theirs = { kind: "user" as const, id: sharer.id };
+    await expect(addPendingStore(admin.id, pending({ account: member.email, db: theirs }))).rejects.toThrow("đã đăng ký rồi");
     const account = fresh(`${randomUUID()}@test.local`);
-    await expect(addPendingStore(admin.id, pending({ account, dbUrl: process.env.DATABASE_URL! }))).rejects.toThrow("DB chung");
-    await expect(addPendingStore(admin.id, pending({ account, dbUrl: "postgres://x" }))).rejects.toThrow("mysql://");
-    await expect(addPendingStore(admin.id, pending({ account }))).rejects.toThrow("Nhập link DB riêng hoặc Cloudinary riêng");
-    await expect(addPendingStore(admin.id, pending({ account: "Tên Có Dấu", dbUrl: KHO_A }))).rejects.toThrow("Tên đăng nhập chỉ gồm");
-    await expect(addPendingStore(admin.id, pending({ account: "sai@", dbUrl: KHO_A }))).rejects.toThrow("Email chưa đúng");
+    await expect(addPendingStore(admin.id, pending({ account }))).rejects.toThrow("Chọn một DB riêng hoặc một kho ảnh riêng");
+    // Người đang ở DB chung: chọn "giống người này" là không có gì riêng để gán.
+    await expect(addPendingStore(admin.id, pending({ account, db: { kind: "user", id: member.id } }))).rejects.toThrow("Chọn một DB riêng");
+    await expect(addPendingStore(admin.id, pending({ account, db: { kind: "user", id: admin.id } }))).rejects.toThrow("Không tìm thấy");
+    await expect(addPendingStore(admin.id, pending({ account, images: { kind: "pool", id: 1 } }))).rejects.toThrow("không phải kho ảnh");
+    await expect(addPendingStore(admin.id, pending({ account: "Tên Có Dấu", db: theirs }))).rejects.toThrow("Tên đăng nhập chỉ gồm");
+    await expect(addPendingStore(admin.id, pending({ account: "sai@", db: theirs }))).rejects.toThrow("Email chưa đúng");
     expect(await db.pendingStore.count({ where: { account } })).toBe(0);
+    // Chọn DB của một người khác: người gán trước dùng chung DB đó.
+    const row = await addPendingStore(admin.id, pending({ account, db: theirs }));
+    expect(row.dbLabel).toContain("_kho");
+    await expect(addPendingStore(admin.id, pending({ account, db: theirs }))).rejects.toThrow("Đã gán trước");
+    await removePendingStore(row.id);
   }, SLOW);
 
-  it("email gán trước DB riêng: đăng ký xong ví đầu tiên nằm ở DB riêng, dòng gán trước biến mất", async () => {
+  it("email gán trước một DB còn trống: DB đó được giữ chỗ; đăng ký xong ví nằm ở DB đó và DB thành của người này", async () => {
     const admin = await newUser("admin");
     const email = fresh(`${randomUUID()}@test.local`);
+    const spot = await poolRow(KHO_A);
     // Admin gõ chữ hoa, người dùng đăng ký chữ thường vẫn khớp.
-    const row = await addPendingStore(admin.id, pending({ account: email.toUpperCase(), dbUrl: KHO_A, note: "Khách mới" }));
+    const row = await addPendingStore(admin.id, pending({ account: email.toUpperCase(), db: { kind: "pool", id: spot.id }, note: "Khách mới" }));
     expect(row).toMatchObject({ account: email, cloudName: null, note: "Khách mới" });
     expect(row.dbLabel).toContain("_kho");
-    await expect(addPendingStore(admin.id, pending({ account: email, dbUrl: KHO_B }))).rejects.toThrow("Đã gán trước");
     expect((await listPendingStores()).some((p) => p.account === email)).toBe(true);
+
+    // Người khác đăng ký trước: không nhận DB đang giữ chỗ.
+    await newMember("Người khác");
+    expect((await db.storagePool.findUnique({ where: { id: spot.id } }))?.assignedUserId).toBeNull();
 
     const owner = await register(signUp({ name: "Gán trước", email }));
     accounts.push(owner.id);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(0);
     expect(await clientFor(KHO_A).wallet.count({ where: { userId: owner.id } })).toBe(1);
     expect(await db.pendingStore.count({ where: { account: email } })).toBe(0);
+    expect((await db.storagePool.findUnique({ where: { id: spot.id } }))?.assignedUserId).toBe(owner.id);
     const user = { ...owner, email, username: null, name: "Gán trước", timezone: "Asia/Ho_Chi_Minh", currency: "VND" };
     expect((await ledgerFor(user)).storeId).not.toBeNull();
     const account = await getAccount(owner.id);
@@ -316,29 +383,32 @@ describe("gán kho trước khi đăng ký", () => {
     expect(account.db.label).toContain("_kho");
   }, SLOW);
 
-  it("số điện thoại gán trước Cloudinary riêng: sổ ở DB chung, ảnh dùng Cloudinary riêng", async () => {
+  it("số điện thoại gán trước một kho ảnh trong danh sách: sổ ở DB chung, ảnh dùng kho đó", async () => {
     const admin = await newUser("admin");
     const phone = fresh(randomPhone());
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ status: "ok" }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const store = await imageStore(admin.id);
     // Admin gõ số có dấu cách vẫn khớp với số người dùng đăng ký.
-    await addPendingStore(admin.id, pending({ account: `${phone.slice(0, 4)} ${phone.slice(4, 7)} ${phone.slice(7)}`, cloudName: "rieng", apiKey: "123", apiSecret: "bi-mat" }));
+    const row = await addPendingStore(admin.id, pending({ account: `${phone.slice(0, 4)} ${phone.slice(4, 7)} ${phone.slice(7)}`, images: { kind: "image", id: store.id } }));
+    expect(row).toMatchObject({ dbLabel: null, cloudName: store.cloudName });
+    await expect(removeImageStore(store.id)).rejects.toThrow("đang có người dùng");
     const owner = await register(signUp({ name: "Ảnh riêng", phone }));
     accounts.push(owner.id);
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
     const ledger = await ledgerFor({ ...owner, email: null, name: "Ảnh riêng", timezone: "Asia/Ho_Chi_Minh", currency: "VND" });
     expect(ledger.storeId).toBeNull();
-    expect(ledger.cloud).toEqual({ cloudName: "rieng", apiKey: "123", apiSecret: "bi-mat" });
+    expect(ledger.cloud).toEqual({ cloudName: store.cloudName, apiKey: "123", apiSecret: "bi-mat" });
   }, SLOW);
 
-  it("bỏ gán trước thì người đó đăng ký vào DB chung; người không được gán không bị ảnh hưởng", async () => {
+  it("bỏ gán trước thì DB giữ chỗ trở lại còn trống, người đó đăng ký như người mới", async () => {
     const admin = await newUser("admin");
     const email = fresh(`${randomUUID()}@test.local`);
-    const row = await addPendingStore(admin.id, pending({ account: email, dbUrl: KHO_A }));
+    const spot = await poolRow(KHO_B);
+    const row = await addPendingStore(admin.id, pending({ account: email, db: { kind: "pool", id: spot.id } }));
     await removePendingStore(row.id);
     await expect(removePendingStore(row.id)).rejects.toThrow("Không tìm thấy");
-    const owner = await register(signUp({ name: "Chung", email }));
+    const owner = await register(signUp({ name: "Như người mới", email }));
     accounts.push(owner.id);
-    expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
-    expect(await db.userStore.count({ where: { userId: owner.id } })).toBe(0);
+    expect((await db.storagePool.findUnique({ where: { id: spot.id } }))?.assignedUserId).toBe(owner.id);
+    expect(await clientFor(KHO_B).wallet.count({ where: { userId: owner.id } })).toBe(1);
   }, SLOW);
 });

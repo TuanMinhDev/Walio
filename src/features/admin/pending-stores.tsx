@@ -1,74 +1,151 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
-import { Trash2, UserPlus } from "lucide-react";
+import { Database, Images, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
-import { SectionHead } from "@/components/page";
+import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/field";
 import { Tag } from "@/components/ui/tag";
 import { api } from "@/lib/api";
-import type { PendingStoreDto } from "@/lib/types";
+import type { PendingStoreDto, StoreMap, StoreMapAccount, StoreNode } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
-import { CloudFields } from "./cloud-section";
+import { freeText, pickRef, subOf, type MoveKind } from "./store-choices";
+import { nodesOf, usersOf } from "./store-map/kinds";
 
-const NO_CLOUD = { cloudName: "", apiKey: "", apiSecret: "" };
+/** Dòng trong ô chọn: tên kho, tên database hay cloud name, rồi số người đang dùng hoặc còn trống. */
+const optionText = (map: StoreMap, kind: MoveKind, node: StoreNode) => {
+  const users = usersOf(map, kind, node.id).length;
+  return `${node.name} · ${subOf(node, kind)}${users ? ` · ${users} người` : node.shared ? "" : ` · ${freeText(node)}`}`;
+};
 
-function PendingRow({ item }: { item: PendingStoreDto }) {
-  const remove = useAction(() => api.delete(`/admin/pending-stores/${item.id}`), { done: "Đã bỏ gán trước" });
+/** Dòng nhắc dưới ô chọn: ai đang dùng kho này, hay kho này sẽ được giữ chỗ cho người gán trước. */
+function hintOf(map: StoreMap, kind: MoveKind, node: StoreNode | undefined) {
+  // Đã gán trước thì lúc đăng ký không tự cấp thêm: chọn chung là người này ở chỗ chung.
+  if (!node || node.shared) return kind === "db" ? "Dùng DB chung, không tự cấp DB riêng cho người này." : "Dùng kho ảnh chung, không tự cấp kho ảnh riêng cho người này.";
+  const users = usersOf(map, kind, node.id);
+  if (users.length) return `Đang có: ${users.map((u) => u.name).join(", ")}. Sổ và ảnh của mỗi người vẫn tách riêng.`;
+  return `${node.poolId ? "DB còn trống" : "Kho ảnh chưa ai dùng"}: giữ chỗ cho người này, không cấp cho người đăng ký khác nữa.`;
+}
+
+function StoreSelect({ map, kind, value, onChange, error }: { map: StoreMap; kind: MoveKind; value: string; onChange: (v: string) => void; error?: string }) {
+  const nodes = nodesOf(map, kind).filter((n) => !n.missing);
   return (
-    <li className="flex items-center gap-3 py-3">
-      <div className="grid min-w-0 flex-1 gap-1.5">
-        <div className="min-w-0">
-          <b className="block truncate">{item.account.includes("@") ? item.account : `@${item.account}`}</b>
-          <small className="block truncate text-[13.5px] text-mut">Chưa đăng ký{item.note && ` · ${item.note}`}</small>
-        </div>
-        <div className="flex min-w-0 flex-wrap gap-1.5">
-          {/* Tên máy chủ DB dài: cắt bớt trên điện thoại thay vì tràn sang nút xóa. */}
-          {item.dbLabel ? <span title={item.dbLabel} className="max-w-full truncate rounded-lg bg-tint px-2.5 py-1 text-[13.5px] leading-tight font-semibold text-strong">DB riêng · {item.dbLabel}</span> : <Tag tone="mut">DB chung</Tag>}
-          {item.cloudName ? <Tag tone="tint">Ảnh · {item.cloudName}</Tag> : <Tag tone="mut">Ảnh chung</Tag>}
-        </div>
-      </div>
-      <button type="button" aria-label={`Bỏ gán trước cho ${item.account}`} disabled={remove.pending} onClick={() => remove.run()}
-        className="grid size-11 shrink-0 place-items-center rounded-xl text-mut transition-colors hover:bg-danger-bg hover:text-danger disabled:opacity-50">
-        <Trash2 aria-hidden className="size-[18px]" />
-      </button>
-    </li>
+    <Select label={kind === "db" ? "DB" : "Kho ảnh"} value={value} onChange={(e) => onChange(e.target.value)} error={error}
+      hint={hintOf(map, kind, nodes.find((n) => n.id === value))}>
+      {!nodes.some((n) => n.shared) && <option value="">{kind === "db" ? "DB chung" : "Ảnh chung (chưa cài)"}</option>}
+      {nodes.map((n) => <option key={n.id} value={n.id}>{optionText(map, kind, n)}</option>)}
+    </Select>
   );
 }
 
-/** Gán trước DB riêng, Cloudinary riêng cho người chưa đăng ký: họ đăng ký xong là dùng luôn chỗ riêng. */
-export function PendingStores() {
-  const pending = useQuery({ queryKey: ["pending-stores"], queryFn: () => api.get<PendingStoreDto[]>("/admin/pending-stores") });
+const sharedId = (map: StoreMap, kind: MoveKind) => nodesOf(map, kind).find((n) => n.shared && !n.missing)?.id ?? "";
+
+/**
+ * Gán trước cho người chưa đăng ký: chỉ chọn DB và kho ảnh có sẵn ở trang Kho DB, Kho ảnh, không dán link hay nhập khóa.
+ * Họ đăng ký đúng số điện thoại hay email này là vào thẳng kho đã chọn.
+ */
+export function PendingDialog({ map, onClose }: { map: StoreMap; onClose: () => void }) {
   const [account, setAccount] = useState("");
-  const [dbUrl, setDbUrl] = useState("");
-  const [cloud, setCloud] = useState(NO_CLOUD);
+  const [db, setDb] = useState(() => sharedId(map, "db"));
+  const [images, setImages] = useState(() => sharedId(map, "images"));
   const [note, setNote] = useState("");
-  const add = useAction(() => api.post("/admin/pending-stores", { account, dbUrl, ...cloud, note }), {
-    done: "Đã gán trước",
-    onDone: () => { setAccount(""); setDbUrl(""); setCloud(NO_CLOUD); setNote(""); },
-  });
-  const hasPlace = Boolean(dbUrl.trim() || cloud.cloudName.trim());
+  const refFor = (kind: MoveKind, id: string) => {
+    const node = nodesOf(map, kind).find((n) => n.id === id);
+    return node ? pickRef(map, kind, node) : null;
+  };
+  const dbRef = refFor("db", db);
+  const imagesRef = refFor("images", images);
+  const add = useAction(() => api.post("/admin/pending-stores", { account, db: dbRef, images: imagesRef, note }), { done: "Đã gán trước", onDone: onClose });
+  const hasPlace = Boolean(dbRef || imagesRef);
   return (
-    <section>
-      <SectionHead title={<span className="flex items-center gap-2"><UserPlus aria-hidden className="size-5 text-primary" />Gán trước cho người chưa đăng ký</span>}>
-        {pending.data && pending.data.length > 0 && <Tag tone="tint">{pending.data.length} đang chờ</Tag>}
-      </SectionHead>
-      <p className="mt-1 text-[14.5px] text-mut">
-        Nhập email hoặc tên đăng nhập người đó sẽ dùng. Khi họ đăng ký đúng tên này, sổ và ảnh vào thẳng chỗ riêng; ai chưa được gán thì dùng DB chung và Cloudinary chung.
-      </p>
-      {pending.data && pending.data.length > 0 && <ul className="mt-2 divide-y divide-line">{pending.data.map((p) => <PendingRow key={p.id} item={p} />)}</ul>}
-      <form noValidate data-plain className="mt-3.5 grid gap-3" onSubmit={(e) => { e.preventDefault(); add.run(); }}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input label="Số điện thoại hoặc email" value={account} spellCheck={false} autoComplete="off" autoCapitalize="none" placeholder="0912345678 hoặc ten@email.com"
-            onChange={(e) => setAccount(e.target.value)} error={add.errorOf("account")} />
-          <Input label="Ghi chú (nếu có)" value={note} maxLength={255} autoComplete="off" onChange={(e) => setNote(e.target.value)} error={add.errorOf("note")} />
-        </div>
-        <Input label="Link DB riêng" value={dbUrl} spellCheck={false} autoComplete="off" placeholder="mysql://tên:mật-khẩu@máy-chủ:4000/so_thu_chi"
-          onChange={(e) => setDbUrl(e.target.value)} error={add.errorOf("dbUrl")} hint="Để trống nếu chỉ gán Cloudinary riêng. App vào thử DB và dựng bảng sẵn." />
-        <CloudFields value={cloud} onChange={setCloud} hasSecret={false} errorOf={add.errorOf} />
-        <p className="text-[14px] text-mut">Ba ô Cloudinary để trống cả ba nếu người này dùng Cloudinary chung.</p>
-        <div><Button type="submit" disabled={!account.trim() || !hasPlace || add.pending}>{add.pending ? "Đang kiểm" : "Kiểm và gán trước"}</Button></div>
+    <ActionSheet title="Gán trước cho người chưa đăng ký" onClose={onClose}
+      footer={<Button type="submit" form="pending-form" className="w-full" disabled={!account.trim() || !hasPlace || add.pending}>{add.pending ? "Đang gán" : "Gán trước"}</Button>}>
+      <form id="pending-form" noValidate data-plain className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); if (hasPlace) add.run(); }}>
+        <p className="text-[14.5px] text-mut">Người đó đăng ký đúng số điện thoại hoặc email này thì sổ và ảnh vào thẳng kho đã chọn.</p>
+        <Input label="Số điện thoại hoặc email" value={account} spellCheck={false} autoComplete="off" autoCapitalize="none" placeholder="0912345678 hoặc ten@email.com"
+          onChange={(e) => setAccount(e.target.value)} error={add.errorOf("account")} />
+        <StoreSelect map={map} kind="db" value={db} onChange={setDb} error={add.errorOf("db")} />
+        <StoreSelect map={map} kind="images" value={images} onChange={setImages} error={add.errorOf("images")} />
+        {!hasPlace && <p className="text-[14px] text-mut">Chọn ít nhất một DB riêng hoặc một kho ảnh riêng thì mới gán trước được.</p>}
+        <Input label="Ghi chú (nếu có)" value={note} maxLength={255} autoComplete="off" placeholder="Ví dụ: chị Hà giới thiệu" onChange={(e) => setNote(e.target.value)} error={add.errorOf("note")} />
+        <p className="text-[14px] text-mut">
+          Cần kho mới? Thêm ở{" "}
+          <Link href="/quan-tri/kho-db" className="font-semibold text-primary hover:underline">Kho DB</Link> hoặc{" "}
+          <Link href="/quan-tri/kho-anh" className="font-semibold text-primary hover:underline">Kho ảnh</Link> rồi quay lại chọn.
+        </p>
       </form>
-    </section>
+    </ActionSheet>
+  );
+}
+
+/** Tên kho trên sơ đồ mà người gán trước sẽ vào, ví dụ DB 4. */
+export const nodeName = (map: StoreMap | undefined, kind: MoveKind, account: StoreMapAccount | undefined) =>
+  map && account ? nodesOf(map, kind).find((n) => n.id === account[kind]) : undefined;
+
+/** Nhãn kho của một người gán trước: DB riêng · DB 4, Ảnh · Ảnh 3, kèm Chờ đăng ký. */
+export function PendingTags({ item, map }: { item: PendingStoreDto; map?: StoreMap }) {
+  const spot = map?.accounts.find((a) => a.id === `cho:${item.id}`);
+  const db = nodeName(map, "db", spot);
+  const images = nodeName(map, "images", spot);
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {item.dbLabel ? <Tag tone="tint">DB riêng · {db?.name ?? item.dbLabel.split("/").pop()}</Tag> : <Tag tone="mut">DB chung</Tag>}
+      {item.cloudName ? <Tag tone="tint">Ảnh · {images?.name ?? item.cloudName}</Tag> : <Tag tone="mut">Ảnh chung</Tag>}
+      <Tag tone="warn">Chờ đăng ký</Tag>
+    </div>
+  );
+}
+
+/** Email và số điện thoại ghi nguyên, tên đăng nhập thì thêm @ phía trước. */
+export const pendingName = (item: Pick<PendingStoreDto, "account">) => (item.account.includes("@") || /^[\d+]/.test(item.account) ? item.account : `@${item.account}`);
+
+/** Bấm một người gán trước: xem kho đã giữ cho họ, bỏ gán trước thì hỏi lại một lần. */
+export function PendingDetail({ item, map, onClose }: { item: PendingStoreDto; map?: StoreMap; onClose: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const remove = useAction(() => api.delete(`/admin/pending-stores/${item.id}`), { done: "Đã bỏ gán trước", onDone: onClose });
+  const spot = map?.accounts.find((a) => a.id === `cho:${item.id}`);
+  const db = nodeName(map, "db", spot);
+  const images = nodeName(map, "images", spot);
+  return (
+    <ActionSheet title={pendingName(item)} onClose={onClose}>
+      <div className="grid gap-4">
+        <PendingTags item={item} map={map} />
+        <p className="text-[14.5px] text-mut">Chưa đăng ký{item.note && ` · ${item.note}`}. Đăng ký đúng {item.account.includes("@") ? "email" : "số điện thoại"} này là vào thẳng các kho dưới đây.</p>
+        <ul className="grid gap-2.5">
+          <li className="flex items-center gap-3 rounded-2xl bg-soft px-3.5 py-3">
+            <Database aria-hidden className="size-5 shrink-0 text-primary" />
+            <div className="min-w-0"><b className="block">{db?.name ?? "DB chung"}</b><small className="block truncate text-[13.5px] text-mut">{item.dbLabel ?? "Dùng chung với mọi người"}</small></div>
+          </li>
+          <li className="flex items-center gap-3 rounded-2xl bg-soft px-3.5 py-3">
+            <Images aria-hidden className="size-5 shrink-0 text-primary" />
+            <div className="min-w-0"><b className="block">{images?.name ?? "Ảnh chung"}</b><small className="block truncate text-[13.5px] text-mut">{item.cloudName ?? "Dùng kho ảnh chung"}</small></div>
+          </li>
+        </ul>
+        {asking ? (
+          <div className="grid gap-3 rounded-2xl bg-danger-bg p-4">
+            <p className="text-[14.5px]">
+              Bỏ gán trước cho {pendingName(item)}? Người này đăng ký sau sẽ được cấp như người mới. Các kho vẫn giữ nguyên;
+              DB hay kho ảnh đang giữ chỗ cho người này thì trở lại còn trống cho người đăng ký khác.
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <Button variant="danger" disabled={remove.pending} onClick={() => remove.run()}>{remove.pending ? "Đang bỏ" : "Bỏ gán trước"}</Button>
+              <Button variant="ghost" disabled={remove.pending} onClick={() => setAsking(false)}>Thôi</Button>
+            </div>
+          </div>
+        ) : (
+          <div><Button variant="dangerGhost" onClick={() => setAsking(true)}>Bỏ gán trước</Button></div>
+        )}
+      </div>
+    </ActionSheet>
+  );
+}
+
+/** Nút Gán trước ở đầu danh sách Người dùng, kèm số người đang chờ đăng ký. */
+export function PendingButton({ count, disabled, onClick }: { count: number; disabled: boolean; onClick: () => void }) {
+  return (
+    <Button size="sm" disabled={disabled} onClick={onClick} className="shrink-0">
+      <UserPlus aria-hidden />Gán trước
+      {count > 0 && <span className="grid min-w-6 place-items-center rounded-full bg-white/25 px-1.5 text-[13px]">{count}</span>}
+    </Button>
   );
 }
