@@ -23,7 +23,7 @@ export function fallbackCategory(categories: CategoryDto[], type: SmartDraft["ty
 
 export function saveDrafts(source: "voice" | "ocr", drafts: SmartDraft[], image?: { blob: Blob; keep: boolean }) {
   const form = new FormData();
-  const transactions = drafts.map(({ type, amount, note, categoryId, walletId, date }) => ({ type, amount, note, categoryId, walletId, date }));
+  const transactions = drafts.map(({ type, amount, note, categoryId, walletId, date, icon }) => ({ type, amount, note, categoryId, walletId, date, icon }));
   form.set("data", JSON.stringify({ source, keepImage: image?.keep ?? false, transactions }));
   if (image?.keep) form.set("image", image.blob, "hoa-don.jpg");
   return api.upload<{ count: number }>("/smart/save", form);

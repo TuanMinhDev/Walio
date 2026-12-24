@@ -20,7 +20,7 @@ export function AddTransactionScreen({ type }: { type: TransactionType }) {
           <TransactionForm key={type} wallets={wallets} categories={categories} pending={save.pending} errorOf={save.errorOf} onSubmit={save.run}
             start={{
               type: type === "transfer" && wallets.length < 2 ? "expense" : type,
-              amount: 0, date: today, note: "",
+              amount: 0, date: today, note: "", icon: null,
               walletId: wallets[0].id,
               toWalletId: wallets[1]?.id ?? 0,
               categoryId: categories.find((c) => c.type === (type === "income" ? "income" : "expense") && c.parentId === null)?.id ?? 0,

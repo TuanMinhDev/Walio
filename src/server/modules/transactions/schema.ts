@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATEGORY_ICONS } from "@/lib/category-icons";
 import { isRealDate } from "@/lib/dates";
 import { MAX_AMOUNT } from "@/lib/money";
 
@@ -10,11 +11,13 @@ const date = z
   .refine((d) => isRealDate(d) && d >= "2000-01-01", "Ngày chưa đúng");
 const note = z.string().trim().max(255, "Ghi chú tối đa 255 ký tự").default("");
 const walletId = z.number("Chọn ví").int().positive("Chọn ví");
+/** Hình riêng của khoản thu chi. Rỗng là dùng hình của danh mục. */
+const icon = z.enum(CATEGORY_ICONS, "Hình không hợp lệ").nullish();
 
-/** Thu và chi cần danh mục. Chuyển ví cần ví đích, không có danh mục. */
+/** Thu và chi cần danh mục, có thể kèm hình riêng. Chuyển ví cần ví đích, không có danh mục. */
 export const transactionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("income"), amount, date, note, walletId, categoryId: z.number("Chọn danh mục").int().positive() }),
-  z.object({ type: z.literal("expense"), amount, date, note, walletId, categoryId: z.number("Chọn danh mục").int().positive() }),
+  z.object({ type: z.literal("income"), amount, date, note, walletId, categoryId: z.number("Chọn danh mục").int().positive(), icon }),
+  z.object({ type: z.literal("expense"), amount, date, note, walletId, categoryId: z.number("Chọn danh mục").int().positive(), icon }),
   z
     .object({ type: z.literal("transfer"), amount, date, note, walletId, toWalletId: z.number("Chọn ví nhận").int().positive() })
     .refine((t) => t.walletId !== t.toWalletId, { message: "Hai ví phải khác nhau", path: ["toWalletId"] }),

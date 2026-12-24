@@ -1,3 +1,4 @@
+import { CATEGORY_ICONS, iconLabel } from "@/lib/category-icons";
 import { categoryTree } from "@/lib/category-tree";
 import { addDays, weekdayName } from "@/lib/dates";
 import type { DraftContext } from "./normalize";
@@ -12,6 +13,11 @@ const categoryLines = (categories: DraftContext["categories"]) =>
   ]).join("\n");
 
 const CATEGORY_RULE = `categoryId: chọn id phù hợp nhất trong danh sách. Có danh mục phụ khớp rõ thì chọn danh mục phụ (ví dụ "trà sữa" chọn Trà sữa, "đổ xăng" chọn Đổ xăng), không rõ thì chọn danh mục chính.`;
+
+/** Hình cho từng khoản: tên hình và nghĩa, gộp một dòng cho đỡ dài. */
+const ICON_LIST = CATEGORY_ICONS.map((name) => `${name}: ${iconLabel(name)}`).join("; ");
+const ICON_RULE = `icon: tên một hình trong danh sách Hình hợp nhất với khoản đó, ví dụ ăn phở là noodles, tập gym là gym, cắt tóc là barber. Không có hình nào hợp thì null.
+Hình (tên: nghĩa): ${ICON_LIST}`;
 
 const lists = (ctx: DraftContext) => `Danh mục (id: tên, loại; dòng thụt vào là danh mục phụ):
 ${categoryLines(ctx.categories)}
@@ -36,7 +42,8 @@ ${CATEGORY_RULE} Đúng loại thu hoặc chi.
 walletId: chỉ chọn khi câu nhắc tới cách trả: thẻ, chuyển khoản là ví ngân hàng; tiền mặt; Momo, ZaloPay là ví điện tử. Không nhắc thì null.
 transcript: viết lại câu người dùng nói, đúng chính tả.
 Không có khoản thu chi nào thì trả mảng rỗng.
-${lists(ctx)}`;
+${lists(ctx)}
+${ICON_RULE}`;
 }
 
 export function receiptPrompt(ctx: DraftContext) {
@@ -50,10 +57,13 @@ totalUnsure: true nếu tổng bị mờ, bị che hoặc có nhiều tổng mâ
 date: ngày trên hóa đơn dạng YYYY-MM-DD. Hóa đơn Việt Nam ghi ngày/tháng/năm. Mờ hoặc không có thì null và dateUnsure true. Không đoán.
 items: từng dòng hàng đọc được, amount là thành tiền của dòng đó, không đọc được thì null.
 ${CATEGORY_RULE} Chỉ chọn danh mục chi.
-${lists({ ...ctx, categories: ctx.categories.filter((c) => c.type === "expense") })}`;
+${lists({ ...ctx, categories: ctx.categories.filter((c) => c.type === "expense") })}
+${ICON_RULE}`;
 }
 
 const nullable = (type: string) => ({ type, nullable: true });
+/** Chỉ nhận tên hình có trong bộ hình. */
+const ICON_FIELD = { type: "STRING", nullable: true, enum: [...CATEGORY_ICONS] };
 
 export const VOICE_SCHEMA = {
   type: "OBJECT",
@@ -70,8 +80,9 @@ export const VOICE_SCHEMA = {
           categoryId: nullable("INTEGER"),
           walletId: nullable("INTEGER"),
           date: { type: "STRING", description: "YYYY-MM-DD" },
+          icon: ICON_FIELD,
         },
-        required: ["type", "amount", "note", "categoryId", "walletId", "date"],
+        required: ["type", "amount", "note", "categoryId", "walletId", "date", "icon"],
       },
     },
   },
@@ -89,10 +100,11 @@ export const RECEIPT_SCHEMA = {
     date: { ...nullable("STRING"), description: "YYYY-MM-DD" },
     dateUnsure: { type: "BOOLEAN" },
     categoryId: nullable("INTEGER"),
+    icon: ICON_FIELD,
     items: {
       type: "ARRAY",
       items: { type: "OBJECT", properties: { name: { type: "STRING" }, amount: nullable("INTEGER") }, required: ["name", "amount"] },
     },
   },
-  required: ["isReceipt", "merchant", "note", "total", "totalUnsure", "date", "dateUnsure", "categoryId", "items"],
+  required: ["isReceipt", "merchant", "note", "total", "totalUnsure", "date", "dateUnsure", "categoryId", "icon", "items"],
 };

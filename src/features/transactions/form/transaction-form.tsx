@@ -1,8 +1,11 @@
 "use client";
+import { useState } from "react";
+import { IconChoice } from "@/components/icon-picker";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { useToday } from "@/components/user-provider";
+import { suggestIcon } from "@/lib/category-icons";
 import type { CategoryDto, TransactionDto, WalletDto } from "@/lib/types";
 import type { TransactionInput } from "@/server/modules/transactions/schema";
 import { AmountInput } from "./amount-input";
@@ -24,6 +27,9 @@ export function TransactionForm({ start, original, wallets, categories, pending,
   const today = useToday();
   const { draft, set, setType, setWallet, setToWallet } = useDraft(start, wallets, categories);
   const isTransfer = draft.type === "transfer";
+  const categoryIcon = categories.find((c) => c.id === draft.categoryId)?.icon ?? "tag";
+  // Hình tự đổi theo ghi chú cho tới khi người dùng tự chọn. Sửa khoản cũ có hình tự chọn thì giữ nguyên.
+  const [autoIcon, setAutoIcon] = useState(() => !start.icon || start.icon === suggestIcon(start.note));
   const options = (exclude?: number) => wallets.filter((w) => w.id !== exclude).map((w) => <option key={w.id} value={w.id}>{w.name}{w.isArchived ? " (đã cất)" : ""}</option>);
   const canTransfer = wallets.length > 1;
   return (
@@ -46,7 +52,13 @@ export function TransactionForm({ start, original, wallets, categories, pending,
           {isTransfer && <Select label="Sang ví" value={draft.toWalletId} onChange={(e) => setToWallet(Number(e.target.value))} error={errorOf("toWalletId")}>{options()}</Select>}
           <Input label="Ngày" type="date" value={draft.date} max={today} onChange={(e) => set({ date: e.target.value })} error={errorOf("date")} />
         </div>
-        <Input label="Ghi chú" value={draft.note} maxLength={255} autoComplete="off" placeholder="Ví dụ: cơm trưa với đồng nghiệp" onChange={(e) => set({ note: e.target.value })} error={errorOf("note")} />
+        <div className="flex items-end gap-3">
+          {!isTransfer && <IconChoice icon={draft.icon} fallback={categoryIcon} onChange={(icon) => { setAutoIcon(false); set({ icon }); }} />}
+          <div className="min-w-0 flex-1">
+            <Input label="Ghi chú" value={draft.note} maxLength={255} autoComplete="off" placeholder="Ví dụ: cơm trưa với đồng nghiệp"
+              onChange={(e) => set({ note: e.target.value, ...(autoIcon ? { icon: suggestIcon(e.target.value) } : {}) })} error={errorOf("note") ?? errorOf("icon")} />
+          </div>
+        </div>
       </div>
       <aside className="card grid min-w-0 gap-4 xl:sticky xl:top-6">
         <EffectPanel draft={draft} original={original} wallets={wallets} />

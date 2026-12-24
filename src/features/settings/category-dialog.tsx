@@ -3,10 +3,11 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { CategoryTile } from "@/components/category-icon";
 import { Button } from "@/components/ui/button";
+import { IconPicker } from "@/components/icon-picker";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/field";
 import { api } from "@/lib/api";
-import { CATEGORY_ICONS } from "@/lib/category-icons";
+import { iconLabel, suggestIcon } from "@/lib/category-icons";
 import type { CategoryDto, CategoryType } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 
@@ -24,6 +25,13 @@ type Props = {
 export function CategoryDialog({ category, parentId: startParent = null, categories, type, onClose }: Props) {
   const [name, setName] = useState(category?.name ?? "");
   const [icon, setIcon] = useState(category?.icon ?? "tag");
+  // Thêm mới mà chưa tự chọn hình thì hình đoán theo tên, ví dụ "Phở" ra tô phở.
+  const [iconPicked, setIconPicked] = useState(!!category);
+  const [choosing, setChoosing] = useState(false);
+  const rename = (value: string) => {
+    setName(value);
+    if (!iconPicked) setIcon(suggestIcon(value) ?? "tag");
+  };
   const [parentId, setParentId] = useState<number | null>(category ? category.parentId : startParent);
   const mains = categories.filter((c) => c.type === type && c.parentId === null && c.id !== category?.id);
   const hasChildren = !!category && categories.some((c) => c.parentId === category.id);
@@ -34,18 +42,20 @@ export function CategoryDialog({ category, parentId: startParent = null, categor
   return (
     <Dialog title={title} onClose={onClose}>
       <form noValidate className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save.run(); }}>
-        <Input label="Tên danh mục" value={name} maxLength={60} autoComplete="off" onChange={(e) => setName(e.target.value)} error={save.errorOf("name")} />
+        <Input label="Tên danh mục" value={name} maxLength={60} autoComplete="off" onChange={(e) => rename(e.target.value)} error={save.errorOf("name")} />
         <Select label="Thuộc danh mục" value={parentId ?? ""} disabled={hasChildren} onChange={(e) => setParentId(Number(e.target.value) || null)} error={save.errorOf("parentId")}
           hint={hasChildren ? "Danh mục này đang có danh mục phụ nên giữ là danh mục chính." : "Chọn một danh mục chính nếu đây là danh mục phụ, ví dụ Cà phê thuộc Ăn uống."}>
           <option value="">Không, đây là danh mục chính</option>
           {mains.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
-        <fieldset className="min-w-0">
-          <legend className="mb-2 text-[14.5px] font-medium text-mut">Biểu tượng</legend>
-          <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
-            {CATEGORY_ICONS.map((key, i) => <button key={key} type="button" aria-label={`Biểu tượng ${i + 1}`} aria-pressed={key === icon} onClick={() => setIcon(key)} className="justify-self-start rounded-[14px] transition-transform hover:scale-105 aria-pressed:ring-[2.5px] aria-pressed:ring-primary aria-pressed:ring-offset-2"><CategoryTile icon={key} /></button>)}
-          </div>
-        </fieldset>
+        <div className="min-w-0">
+          <p className="mb-2 text-[14.5px] font-medium text-mut">Biểu tượng</p>
+          <button type="button" onClick={() => setChoosing(true)} aria-label={`Biểu tượng ${iconLabel(icon)}, bấm để đổi`}
+            className="flex w-full items-center gap-3 rounded-2xl p-2 text-left text-[15px] font-medium inset-ring-[1.5px] inset-ring-line hover:bg-soft">
+            <CategoryTile icon={icon} /><span className="min-w-0 flex-1 truncate">{iconLabel(icon)}</span><span className="pr-2 text-[14.5px] font-semibold text-strong">Đổi</span>
+          </button>
+        </div>
+        {choosing && <IconPicker value={icon} onPick={(next) => { if (next) { setIcon(next); setIconPicked(true); } }} onClose={() => setChoosing(false)} />}
         <div className="flex flex-wrap gap-2.5">
           <Button type="submit" className="flex-1" disabled={save.pending}>{category ? "Lưu danh mục" : "Thêm danh mục"}</Button>
           {category && <Button variant="dangerGhost" disabled={remove.pending} onClick={() => remove.run()}><Trash2 aria-hidden />Xóa</Button>}

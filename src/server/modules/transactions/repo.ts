@@ -4,7 +4,7 @@ import { ledger } from "@/server/ledger/context";
 import type { TransactionInput, TransactionQuery } from "./schema";
 
 export const transactionSelect = {
-  id: true, type: true, amount: true, note: true, transactionDate: true, source: true, attachmentUrl: true,
+  id: true, type: true, amount: true, note: true, icon: true, transactionDate: true, source: true, attachmentUrl: true,
   wallet: { select: { id: true, name: true } },
   toWallet: { select: { id: true, name: true } },
   category: { select: { id: true, name: true, icon: true, parent: { select: { id: true, name: true } } } },
@@ -57,6 +57,7 @@ export function transactionData(input: TransactionInput) {
     walletId: input.walletId,
     toWalletId: input.type === "transfer" ? input.toWalletId : null,
     categoryId: input.type === "transfer" ? null : input.categoryId,
+    icon: input.type === "transfer" ? null : (input.icon ?? null),
   };
 }
 

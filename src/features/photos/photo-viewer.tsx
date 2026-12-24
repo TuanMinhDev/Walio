@@ -152,7 +152,7 @@ export function PhotoViewer({ photos, startId, onClose }: Props) {
           <div className="flex items-center gap-3">
             {photo.kind === "receipt"
               ? <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/12"><ReceiptText className="size-5" /></span>
-              : <CategoryTile icon={photo.category?.icon ?? "tag"} />}
+              : <CategoryTile icon={photo.icon ?? photo.category?.icon ?? "tag"} />}
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{photo.category?.name ?? "Không có danh mục"}</p>
               <p className="truncate text-[13.5px] text-white/60">{photo.wallet.name}</p>

@@ -21,6 +21,7 @@ export const aiDraftSchema = z.object({
   categoryId: id,
   walletId: id,
   date: z.string().nullable().catch(null),
+  icon: z.string().nullable().catch(null),
 });
 export type AiDraft = z.infer<typeof aiDraftSchema>;
 
@@ -38,6 +39,7 @@ export const receiptAiSchema = z.object({
   date: z.string().nullable().catch(null),
   dateUnsure: z.boolean().catch(false),
   categoryId: id,
+  icon: z.string().nullable().catch(null),
   items: z.array(z.object({ name: z.string().catch(""), amount: z.number().nullable().catch(null) })).max(80).catch([]),
 });
 export type ReceiptAi = z.infer<typeof receiptAiSchema>;

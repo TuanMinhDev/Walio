@@ -17,11 +17,17 @@ const ctx: DraftContext = {
   ],
   wallets: [{ id: 5, name: "Tiền mặt" }, { id: 6, name: "Ngân hàng" }],
 };
-const raw = { type: "expense" as const, amount: 45000, note: " Ăn trưa ", categoryId: 1, walletId: 6, date: "2026-12-21" };
+const raw = { type: "expense" as const, amount: 45000, note: " Ăn trưa ", categoryId: 1, walletId: 6, date: "2026-12-21", icon: "utensils" as string | null };
 
 describe("chuẩn hóa bản nháp AI", () => {
   it("giữ nguyên khi đúng", () => {
     expect(normalizeDraft(raw, ctx)).toEqual({ draft: { ...raw, note: "Ăn trưa" }, dateFixed: false });
+  });
+  it("giữ hình AI chọn; tên hình lạ hoặc rỗng thì đoán theo ghi chú, không khớp thì để trống", () => {
+    expect(normalizeDraft({ ...raw, note: "Ăn phở", icon: "noodles" }, ctx).draft.icon).toBe("noodles");
+    expect(normalizeDraft({ ...raw, note: "Đi bida", icon: "khong-co-hinh-nay" }, ctx).draft.icon).toBe("billiards");
+    expect(normalizeDraft({ ...raw, note: "Trà sữa", icon: null }, ctx).draft.icon).toBe("bubble-tea");
+    expect(normalizeDraft({ ...raw, note: "Chuyển cho mẹ", icon: null }, ctx).draft.icon).toBeNull();
   });
   it("ngày tương lai hoặc sai thì về hôm nay và báo", () => {
     expect(normalizeDraft({ ...raw, date: "2026-12-23" }, ctx)).toMatchObject({ draft: { date: "2026-12-22" }, dateFixed: true });

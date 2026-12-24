@@ -1,3 +1,4 @@
+import { isIconName, suggestIcon } from "@/lib/category-icons";
 import { isRealDate } from "@/lib/dates";
 import { MAX_AMOUNT } from "@/lib/money";
 import type { SmartDraft } from "@/lib/types";
@@ -29,11 +30,14 @@ export function normalizeDraft(raw: AiDraft, ctx: DraftContext): { draft: SmartD
     ofType.find((c) => c.id === raw.categoryId) ?? mains.find((c) => c.name === FALLBACK_CATEGORY[raw.type]) ?? mains[0] ?? ofType[0];
   const wallet = ctx.wallets.find((w) => w.id === raw.walletId) ?? ctx.wallets[0];
   const dateOk = isUsableDate(raw.date, ctx.today);
+  const note = raw.note.trim().slice(0, 255);
   return {
     draft: {
       type: raw.type,
       amount,
-      note: raw.note.trim().slice(0, 255),
+      note,
+      // Hình AI chọn; AI không chọn hoặc chọn tên lạ thì đoán theo ghi chú.
+      icon: isIconName(raw.icon) ? raw.icon : suggestIcon(note),
       categoryId: category?.id ?? null,
       walletId: wallet?.id ?? null,
       date: dateOk ? raw.date! : ctx.today,

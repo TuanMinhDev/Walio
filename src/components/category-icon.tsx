@@ -22,9 +22,9 @@ export function CategoryTile({ icon, big, small }: { icon: string; big?: boolean
   );
 }
 
-export function TransactionTile({ transaction }: { transaction: Pick<TransactionDto, "type" | "category"> }) {
+export function TransactionTile({ transaction }: { transaction: Pick<TransactionDto, "type" | "category" | "icon"> }) {
   if (transaction.type === "transfer") {
     return <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-soft"><Sticker name="ui-transfer" size={26} /></span>;
   }
-  return <CategoryTile icon={transaction.category?.icon ?? "tag"} />;
+  return <CategoryTile icon={transaction.icon ?? transaction.category?.icon ?? "tag"} />;
 }

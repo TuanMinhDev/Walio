@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
+import type { CategoryIconName } from "@/lib/category-icons";
 import type { CategoryDto, TransactionType, WalletDto } from "@/lib/types";
 import type { TransactionInput } from "@/server/modules/transactions/schema";
 
-export type Draft = { type: TransactionType; amount: number; date: string; note: string; walletId: number; toWalletId: number; categoryId: number };
+/** icon: hình riêng của khoản thu chi, rỗng là dùng hình của danh mục. */
+export type Draft = { type: TransactionType; amount: number; date: string; note: string; walletId: number; toWalletId: number; categoryId: number; icon: string | null };
 
 /** Giữ danh mục riêng cho từng loại, đổi qua lại giữa chi và thu không mất lựa chọn. */
 export function useDraft(start: Draft, wallets: WalletDto[], categories: CategoryDto[]) {
@@ -21,7 +23,7 @@ export function useDraft(start: Draft, wallets: WalletDto[], categories: Categor
   return { draft, set, setType, setWallet, setToWallet };
 }
 
-export function toInput({ type, amount, date, note, walletId, toWalletId, categoryId }: Draft): TransactionInput {
+export function toInput({ type, amount, date, note, walletId, toWalletId, categoryId, icon }: Draft): TransactionInput {
   const base = { amount, date, note, walletId };
-  return type === "transfer" ? { ...base, type, toWalletId } : { ...base, type, categoryId };
+  return type === "transfer" ? { ...base, type, toWalletId } : { ...base, type, categoryId, icon: icon as CategoryIconName | null };
 }

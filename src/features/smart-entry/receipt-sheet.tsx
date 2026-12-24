@@ -78,7 +78,7 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
   // AI không đọc được (lỗi, hay chưa có khóa): vẫn giữ ảnh, người dùng tự gõ số tiền rồi lưu, ảnh vẫn vào Lưu trữ.
   const failed = status.data?.ai === false || read.isError;
   const blank: SmartDraft | null = categories.data && wallets.data
-    ? { type: "expense", amount: 0, note: "", date: today, categoryId: fallbackCategory(categories.data, "expense"), walletId: active[0]?.id ?? null }
+    ? { type: "expense", amount: 0, note: "", date: today, categoryId: fallbackCategory(categories.data, "expense"), walletId: active[0]?.id ?? null, icon: null }
     : null;
   const current = draft ?? (failed ? blank : null);
   const keeping = Boolean(image) && keep && canKeep;

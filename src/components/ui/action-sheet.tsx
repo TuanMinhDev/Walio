@@ -23,7 +23,8 @@ export function ActionSheet({ title, onClose, children, footer, wide }: Props) {
     <dialog
       ref={ref}
       aria-label={title}
-      onClose={onClose}
+      // React cho sự kiện close của hộp con nổi lên hộp cha: chỉ đóng khi chính hộp này đóng.
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
       className={cn(
         "m-0 mt-auto max-h-[92dvh] w-full max-w-none animate-rise overflow-hidden rounded-t-[28px] bg-white text-ink shadow-2xl",

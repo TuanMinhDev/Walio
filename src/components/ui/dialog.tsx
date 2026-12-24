@@ -13,7 +13,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     <dialog
       ref={ref}
       aria-label={title}
-      onClose={onClose}
+      // React cho sự kiện close của hộp con nổi lên hộp cha: chỉ đóng khi chính hộp này đóng.
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
       className="m-auto max-h-[calc(100dvh-32px)] w-[min(460px,calc(100vw-32px))] rounded-[22px] bg-white text-ink"
     >

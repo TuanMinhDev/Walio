@@ -149,6 +149,8 @@ model Transaction {
   toWalletId      Int?              @map("to_wallet_id")
   categoryId      Int?              @map("category_id")
   note            String            @default("") @db.VarChar(255)
+  /// Hình riêng của khoản này (tên trong src/lib/category-icons.ts), ví dụ noodles cho "Ăn phở". Rỗng thì dùng hình của danh mục.
+  icon            String?           @db.VarChar(40)
   transactionDate DateTime          @map("transaction_date") @db.Date
   source          TransactionSource @default(manual)
   attachmentUrl   String?           @map("attachment_url") @db.VarChar(500)

@@ -54,7 +54,7 @@ export async function readReceipt(owner: Owner, image: Blob): Promise<ReceiptRes
   });
   if (!result.isReceipt) throw new AppError(422, "Ảnh này không giống hóa đơn. Bạn chụp lại rõ cả tờ hóa đơn nhé.");
   const { draft, dateFixed } = normalizeDraft(
-    { type: "expense", amount: result.total ?? 0, note: result.note || result.merchant, categoryId: result.categoryId, walletId: null, date: result.date },
+    { type: "expense", amount: result.total ?? 0, note: result.note || result.merchant, categoryId: result.categoryId, walletId: null, date: result.date, icon: result.icon },
     ctx,
   );
   const warnings: string[] = [];

@@ -39,6 +39,8 @@ export type TransactionDto = {
   source: TransactionSource;
   wallet: { id: number; name: string };
   toWallet: { id: number; name: string } | null;
+  /** Hình riêng của khoản này, rỗng thì dùng hình của danh mục. */
+  icon: string | null;
   /** parent: danh mục chính khi giao dịch nằm ở danh mục phụ. */
   category: { id: number; name: string; icon: string; parent: { id: number; name: string } | null } | null;
   /** Ảnh hóa đơn trên Cloudinary. */
@@ -161,7 +163,7 @@ export type MonthReport = {
 export type ThemeSetting = { theme: ThemeKey; updatedAt: string | null; updatedBy: string | null };
 
 /** Bản nháp giao dịch do AI đọc từ câu nói hoặc ảnh, người dùng xem lại rồi mới lưu. amount 0 là chưa nghe rõ. */
-export type SmartDraft = { type: "expense" | "income"; amount: number; note: string; categoryId: number | null; walletId: number | null; date: string };
+export type SmartDraft = { type: "expense" | "income"; amount: number; note: string; categoryId: number | null; walletId: number | null; date: string; icon: string | null };
 export type VoiceResult = { transcript: string; drafts: SmartDraft[] };
 export type ReceiptItem = { name: string; amount: number | null };
 export type ReceiptResult = { draft: SmartDraft; merchant: string; items: ReceiptItem[]; warnings: string[] };

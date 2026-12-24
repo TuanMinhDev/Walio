@@ -11,9 +11,9 @@ export const useRecentPhotos = (count = 12) =>
   useQuery({ queryKey: ["photos", "recent", count], queryFn: async () => (await api.get<{ items: PhotoDto[] }>(`/photos?recent=${count}`)).items });
 
 /** Lưu ảnh món thành một giao dịch kèm ảnh. */
-export function saveMoment({ type, amount, note, categoryId, walletId, date }: SmartDraft, image: Blob) {
+export function saveMoment({ type, amount, note, categoryId, walletId, date, icon }: SmartDraft, image: Blob) {
   const form = new FormData();
-  form.set("data", JSON.stringify({ type, amount, note, categoryId, walletId, date }));
+  form.set("data", JSON.stringify({ type, amount, note, categoryId, walletId, date, icon }));
   form.set("image", image, "anh.jpg");
   return api.upload<{ id: number }>("/photos", form);
 }
