@@ -83,8 +83,9 @@ export function AssistantFab() {
         whileHover={{ scale: 1.1, rotate: -6 }} whileTap={{ scale: 0.88 }} className="pointer-events-auto">
         <Link href={ASSISTANT_PATH} aria-label="Hỏi trợ lý AI" className="relative grid size-[62px] place-items-center rounded-full bg-white shadow-[0_16px_34px_-12px_var(--primary)] ring-1 ring-line/60 md:size-[68px]">
           <span aria-hidden className="animate-ping-soft absolute inset-0 rounded-full bg-primary/20" />
-          {/* Nhân vật nhún nhảy nhẹ, có lời thoại thì lắc đầu như đang nói. */}
-          <motion.span aria-hidden animate={line ? { rotate: [0, -10, 8, -6, 0], y: [0, -4, 0] } : { y: [0, -4, 0] }} transition={{ duration: line ? 1.4 : 2.6, repeat: Infinity, ease: "easeInOut" }} className="relative">
+          {/* Nhân vật nhún nhảy nhẹ, có lời thoại thì lắc đầu như đang nói.
+              Đổi kiểu thì dựng lại phần tử: bỏ rotate khỏi vòng lặp đang chạy làm motion tính ra thời lượng âm và báo lỗi. */}
+          <motion.span key={line ? "noi" : "nhun"} aria-hidden animate={line ? { rotate: [0, -10, 8, -6, 0], y: [0, -4, 0] } : { y: [0, -4, 0] }} transition={{ duration: line ? 1.4 : 2.6, repeat: Infinity, ease: "easeInOut" }} className="relative">
             <Mascot size={44} />
           </motion.span>
         </Link>

@@ -62,8 +62,11 @@ ${ICON_RULE}`;
 }
 
 const nullable = (type: string) => ({ type, nullable: true });
-/** Chỉ nhận tên hình có trong bộ hình. */
-const ICON_FIELD = { type: "STRING", nullable: true, enum: [...CATEGORY_ICONS] };
+/**
+ * Tên hình. Không gửi danh sách 207 tên làm enum: model Gemini mới từ chối cả yêu cầu vì schema "quá nhiều nhánh".
+ * Danh sách hình đã có trong lời dặn (ICON_RULE); tên lạ thì normalizeDraft đổi sang hình đoán theo ghi chú.
+ */
+const ICON_FIELD = { type: "STRING", nullable: true, description: "Tên một hình trong danh sách Hình, không hợp hình nào thì null" };
 
 export const VOICE_SCHEMA = {
   type: "OBJECT",
