@@ -6,11 +6,18 @@ import { Sticker } from "./sticker";
 
 const known = (icon: string) => (CATEGORY_ICONS.includes(icon as CategoryIconName) ? icon : "tag");
 
-/** Ô hình dán của danh mục trên nền màu nhạt riêng. */
-export function CategoryTile({ icon, big }: { icon: string; big?: boolean }) {
+const SIZES = {
+  small: { box: "size-8 rounded-[10px]", sticker: 21 },
+  normal: { box: "size-11 rounded-2xl", sticker: 28 },
+  big: { box: "size-14 rounded-[20px]", sticker: 36 },
+};
+
+/** Ô hình dán của danh mục trên nền màu nhạt riêng. small dùng cho danh mục phụ nằm dưới danh mục chính. */
+export function CategoryTile({ icon, big, small }: { icon: string; big?: boolean; small?: boolean }) {
+  const size = SIZES[big ? "big" : small ? "small" : "normal"];
   return (
-    <span className={cn("grid shrink-0 place-items-center", big ? "size-14 rounded-[20px]" : "size-11 rounded-2xl")} style={{ background: categoryColor(icon).bg }}>
-      <Sticker name={known(icon)} size={big ? 36 : 28} className="drop-shadow-[0_2px_2px_#0f172a1f]" />
+    <span className={cn("grid shrink-0 place-items-center", size.box)} style={{ background: categoryColor(icon).bg }}>
+      <Sticker name={known(icon)} size={size.sticker} className="drop-shadow-[0_2px_2px_#0f172a1f]" />
     </span>
   );
 }

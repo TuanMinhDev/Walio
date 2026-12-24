@@ -38,10 +38,10 @@ function BudgetEffect({ draft, original }: Omit<Props, "wallets">) {
   const today = useToday();
   const month = monthOf(draft.date || today);
   const { data: budget } = useBudget(month);
-  const item = budget?.month === month ? budget.items.find((i) => i.categoryId === draft.categoryId) : undefined;
+  const item = budget?.month === month ? budget.items.find((i) => i.memberIds.includes(draft.categoryId)) : undefined;
   if (!item) return null;
   if (!item.limit) return <p className="text-[14.5px] text-mut">Danh mục {item.name.toLowerCase()} chưa đặt ngân sách.</p>;
-  const spent = item.spent + addedSpending(draft, original);
+  const spent = item.spent + addedSpending(draft, item.memberIds, original);
   const { limit } = item;
   return (
     <div>

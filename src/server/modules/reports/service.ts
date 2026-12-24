@@ -1,7 +1,8 @@
+import { categoryTree, mainIds } from "@/lib/category-tree";
 import { addMonths, daysInMonth, daysPassed, monthRange } from "@/lib/dates";
-import type { MonthReport, Overview } from "@/lib/types";
+import type { CategoryAmount, CategoryCompare, MonthReport, Overview } from "@/lib/types";
 import { budgetRepo } from "../budgets/repo";
-import { getBudgetMonth } from "../budgets/service";
+import { getBudgetMonth, rollUp } from "../budgets/service";
 import { categoryRepo } from "../categories/repo";
 import { transactionRepo } from "../transactions/repo";
 import { toTransactionDto } from "../transactions/service";
@@ -53,9 +54,26 @@ export async function getMonthReport(userId: number, month: string, today: strin
     month, income, expense,
     averagePerDay: Math.round(expense / Math.max(1, daysPassed(month, today))),
     largest: largest && toTransactionDto(largest),
-    categories: categories
-      .filter((c) => current.get(c.id) || previous.get(c.id))
-      .map((c) => ({ categoryId: c.id, name: c.name, icon: c.icon, current: current.get(c.id) ?? 0, previous: previous.get(c.id) ?? 0 }))
-      .sort((a, b) => b.current - a.current),
+    categories: compareByCategory(categories, current, previous),
   };
+}
+
+type CategoryRow = { id: number; name: string; icon: string; parentId: number | null };
+const byCurrent = (a: CategoryAmount, b: CategoryAmount) => b.current - a.current;
+
+/** Mỗi danh mục chính có tiền trong hai tháng, kèm phần chia theo danh mục phụ khi có danh mục phụ có tiền. */
+export function compareByCategory(categories: CategoryRow[], current: Map<number | null, number>, previous: Map<number | null, number>): CategoryCompare[] {
+  const main = mainIds(categories);
+  const [mainNow, mainBefore] = [rollUp(current, main), rollUp(previous, main)];
+  const amount = (c: CategoryRow, now: Map<number | null, number>, before: Map<number | null, number>, name = c.name): CategoryAmount =>
+    ({ categoryId: c.id, name, icon: c.icon, current: now.get(c.id) ?? 0, previous: before.get(c.id) ?? 0 });
+  return categoryTree(categories)
+    .map((c) => {
+      const subs = c.children.map((child) => amount(child, current, previous)).filter((s) => s.current || s.previous);
+      const direct = amount(c, current, previous, `${c.name} (chung)`);
+      const children = subs.length ? [...subs, ...(direct.current || direct.previous ? [direct] : [])].sort(byCurrent) : [];
+      return { ...amount(c, mainNow, mainBefore), children };
+    })
+    .filter((c) => c.current || c.previous)
+    .sort(byCurrent);
 }

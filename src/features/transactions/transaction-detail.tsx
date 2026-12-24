@@ -6,6 +6,7 @@ import { GOAL_KIND_TEXT, signedAmount, transactionTitle } from "@/components/tra
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useToday } from "@/components/user-provider";
 import { api } from "@/lib/api";
+import { categoryLabel } from "@/lib/category-tree";
 import { formatDate, formatDayTitle } from "@/lib/dates";
 import type { TransactionDto, TransactionSource, TransactionType } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
@@ -30,7 +31,7 @@ export function TransactionDetail({ transaction: t, onDeleted }: { transaction: 
       <p className="tabular mt-4 mb-2.5 text-[34px] font-semibold tracking-tight">{signedAmount(t)}</p>
       <dl>
         <Line label="Loại" value={TYPES[t.type]} />
-        {t.category && <Line label="Danh mục" value={t.category.name} />}
+        {t.category && <Line label="Danh mục" value={categoryLabel(t.category)} />}
         <Line label="Ví" value={t.toWallet ? `${t.wallet.name} sang ${t.toWallet.name}` : t.wallet.name} />
         {t.goal && <Line label="Mục tiêu" value={`${t.goal.kind ? `${GOAL_KIND_TEXT[t.goal.kind]} · ` : ""}${t.goal.name}`} />}
         <Line label="Ngày" value={formatDate(t.date)} />

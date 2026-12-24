@@ -1,84 +1,116 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { Cloud, Database, KeyRound } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Cloud, Copy, Database, KeyRound } from "lucide-react";
+import { useState } from "react";
 import { Columns, Page, SectionHead } from "@/components/page";
+import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { LoadError, Loading } from "@/components/ui/empty";
-import { Input, PasswordInput } from "@/components/ui/field";
+import { Input, PasswordInput, Select } from "@/components/ui/field";
+import { Segmented } from "@/components/ui/segmented";
 import { Tag } from "@/components/ui/tag";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
-import type { AccountDetail, ImageMoveSummary, MoveSummary } from "@/lib/types";
+import type { AccountDetail, ImageMoveSummary, MoveSummary, StoreMap } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
-import { accountHandle, PlaceTags } from "./accounts-screen";
+import { accountHandle, PlaceTags } from "./account-tags";
 import { AddKeyForm, KeyRow } from "./ai-keys-section";
 import { CloudFields } from "./cloud-section";
+import { Confirm, FromTo, StepHost } from "./confirm-step";
 import { ImpersonateButton } from "./impersonate-button";
+import { choiceText, imagesText, movedText, othersText, storeChoices, type MoveKind, type StoreChoice } from "./store-choices";
 
-const movedText = (m: MoveSummary | null) =>
-  m ? `Đã chuyển ${m.wallets} ví, ${m.transactions} giao dịch, ${m.budgets} ngân sách, ${m.categories} danh mục riêng, ${m.debts} khoản nợ.` : "Bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.";
-const imagesText = (r: ImageMoveSummary) =>
-  `Đã chép ${r.moved} ảnh sang chỗ mới.${r.leftBehind ? ` ${r.leftBehind} ảnh cũ chưa xóa được ở Cloudinary cũ (không có khóa của nó), bạn tự xóa nếu cần.` : ""}`;
+const NEW = "moi";
+const useStoreMap = () => useQuery({ queryKey: ["store-map"], queryFn: () => api.get<StoreMap>("/admin/store-map") });
 
-/** Hộp xác nhận trước khi chuyển: nói rõ chuyển gì, từ đâu sang đâu. */
-function Confirm({ title, children, action, pending, onYes, onClose }: {
-  title: string; children: ReactNode; action: string; pending: boolean; onYes: () => void; onClose: () => void;
+/** Ô "Chuyển sang": các kho có sẵn trên sơ đồ, kho đang dùng thì có chữ (đang dùng), dòng cuối là nhập kho mới. */
+function StorePicker({ kind, label, choices, value, onChange, newText }: {
+  kind: MoveKind; label: string; choices: StoreChoice[] | undefined; value: string; onChange: (v: string) => void; newText: string;
 }) {
+  const chosen = choices?.find((c) => c.node.id === value);
   return (
-    <Dialog title={title} onClose={onClose}>
-      <div className="grid gap-3 text-[15px]">{children}</div>
-      <div className="flex flex-wrap gap-2.5">
-        <Button disabled={pending} onClick={onYes}>{pending ? "Đang chuyển, có thể mất vài phút…" : action}</Button>
-        <Button variant="ghost" disabled={pending} onClick={onClose}>Thôi</Button>
-      </div>
-    </Dialog>
+    <Select label={label} value={value} onChange={(e) => onChange(e.target.value)} disabled={!choices}
+      hint={chosen ? othersText(chosen) : value === NEW ? undefined : kind === "db" ? "Chọn DB có sẵn, hoặc dòng cuối để dán link DB mới." : "Chọn Cloudinary có sẵn, hoặc dòng cuối để nhập khóa Cloudinary mới."}>
+      <option value="">{choices ? "Chọn kho" : "Đang tải danh sách kho…"}</option>
+      {choices?.map((c) => <option key={c.node.id} value={c.node.id} disabled={c.current}>{choiceText(c)}</option>)}
+      <option value={NEW}>{newText}</option>
+    </Select>
   );
 }
 
-function DatabaseSection({ account }: { account: AccountDetail }) {
+const placeOf = (c: StoreChoice | undefined, kind: MoveKind): [string, string] => (c ? [c.node.name, c.sub] : [kind === "db" ? "DB 1" : "Ảnh 1", kind === "db" ? "DB chung" : "Cloudinary chung"]);
+
+function DatabaseSection({ account, map }: { account: AccountDetail; map: StoreMap | undefined }) {
   const toast = useToast();
+  const [pick, setPick] = useState("");
   const [dbUrl, setDbUrl] = useState("");
-  const [asking, setAsking] = useState<null | "link" | "shared">(null);
+  const [asking, setAsking] = useState(false);
   const [leaveOld, setLeaveOld] = useState(false);
-  const move = useAction((body: { dbUrl: string; leaveOld: boolean }) => api.put<{ moved: MoveSummary | null }>(`/admin/accounts/${account.id}/database`, body), {
+  const move = useAction((body: object) => api.put<{ moved: MoveSummary | null }>(`/admin/accounts/${account.id}/database`, body), {
     onDone: ({ moved }) => {
-      toast(movedText(moved));
-      setAsking(null);
+      toast(movedText(moved), "success");
+      setAsking(false);
+      setPick("");
       setDbUrl("");
       setLeaveOld(false);
     },
   });
-  const where = account.db.label ? `DB riêng ${account.db.label}` : "DB chung trong .env";
+  const choices = map && storeChoices(map, "db", account.id);
+  const current = choices?.find((c) => c.current);
+  const chosen = choices?.find((c) => c.node.id === pick);
   const usage = account.usage;
+  const [copying, setCopying] = useState(false);
+  const copyLink = async () => {
+    setCopying(true);
+    try {
+      const { link } = await api.get<{ link: string | null }>(`/admin/accounts/${account.id}/db-link`);
+      if (!link) { toast("Tài khoản này đang dùng DB chung, không có link riêng."); return; }
+      await navigator.clipboard.writeText(link);
+      toast("Đã copy link kết nối DB của tài khoản này. Dán vào phần mềm xem DB để truy vấn.");
+    } catch {
+      toast("Chưa copy được link, thử lại.");
+    } finally {
+      setCopying(false);
+    }
+  };
+  const ready = pick === NEW ? Boolean(dbUrl.trim()) : Boolean(chosen);
+  const target = chosen ? `${chosen.node.name}` : "DB mới";
   return (
     <section>
       <SectionHead title={<span className="flex items-center gap-2"><Database aria-hidden className="size-5 text-primary" />Kho dữ liệu</span>}>
         {account.db.label ? <Tag tone="tint">DB riêng</Tag> : <Tag tone="mut">DB chung</Tag>}
       </SectionHead>
       <p className="mt-1 text-[14.5px] text-mut">
-        Sổ đang ở <b className="text-ink">{where}</b>.
+        Sổ đang ở <b className="text-ink">{current ? `${current.node.name} · ${current.sub}` : account.db.label ? `DB riêng ${account.db.label}` : "DB chung"}</b>.
         {usage && ` Có ${usage.wallets} ví, ${usage.transactions} giao dịch, ${usage.photos} ảnh, ${usage.debts} khoản nợ.`}
       </p>
       {account.usageError && <p className="mt-2 rounded-xl bg-danger-bg px-3.5 py-2.5 text-[14.5px] text-danger">{account.usageError}</p>}
-      <form noValidate data-plain className="mt-3.5 grid gap-3" onSubmit={(e) => { e.preventDefault(); if (dbUrl.trim()) setAsking("link"); }}>
-        <Input label={account.db.label ? "Chuyển sang link DB khác" : "Link DB riêng"} value={dbUrl} spellCheck={false} autoComplete="off"
-          placeholder="mysql://tên:mật-khẩu@máy-chủ:4000/so_thu_chi" onChange={(e) => setDbUrl(e.target.value)} error={move.errorOf("dbUrl")}
-          hint="TiDB Cloud: tạo Starter, bấm Connect, Generate Password, chép link. App tự tạo database và bảng." />
+      <form noValidate data-plain className="mt-3.5 grid gap-3" onSubmit={(e) => { e.preventDefault(); if (ready) setAsking(true); }}>
+        <StorePicker kind="db" label="Chuyển sổ sang" choices={choices} value={pick} onChange={setPick} newText="+ DB mới: dán link" />
+        {pick === NEW && (
+          <Input label="Link DB mới" value={dbUrl} spellCheck={false} autoComplete="off" placeholder="mysql://tên:mật-khẩu@máy-chủ:4000/so_thu_chi"
+            onChange={(e) => setDbUrl(e.target.value)} error={move.errorOf("dbUrl")}
+            hint="TiDB Cloud: tạo Starter, bấm Connect, Generate Password, chép link. App tự tạo database và bảng." />
+        )}
         <div className="flex flex-wrap gap-2.5">
-          <Button type="submit" disabled={!dbUrl.trim() || move.pending}>Kiểm và chuyển sổ sang</Button>
-          {account.db.label && <Button variant="ghost" disabled={move.pending} onClick={() => setAsking("shared")}>Đưa sổ về DB chung</Button>}
+          <Button type="submit" disabled={!ready || move.pending}>{pick === NEW ? "Kiểm và chuyển sổ sang" : chosen ? `Chuyển sổ sang ${chosen.node.name}` : "Chuyển sổ"}</Button>
+          {account.db.label && <Button variant="ghost" disabled={copying} onClick={copyLink}><Copy aria-hidden />{copying ? "Đang lấy…" : "Copy link để truy vấn"}</Button>}
         </div>
       </form>
       {asking && (
-        <Confirm title="Chuyển sổ" action={asking === "shared" ? "Đưa về DB chung" : "Kiểm và chuyển"} pending={move.pending}
-          onYes={() => move.run({ dbUrl: asking === "shared" ? "" : dbUrl.trim(), leaveOld })} onClose={() => setAsking(null)}>
+        <Confirm title="Chuyển sổ" action={`Chuyển sang ${target}`} pending={move.pending}
+          onYes={() => move.run({ ...(chosen ? chosen.body : { dbUrl: dbUrl.trim() }), leaveOld })} onClose={() => setAsking(false)}>
+          <FromTo icon={Database} from={placeOf(current, "db")} to={chosen ? [chosen.node.name, chosen.sub] : ["DB mới", "link vừa dán"]} />
           <p>
-            Chép sổ của <b>{account.name}</b> từ {where} sang {asking === "shared" ? "DB chung trong .env" : "DB mới"}, đếm lại cho khớp rồi mới xóa ở chỗ cũ.
-            Lỗi giữa chừng thì sổ vẫn ở chỗ cũ.
+            Chép sổ của <b>{account.name}</b>{usage && ` (${usage.wallets} ví, ${usage.transactions} giao dịch, ${usage.debts} khoản nợ)`} sang {target}, đếm lại cho khớp
+            rồi mới xóa ở {current?.node.name ?? "chỗ cũ"}. Lỗi giữa chừng thì sổ vẫn ở chỗ cũ.
           </p>
+          {chosen && chosen.others.length > 0 && (
+            <p className="rounded-xl bg-tint px-3.5 py-2.5 text-[14.5px] text-strong">
+              {chosen.node.name} đang có sổ của {chosen.others.length} người khác. Sổ của mỗi người vẫn tách riêng, không ai thấy sổ của ai.
+            </p>
+          )}
           <p className="text-mut">Nên làm lúc người này không ghi sổ. Ảnh không đổi chỗ, vẫn ở Cloudinary đang dùng.</p>
           <label className="flex items-start gap-3 rounded-xl bg-soft px-3.5 py-3">
             <input type="checkbox" checked={leaveOld} onChange={(e) => setLeaveOld(e.target.checked)} className="mt-1 size-5 accent-primary" />
@@ -90,40 +122,52 @@ function DatabaseSection({ account }: { account: AccountDetail }) {
   );
 }
 
-function ImagesSection({ account }: { account: AccountDetail }) {
+const EMPTY_CLOUD = { cloudName: "", apiKey: "", apiSecret: "" };
+
+function ImagesSection({ account, map }: { account: AccountDetail; map: StoreMap | undefined }) {
   const toast = useToast();
-  const [value, setValue] = useState({ cloudName: account.images.name ?? "", apiKey: account.cloudKey ?? "", apiSecret: "" });
-  const [asking, setAsking] = useState<null | "own" | "shared">(null);
+  const [pick, setPick] = useState("");
+  const [value, setValue] = useState(EMPTY_CLOUD);
+  const [asking, setAsking] = useState(false);
   const move = useAction((body: object) => api.put<{ images: ImageMoveSummary }>(`/admin/accounts/${account.id}/images`, body), {
     onDone: ({ images }) => {
-      toast(imagesText(images));
-      setAsking(null);
+      toast(imagesText(images), "success");
+      setAsking(false);
+      setPick("");
+      setValue(EMPTY_CLOUD);
     },
   });
-  const shared = account.images.sharedName ? `Cloudinary chung (${account.images.sharedName})` : "Cloudinary chung (admin chưa nhập)";
-  const where = account.images.name ? `Cloudinary riêng ${account.images.name}` : shared;
+  const choices = map && storeChoices(map, "images", account.id);
+  const current = choices?.find((c) => c.current);
+  const chosen = choices?.find((c) => c.node.id === pick);
   const photos = account.usage?.photos;
+  const ready = pick === NEW ? Boolean(value.cloudName.trim() && value.apiKey.trim()) : Boolean(chosen);
+  const target = chosen ? chosen.node.name : `Cloudinary ${value.cloudName}`;
+  const shared = account.images.sharedName ? `Cloudinary chung (${account.images.sharedName})` : "Cloudinary chung (admin chưa nhập)";
   return (
     <section>
       <SectionHead title={<span className="flex items-center gap-2"><Cloud aria-hidden className="size-5 text-primary" />Kho ảnh</span>}>
         {account.images.name ? <Tag tone="tint">Cloudinary riêng</Tag> : <Tag tone="mut">Cloudinary chung</Tag>}
       </SectionHead>
-      <p className="mt-1 text-[14.5px] text-mut">Ảnh đang ở <b className="text-ink">{where}</b>.{photos !== undefined && ` Có ${photos} ảnh.`}</p>
-      <form noValidate data-plain className="mt-3.5 grid gap-3" onSubmit={(e) => { e.preventDefault(); setAsking("own"); }}>
-        <CloudFields value={value} onChange={setValue} hasSecret={Boolean(account.images.name)} errorOf={move.errorOf} />
-        <p className="text-[14px] text-mut">Lấy ở cloudinary.com, mục Settings, API Keys. App kiểm thử với Cloudinary rồi mới chuyển ảnh.</p>
-        <div className="flex flex-wrap gap-2.5">
-          <Button type="submit" disabled={!value.cloudName.trim() || !value.apiKey.trim() || move.pending}>Kiểm và chuyển ảnh sang</Button>
-          {account.images.name && <Button variant="ghost" disabled={move.pending} onClick={() => setAsking("shared")}>Về Cloudinary chung</Button>}
-        </div>
+      <p className="mt-1 text-[14.5px] text-mut">
+        Ảnh đang ở <b className="text-ink">{current ? `${current.node.name} · ${current.sub}` : account.images.name ? `Cloudinary riêng ${account.images.name}` : shared}</b>.
+        {photos !== undefined && ` Có ${photos} ảnh.`}
+      </p>
+      <form noValidate data-plain className="mt-3.5 grid gap-3" onSubmit={(e) => { e.preventDefault(); if (ready) setAsking(true); }}>
+        <StorePicker kind="images" label="Chuyển ảnh sang" choices={choices} value={pick} onChange={setPick} newText="+ Cloudinary mới: nhập khóa" />
+        {pick === NEW && (
+          <>
+            <CloudFields value={value} onChange={setValue} hasSecret={false} errorOf={move.errorOf} />
+            <p className="text-[14px] text-mut">Lấy ở cloudinary.com, mục Settings, API Keys. App kiểm thử với Cloudinary rồi mới chuyển ảnh.</p>
+          </>
+        )}
+        <div><Button type="submit" disabled={!ready || move.pending}>{pick === NEW ? "Kiểm và chuyển ảnh sang" : chosen ? `Chuyển ảnh sang ${chosen.node.name}` : "Chuyển ảnh"}</Button></div>
       </form>
       {asking && (
-        <Confirm title="Chuyển ảnh" action={asking === "shared" ? "Về Cloudinary chung" : "Kiểm và chuyển ảnh"} pending={move.pending}
-          onYes={() => move.run(asking === "shared" ? { shared: true } : value)} onClose={() => setAsking(null)}>
-          <p>
-            Chép {photos ?? "mọi"} ảnh của <b>{account.name}</b> từ {where} sang {asking === "shared" ? shared : `Cloudinary ${value.cloudName}`},
-            sửa link trong sổ, rồi xóa ảnh ở chỗ cũ.
-          </p>
+        <Confirm title="Chuyển ảnh" action={`Chuyển sang ${target}`} pending={move.pending}
+          onYes={() => move.run(chosen ? chosen.body : value)} onClose={() => setAsking(false)}>
+          <FromTo icon={Cloud} from={placeOf(current, "images")} to={chosen ? [chosen.node.name, chosen.sub] : ["Cloudinary mới", value.cloudName]} />
+          <p>Chép {photos ?? "mọi"} ảnh của <b>{account.name}</b> sang {target}, sửa link trong sổ, rồi xóa ảnh ở chỗ cũ.</p>
           <p className="text-mut">Một ảnh chép lỗi thì hủy cả lượt, ảnh vẫn ở chỗ cũ.</p>
         </Confirm>
       )}
@@ -203,12 +247,50 @@ function ResetPasswordSection({ account }: { account: AccountDetail }) {
   );
 }
 
-/** Một tài khoản: gán hoặc chuyển DB, Cloudinary, nhóm khóa AI riêng. */
-export function AccountDetailScreen({ id }: { id: number }) {
-  const account = useQuery({ queryKey: ["account", id], queryFn: () => api.get<AccountDetail>(`/admin/accounts/${id}`) });
+const useAccount = (id: number) => useQuery({ queryKey: ["account", id], queryFn: () => api.get<AccountDetail>(`/admin/accounts/${id}`) });
+const subtitleOf = (a: AccountDetail) => `${accountHandle(a)} · đăng ký ${formatDate(a.createdAt.slice(0, 10))}`;
+
+type Tab = "stores" | "keys" | "profile";
+const TABS = [["stores", "Kho lưu"], ["keys", "Khóa AI"], ["profile", "Hồ sơ"]] as const;
+
+/**
+ * Modal một người dùng, mở từ danh sách Người dùng hoặc từ modal một kho. Ba tab cho đỡ dài.
+ * Bước xác nhận chuyển kho hiện ngay trong modal (StepHost), không bật hộp thứ hai.
+ */
+export function AccountModal({ id, onClose }: { id: number; onClose: () => void }) {
+  const account = useAccount(id);
+  const map = useStoreMap();
+  const [tab, setTab] = useState<Tab>("stores");
   const a = account.data;
   return (
-    <Page title={a?.name ?? "Tài khoản"} subtitle={a ? `${accountHandle(a)} · đăng ký ${formatDate(a.createdAt.slice(0, 10))}` : "Đang tải"}>
+    <ActionSheet title={a?.name ?? "Người dùng"} wide onClose={onClose}>
+      {!a ? (
+        account.error ? <LoadError error={account.error} onRetry={account.refetch} /> : <Loading rows={5} />
+      ) : (
+        <StepHost>
+          <div className="grid gap-4">
+            <p className="text-[14.5px] text-mut">{subtitleOf(a)}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2.5"><PlaceTags account={a} /><ImpersonateButton id={a.id} name={a.name} /></div>
+            <Segmented label="Phần cần xem" value={tab} options={TABS} onChange={setTab} />
+            <div className="grid divide-y divide-line *:py-5 *:first:pt-1 *:last:pb-0">
+              {tab === "stores" && <><DatabaseSection account={a} map={map.data} /><ImagesSection account={a} map={map.data} /></>}
+              {tab === "keys" && <KeysSection account={a} />}
+              {tab === "profile" && <><ProfileSection account={a} /><NoteSection key={a.note} account={a} /><ResetPasswordSection account={a} /></>}
+            </div>
+          </div>
+        </StepHost>
+      )}
+    </ActionSheet>
+  );
+}
+
+/** Trang một người dùng, chỉ mở từ Sơ đồ: bày hết nội dung của modal ra một trang, không chia tab. */
+export function AccountDetailScreen({ id }: { id: number }) {
+  const account = useAccount(id);
+  const map = useStoreMap();
+  const a = account.data;
+  return (
+    <Page title={a?.name ?? "Người dùng"} subtitle={a ? subtitleOf(a) : "Đang tải"}>
       {!a ? (
         account.error ? <LoadError error={account.error} onRetry={account.refetch} /> : <Loading rows={6} />
       ) : (
@@ -221,14 +303,11 @@ export function AccountDetailScreen({ id }: { id: number }) {
             </div>
             <ImpersonateButton id={a.id} name={a.name} />
           </section>
-          <Columns className="xl:grid-cols-2"><ProfileSection account={a} /><ResetPasswordSection account={a} /></Columns>
           <Columns className="xl:grid-cols-2">
-            <div className="grid gap-4 md:gap-5">
-              <DatabaseSection account={a} />
-              <ImagesSection key={`${a.images.name}-${a.cloudKey}`} account={a} />
-            </div>
-            <KeysSection account={a} />
+            <DatabaseSection account={a} map={map.data} />
+            <ImagesSection account={a} map={map.data} />
           </Columns>
+          <Columns className="xl:grid-cols-2"><KeysSection account={a} /><div className="grid gap-4 md:gap-5"><ProfileSection account={a} /><ResetPasswordSection account={a} /></div></Columns>
         </>
       )}
     </Page>

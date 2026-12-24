@@ -2,6 +2,7 @@
 import { Trash2 } from "lucide-react";
 import type { CSSProperties } from "react";
 import { CategoryTile } from "@/components/category-icon";
+import { CategoryOptions } from "@/components/category-options";
 import { Input, MoneyInput, Select } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/cn";
@@ -49,7 +50,7 @@ export function DraftCard({ draft, index, wallets, categories, today, showErrors
         <Select label="Danh mục" value={draft.categoryId ?? ""} onChange={(e) => onChange({ categoryId: Number(e.target.value) || null })}
           error={problem === "Chọn danh mục" ? problem : undefined}>
           <option value="" disabled>Chọn</option>
-          {categories.filter((c) => c.type === draft.type).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <CategoryOptions categories={categories.filter((c) => c.type === draft.type)} />
         </Select>
         <Select label="Ví" value={draft.walletId ?? ""} onChange={(e) => onChange({ walletId: Number(e.target.value) || null })}
           error={problem === "Chọn ví" ? problem : undefined}>

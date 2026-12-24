@@ -29,7 +29,7 @@ describe("lọc giao dịch theo khoảng ngày", () => {
 
 describe("thông báo ở Tổng quan", () => {
   const budget: BudgetMonth = { month: "2026-12", explicitTotal: null, limit: 1000, spent: 900, status: "near", daysLeft: 9, daysPassed: 22, daysInMonth: 31,
-    items: [{ categoryId: 1, name: "Mua sắm", icon: "tag", spent: 600, limit: 500, status: "over" }, { categoryId: 2, name: "Ăn", icon: "utensils", spent: 300, limit: 500, status: "ok" }] };
+    items: [{ categoryId: 1, name: "Mua sắm", icon: "tag", memberIds: [1], spent: 600, limit: 500, status: "over" }, { categoryId: 2, name: "Ăn", icon: "utensils", memberIds: [2], spent: 300, limit: 500, status: "ok" }] };
   it("vượt ngân sách đứng trước sắp hết, chưa ghi hôm nay thì nhắc", () => {
     const keys = overviewNotices({ budget, recent: [], today: "2026-12-22" }).map((n) => n.key);
     expect(keys).toEqual(["over-Mua sắm", "near-Cả tháng", "today"]);

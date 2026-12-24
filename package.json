@@ -11,6 +11,7 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "admin": "tsx scripts/admin.ts",
+    "pool:add": "tsx scripts/add-pool.ts",
     "db:create": "tsx scripts/create-db.ts",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",

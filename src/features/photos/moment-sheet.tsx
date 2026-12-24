@@ -21,7 +21,7 @@ type Props = { file: File; onClose: () => void; onRetake: () => void; onPickOthe
 
 /** Chụp món thường là đồ ăn uống, trả bằng tiền mặt: điền sẵn, người dùng đổi được. */
 function firstDraft(today: string, categories: CategoryDto[], wallets: WalletDto[]): SmartDraft {
-  const food = categories.find((c) => c.type === "expense" && c.name === "Ăn uống")?.id;
+  const food = categories.find((c) => c.type === "expense" && c.parentId === null && c.name === "Ăn uống")?.id;
   const wallet = wallets.find((w) => w.type === "cash") ?? wallets[0];
   return { type: "expense", amount: 0, note: "", date: today, categoryId: food ?? fallbackCategory(categories, "expense"), walletId: wallet?.id ?? null };
 }

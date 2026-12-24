@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Users, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card, Page, SectionHead } from "@/components/page";
-import { ButtonLink } from "@/components/ui/button";
 import { Empty, LoadError, Loading } from "@/components/ui/empty";
 import { api } from "@/lib/api";
 import type { AiSettings, StoreMap } from "@/lib/types";
@@ -15,7 +14,6 @@ import { KINDS, type Kind } from "./kinds";
 import { StoreTable } from "./store-table";
 
 const useStoreMap = () => useQuery({ queryKey: ["store-map"], queryFn: () => api.get<StoreMap>("/admin/store-map") });
-const ACCOUNTS = <ButtonLink href="/quan-tri/tai-khoan" variant="light"><Users aria-hidden />Tài khoản</ButtonLink>;
 
 function Stat({ icon: Icon, color, href, label, value, note }: { icon: LucideIcon; color?: string; href: string; label: string; value: string; note: string }) {
   return (
@@ -38,7 +36,7 @@ function Diagram({ map }: { map: StoreMap }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-4 *:min-w-0 md:gap-5 lg:grid-cols-4">
-        <Stat icon={Users} href="/quan-tri/tai-khoan" label="Tài khoản" value={String(map.accounts.length - waiting)} note={waiting ? `${waiting} người gán trước, chưa đăng ký` : "Đã đăng ký"} />
+        <Stat icon={Users} href="/quan-tri/tai-khoan" label="Người dùng" value={String(map.accounts.length - waiting)} note={waiting ? `${waiting} người gán trước, chưa đăng ký` : "Đã đăng ký"} />
         <Stat icon={KINDS.db.icon} color={KINDS.db.color} href="/quan-tri/kho-db" label="Kho DB" value={String(map.databases.length)} note={`1 chung, ${privateCount(map.databases)}`} />
         <Stat icon={KINDS.images.icon} color={KINDS.images.color} href="/quan-tri/kho-anh" label="Kho ảnh" value={String(map.images.filter((n) => !n.missing).length)} note={map.images.some((n) => n.shared && !n.missing) ? `1 chung, ${privateCount(map.images)}` : `Chưa cài kho chung, ${privateCount(map.images)}`} />
         <Stat icon={KINDS.ai.icon} color={KINDS.ai.color} href="/quan-tri/kho-key" label="Key dùng được" value={`${map.keys.filter((k) => k.state === "ready").length}/${map.keys.length}`} note={`${map.keys.filter((k) => k.shared).length} chung, ${privateCount(map.keys)}`} />
@@ -53,11 +51,11 @@ function Diagram({ map }: { map: StoreMap }) {
   );
 }
 
-/** Màn Sơ đồ của admin: tài khoản nối tới DB, kho ảnh và key. Cũng là nơi mở màn Tài khoản. */
+/** Màn Sơ đồ của admin: tài khoản nối tới DB, kho ảnh và key. Bấm một người rồi Mở trang chi tiết để sang trang của người đó. */
 export function DiagramScreen() {
   const map = useStoreMap();
   return (
-    <Page title="Sơ đồ" subtitle="Tài khoản nào đang dùng DB nào, kho ảnh nào, key nào" actions={ACCOUNTS}>
+    <Page title="Sơ đồ" subtitle="Tài khoản nào đang dùng DB nào, kho ảnh nào, key nào">
       {map.data ? <Diagram map={map.data} /> : map.error ? <LoadError error={map.error} onRetry={map.refetch} /> : <Loading rows={8} />}
     </Page>
   );
@@ -70,7 +68,7 @@ function ModelSection() {
 }
 
 const KEY_NOTE = "Key thêm ở đây vào nhóm key chung, dùng cho mọi tài khoản chưa có key riêng. Key riêng của một người thì thêm trong tài khoản của họ.";
-const DB_NOTE = "DB riêng của người đã đăng ký thì gán trong tài khoản của họ (nút Tài khoản ở đầu màn). Ở đây gán trước cho người chưa đăng ký.";
+const DB_NOTE = "Người đã đăng ký thì mở một DB ở bảng rồi chuyển người vào, hoặc đổi trong mục Người dùng. Ở đây gán trước cho người chưa đăng ký.";
 const STORES: Record<Kind, { title: string; subtitle: string; addForm: (map: StoreMap) => ReactNode; below?: ReactNode }> = {
   db: { title: "Kho DB", subtitle: "Các DB chứa sổ thu chi, đặt tên DB 1, DB 2 theo thứ tự", addForm: () => <><p className="mb-3 text-[14.5px] text-mut">{DB_NOTE}</p><PendingStores /></> },
   ai: {
@@ -85,7 +83,7 @@ export function StoreScreen({ kind }: { kind: Kind }) {
   const map = useStoreMap();
   const { title, subtitle, addForm, below } = STORES[kind];
   return (
-    <Page title={title} subtitle={subtitle} actions={ACCOUNTS}>
+    <Page title={title} subtitle={subtitle}>
       {map.data ? <StoreTable map={map.data} kind={kind} addForm={addForm(map.data)} /> : map.error ? <LoadError error={map.error} onRetry={map.refetch} /> : <Loading rows={5} />}
       {below}
     </Page>

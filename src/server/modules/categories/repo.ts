@@ -12,4 +12,6 @@ export const categoryRepo = {
   update: (userId: number, id: number, data: CategoryUpdate) => ledger().category.updateMany({ where: { id, userId }, data }),
   remove: (userId: number, id: number) => ledger().category.deleteMany({ where: { id, userId } }),
   countTransactions: (id: number) => ledger().transaction.count({ where: { categoryId: id } }),
+  /** Danh mục phụ của danh mục này mà người này thấy được. */
+  countChildren: (userId: number, id: number) => ledger().category.count({ where: { parentId: id, ...visibleTo(userId) } }),
 };

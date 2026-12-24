@@ -1,10 +1,20 @@
+import { categoryTree } from "@/lib/category-tree";
 import { addDays, weekdayName } from "@/lib/dates";
 import type { DraftContext } from "./normalize";
 
 /* Lời dặn và khuôn JSON cho Gemini. Khuôn theo kiểu OpenAPI mà Gemini nhận ở responseSchema. */
 
-const lists = (ctx: DraftContext) => `Danh mục (id: tên, loại):
-${ctx.categories.map((c) => `- ${c.id}: ${c.name}, ${c.type === "income" ? "thu" : "chi"}`).join("\n")}
+/** Danh mục chính, rồi các danh mục phụ thụt vào bên dưới. */
+const categoryLines = (categories: DraftContext["categories"]) =>
+  categoryTree(categories).flatMap((c) => [
+    `- ${c.id}: ${c.name}, ${c.type === "income" ? "thu" : "chi"}`,
+    ...c.children.map((child) => `  - ${child.id}: ${child.name} (thuộc ${c.name})`),
+  ]).join("\n");
+
+const CATEGORY_RULE = `categoryId: chọn id phù hợp nhất trong danh sách. Có danh mục phụ khớp rõ thì chọn danh mục phụ (ví dụ "trà sữa" chọn Trà sữa, "đổ xăng" chọn Đổ xăng), không rõ thì chọn danh mục chính.`;
+
+const lists = (ctx: DraftContext) => `Danh mục (id: tên, loại; dòng thụt vào là danh mục phụ):
+${categoryLines(ctx.categories)}
 Ví (id: tên):
 ${ctx.wallets.map((w) => `- ${w.id}: ${w.name}`).join("\n")}`;
 
@@ -22,7 +32,7 @@ Không nói ngày thì dùng hôm nay. Không bao giờ trả ngày sau hôm nay
 ${MONEY_RULES}
 Loại: mặc định là chi (expense). Lương, thưởng, được cho, bán được, nhận tiền là thu (income).
 note: tên khoản ngắn gọn 1 tới 5 chữ, viết hoa chữ đầu, ví dụ "Ăn trưa", "Cà phê", "Đổ xăng".
-categoryId: chọn id phù hợp nhất trong danh sách, đúng loại thu hoặc chi.
+${CATEGORY_RULE} Đúng loại thu hoặc chi.
 walletId: chỉ chọn khi câu nhắc tới cách trả: thẻ, chuyển khoản là ví ngân hàng; tiền mặt; Momo, ZaloPay là ví điện tử. Không nhắc thì null.
 transcript: viết lại câu người dùng nói, đúng chính tả.
 Không có khoản thu chi nào thì trả mảng rỗng.
@@ -39,7 +49,7 @@ Hóa đơn Việt Nam dùng dấu chấm hoặc phẩy ngăn hàng nghìn: "286.
 totalUnsure: true nếu tổng bị mờ, bị che hoặc có nhiều tổng mâu thuẫn.
 date: ngày trên hóa đơn dạng YYYY-MM-DD. Hóa đơn Việt Nam ghi ngày/tháng/năm. Mờ hoặc không có thì null và dateUnsure true. Không đoán.
 items: từng dòng hàng đọc được, amount là thành tiền của dòng đó, không đọc được thì null.
-categoryId: chọn danh mục chi phù hợp nhất trong danh sách.
+${CATEGORY_RULE} Chỉ chọn danh mục chi.
 ${lists({ ...ctx, categories: ctx.categories.filter((c) => c.type === "expense") })}`;
 }
 

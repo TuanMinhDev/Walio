@@ -23,7 +23,7 @@ export function AddTransactionScreen({ type }: { type: TransactionType }) {
               amount: 0, date: today, note: "",
               walletId: wallets[0].id,
               toWalletId: wallets[1]?.id ?? 0,
-              categoryId: categories.find((c) => c.type === (type === "income" ? "income" : "expense"))?.id ?? 0,
+              categoryId: categories.find((c) => c.type === (type === "income" ? "income" : "expense") && c.parentId === null)?.id ?? 0,
             }} />
         )}
       </FormData>

@@ -1,2 +1,3 @@
 Hình dán 3D lấy từ Fluent Emoji của Microsoft (giấy phép MIT): https://github.com/microsoft/fluentui-emoji
 Đã thu nhỏ còn 144 px và đổi sang WebP. Tên file là tên biểu tượng lưu trong DB (src/lib/category-icons.ts); file ui-* dùng cho giao diện.
+Ngày 24/12/2026 thêm hình cho danh mục phụ (bubble-tea, beverage-box, cup-straw, baguette, rice, restaurant, oden, cart, key, couch, broom, globe, fire, parking, taxi, wrench, shoe, beach, soccer, tooth, shield) cùng nguồn trên. handshake là bản chép của ui-handshake.

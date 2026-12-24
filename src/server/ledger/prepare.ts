@@ -20,10 +20,21 @@ function once(cache: Map<string, Promise<unknown>>, key: string, run: () => Prom
   return job;
 }
 
-/** Chép danh mục mặc định từ DB chính sang kho, giữ nguyên id để giao dịch trỏ đúng khi chuyển qua lại. */
+/**
+ * Chép danh mục mặc định từ DB chính sang kho, giữ nguyên id để giao dịch trỏ đúng khi chuyển qua lại.
+ * Danh mục chính chép trước vì danh mục phụ trỏ tới nó. Dòng đã chép từ trước mà còn thiếu danh mục cha thì nối lại.
+ */
 export async function syncSystemCategories(client: PrismaClient) {
-  const system = await db.category.findMany({ where: { userId: null }, select: { id: true, name: true, type: true, icon: true } });
-  if (system.length) await client.category.createMany({ data: system, skipDuplicates: true });
+  const system = await db.category.findMany({ where: { userId: null }, select: { id: true, name: true, type: true, icon: true, parentId: true }, orderBy: { id: "asc" } });
+  const mains = system.filter((c) => c.parentId === null);
+  const subs = system.filter((c) => c.parentId !== null);
+  if (mains.length) await client.category.createMany({ data: mains, skipDuplicates: true });
+  if (!subs.length) return;
+  await client.category.createMany({ data: subs, skipDuplicates: true });
+  const copied = new Map((await client.category.findMany({ where: { id: { in: subs.map((c) => c.id) }, userId: null }, select: { id: true, parentId: true } })).map((c) => [c.id, c.parentId]));
+  for (const sub of subs) {
+    if (copied.has(sub.id) && copied.get(sub.id) !== sub.parentId) await client.category.update({ where: { id: sub.id }, data: { parentId: sub.parentId } });
+  }
 }
 
 /**

@@ -115,19 +115,25 @@ model Wallet {
 }
 
 /// userId rỗng là danh mục mặc định của hệ thống.
+/// parentId rỗng là danh mục chính. Có giá trị là danh mục phụ (Cà phê trong Ăn uống), chỉ một tầng, cùng loại thu hoặc chi với danh mục chính.
+/// Danh mục phụ mặc định có id cố định từ 1001 (prisma/seed/categories.ts) để kho riêng chép sang đúng id.
 model Category {
   id        Int          @id @default(autoincrement())
   userId    Int?         @map("user_id")
+  parentId  Int?         @map("parent_id")
   name      String       @db.VarChar(60)
   type      CategoryType
   icon      String       @default("tag") @db.VarChar(40)
   createdAt DateTime     @default(now()) @map("created_at")
 
   user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent       Category?     @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children     Category[]    @relation("CategoryTree")
   transactions Transaction[]
   budgets      Budget[]
 
   @@index([userId, type])
+  @@index([parentId])
   @@map("categories")
 }
 
@@ -350,6 +356,25 @@ model PendingStore {
 
   @@index([createdById])
   @@map("pending_stores")
+}
+
+/// Kho DB trống admin bỏ sẵn, cấp tự động cho người mới đăng ký (mỗi người một DB riêng).
+/// Khi có người đăng ký mà không được gán trước, app lấy dòng còn trống đầu tiên làm DB riêng của họ.
+model StoragePool {
+  id             Int       @id @default(autoincrement())
+  /// Link DB đã mã hóa.
+  dbUrl          String    @map("db_url") @db.Text
+  /// Máy chủ và tên database, không có mật khẩu, để hiện cho admin.
+  dbLabel        String    @map("db_label") @db.VarChar(255)
+  /// Null là còn trống; có giá trị là đã cấp làm DB riêng cho tài khoản này.
+  assignedUserId Int?      @map("assigned_user_id")
+  note           String    @default("") @db.VarChar(255)
+  createdById    Int?      @map("created_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  assignedAt     DateTime? @map("assigned_at")
+
+  @@index([assignedUserId])
+  @@map("storage_pool")
 }
 
 /// Ảnh đại diện người dùng tự tải lên, đã thu nhỏ còn 256 px trên trình duyệt. Nhỏ nên để luôn trong DB, không cần kho ảnh.

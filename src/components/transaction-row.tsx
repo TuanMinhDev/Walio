@@ -1,4 +1,5 @@
 import { Mic, ScanText } from "lucide-react";
+import { categoryLabel } from "@/lib/category-tree";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import type { TransactionDto } from "@/lib/types";
@@ -28,8 +29,15 @@ const SOURCE_MARKS = {
   ocr: { icon: ScanText, label: "Ghi từ ảnh hóa đơn" },
 } as const;
 
+/** Danh mục ở dòng phụ. Tên khoản đã là tên danh mục phụ (ví dụ "Trà sữa") thì chỉ ghi danh mục chính cho khỏi lặp. */
+function categoryText(t: TransactionDto) {
+  if (!t.category) return "Chưa phân loại";
+  const repeats = t.category.parent && transactionTitle(t).toLowerCase() === t.category.name.toLowerCase();
+  return repeats ? t.category.parent!.name : categoryLabel(t.category);
+}
+
 export function TransactionRow({ transaction: t }: { transaction: TransactionDto }) {
-  const detail = t.toWallet ? `${t.wallet.name} sang ${t.toWallet.name}` : `${t.category?.name ?? "Chưa phân loại"}, ${t.wallet.name.toLowerCase()}`;
+  const detail = t.toWallet ? `${t.wallet.name} sang ${t.toWallet.name}` : `${categoryText(t)}, ${t.wallet.name.toLowerCase()}`;
   const mark = t.source === "voice" || t.source === "ocr" ? SOURCE_MARKS[t.source] : null;
   return (
     <span className="flex w-full items-center gap-3.5 py-[11px]">

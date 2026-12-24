@@ -28,7 +28,8 @@ export function ledgerSummary(overview: Overview, report: MonthReport) {
   }
   if (report.categories.length) {
     parts.push("Chi theo danh mục (tháng này, tháng trước):");
-    parts.push(...report.categories.map((c) => line(c.name, `${formatMoney(c.current)}, ${formatMoney(c.previous)}`)));
+    const amounts = (c: { current: number; previous: number }) => `${formatMoney(c.current)}, ${formatMoney(c.previous)}`;
+    parts.push(...report.categories.flatMap((c) => [line(c.name, amounts(c)), ...c.children.map((child) => `  ${line(child.name, amounts(child))}`)]));
   }
   if (report.largest) parts.push(`Khoản chi lớn nhất tháng: ${report.largest.note || report.largest.category?.name || "không tên"}, ${formatMoney(report.largest.amount)}.`);
   if (overview.recent.length) {

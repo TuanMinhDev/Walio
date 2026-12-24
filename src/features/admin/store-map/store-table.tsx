@@ -6,6 +6,7 @@ import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import type { KeyNode, StoreMap } from "@/lib/types";
+import { AccountModal } from "../account-detail";
 import { countText, detailOf, KINDS, nodesOf, type Kind } from "./kinds";
 import { KEY_STATE, StoreDetail } from "./store-detail";
 
@@ -19,10 +20,11 @@ const TD = "px-2 py-3 sm:px-3 align-middle first:pl-0";
 
 /**
  * Bảng một loại kho, mỗi kho một dòng có tên theo số thứ tự. Nút Thêm ở góc trên phải mở modal chứa form (addForm).
- * Bấm một dòng mở modal chi tiết: ai đang dùng kho đó.
+ * Bấm một dòng mở modal chi tiết: ai đang dùng kho đó. Bấm Xem ở một người thì modal kho đóng, modal người đó mở.
  */
 export function StoreTable({ map, kind, addForm }: { map: StoreMap; kind: Kind; addForm: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [accountId, setAccountId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const { color, icon: Icon } = KINDS[kind];
   const text = TEXT[kind];
@@ -72,7 +74,8 @@ export function StoreTable({ map, kind, addForm }: { map: StoreMap; kind: Kind; 
       ) : (
         <p className="mt-3 rounded-2xl bg-warn-bg px-4 py-3 text-warn">{text.empty}</p>
       )}
-      {open && <StoreDetail map={map} kind={kind} node={open} onClose={() => setOpenId(null)} />}
+      {open && <StoreDetail map={map} kind={kind} node={open} onClose={() => setOpenId(null)} onOpenAccount={(id) => { setOpenId(null); setAccountId(id); }} />}
+      {accountId !== null && <AccountModal id={accountId} onClose={() => setAccountId(null)} />}
       {adding && <ActionSheet title={text.addTitle} wide onClose={() => setAdding(false)}>{addForm}</ActionSheet>}
     </section>
   );

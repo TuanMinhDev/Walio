@@ -42,20 +42,26 @@ export async function moveLedger(userId: number, from: PrismaClient, to: PrismaC
   if (!wallets.length && !categories.length && !transactions.length && !budgets.length && !debts.length && !goals.length) return result;
   if (await hasLedgerData(to, userId)) throw conflict("Kho đích đã có sổ của tài khoản này, không chép đè được.");
 
-  // Danh mục mặc định mà sổ đang dùng nhưng nơi nhận còn thiếu: chép theo, giữ id.
+  // Danh mục mặc định mà sổ đang dùng nhưng nơi nhận còn thiếu: chép theo, giữ id, kèm danh mục chính của chúng.
   const own = new Set(categories.map((c) => c.id));
-  const usedSystem = [...new Set([...transactions.map((t) => t.categoryId), ...budgets.map((b) => b.categoryId)])].filter(
-    (id): id is number => id !== null && !own.has(id),
-  );
-  const system = usedSystem.length ? await from.category.findMany({ where: { id: { in: usedSystem }, userId: null } }) : [];
+  const notOwn = (id: number | null): id is number => id !== null && !own.has(id);
+  const usedSystem = [...new Set([...transactions.map((t) => t.categoryId), ...budgets.map((b) => b.categoryId), ...categories.map((c) => c.parentId)])].filter(notOwn);
+  const used = usedSystem.length ? await from.category.findMany({ where: { id: { in: usedSystem }, userId: null } }) : [];
+  const parents = [...new Set(used.map((c) => c.parentId))].filter((id): id is number => id !== null && !usedSystem.includes(id));
+  const system = [...(parents.length ? await from.category.findMany({ where: { id: { in: parents }, userId: null } }) : []), ...used]
+    .sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null));
 
   await to.$transaction(async (tx) => {
-    if (system.length) await tx.category.createMany({ data: system, skipDuplicates: true });
+    for (const category of system) await tx.category.createMany({ data: [category], skipDuplicates: true });
     const walletIds = new Map<number, number>();
     for (const wallet of wallets) walletIds.set(wallet.id, (await tx.wallet.create({ data: withoutId(wallet), select: { id: true } })).id);
+    // Danh mục riêng: danh mục chính trước, danh mục phụ sau để nối được vào id mới của danh mục chính.
     const categoryIds = new Map<number, number>();
-    for (const own of categories) categoryIds.set(own.id, (await tx.category.create({ data: withoutId(own), select: { id: true } })).id);
     const category = (id: number | null) => (id === null ? null : (categoryIds.get(id) ?? id));
+    const ownMainsFirst = [...categories].sort((a, b) => Number(own.has(a.parentId ?? 0)) - Number(own.has(b.parentId ?? 0)));
+    for (const row of ownMainsFirst) {
+      categoryIds.set(row.id, (await tx.category.create({ data: { ...withoutId(row), parentId: category(row.parentId) }, select: { id: true } })).id);
+    }
     const wallet = (id: number | null) => (id === null ? null : walletIds.get(id)!);
     // Mục tiêu trước giao dịch, vì giao dịch góp, rút, mua trỏ tới mục tiêu.
     const goalIds = new Map<number, number>();

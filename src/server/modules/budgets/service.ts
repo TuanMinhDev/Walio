@@ -1,10 +1,21 @@
 import { budgetStatus } from "@/lib/budget-status";
+import { categoryTree, mainIds } from "@/lib/category-tree";
 import { addMonths, daysInMonth, daysPassed } from "@/lib/dates";
 import type { BudgetMonth } from "@/lib/types";
 import { badRequest, conflict } from "@/server/http/errors";
 import { categoryRepo } from "../categories/repo";
 import { budgetRepo } from "./repo";
 import type { BudgetInput } from "./schema";
+
+/** Cộng tiền của danh mục phụ vào danh mục chính. Khóa null (giao dịch không danh mục) giữ nguyên. */
+export function rollUp(amounts: Map<number | null, number>, main: Map<number, number>) {
+  const total = new Map<number | null, number>();
+  for (const [id, amount] of amounts) {
+    const key = id === null ? null : (main.get(id) ?? id);
+    total.set(key, (total.get(key) ?? 0) + amount);
+  }
+  return total;
+}
 
 export async function getBudgetMonth(userId: number, month: string, today: string): Promise<BudgetMonth> {
   const [rows, spentMap, categories] = await Promise.all([
@@ -13,13 +24,13 @@ export async function getBudgetMonth(userId: number, month: string, today: strin
     categoryRepo.list(userId),
   ]);
   const limits = new Map(rows.map((r) => [r.categoryId, Number(r.amount)]));
-  const items = categories
-    .filter((c) => c.type === "expense")
-    .map((c) => {
-      const spent = spentMap.get(c.id) ?? 0;
-      const limit = limits.get(c.id) ?? null;
-      return { categoryId: c.id, name: c.name, icon: c.icon, spent, limit, status: limit ? budgetStatus(spent, limit) : null };
-    });
+  const spentByMain = rollUp(spentMap, mainIds(categories));
+  const items = categoryTree(categories.filter((c) => c.type === "expense")).map((c) => {
+    const spent = spentByMain.get(c.id) ?? 0;
+    const limit = limits.get(c.id) ?? null;
+    const memberIds = [c.id, ...c.children.map((child) => child.id)];
+    return { categoryId: c.id, name: c.name, icon: c.icon, memberIds, spent, limit, status: limit ? budgetStatus(spent, limit) : null };
+  });
 
   const explicitTotal = limits.get(null) ?? null;
   const limit = explicitTotal ?? items.reduce((sum, i) => sum + (i.limit ?? 0), 0);
@@ -35,7 +46,8 @@ export async function getBudgetMonth(userId: number, month: string, today: strin
 }
 
 export async function saveBudgetMonth(userId: number, { month, total, items }: BudgetInput) {
-  const allowed = new Set((await categoryRepo.list(userId)).filter((c) => c.type === "expense").map((c) => c.id));
+  // Ngân sách chỉ đặt cho danh mục chính.
+  const allowed = new Set((await categoryRepo.list(userId)).filter((c) => c.type === "expense" && c.parentId === null).map((c) => c.id));
   if (items.some((i) => !allowed.has(i.categoryId))) throw badRequest("Danh mục không hợp lệ", "items");
   const rows = items.flatMap((i) => (i.limit ? [{ categoryId: i.categoryId as number | null, amount: BigInt(i.limit) }] : []));
   if (total) rows.push({ categoryId: null, amount: BigInt(total) });

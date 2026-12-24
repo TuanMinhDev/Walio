@@ -24,12 +24,16 @@ export async function dropClient(url: string) {
   await client?.$disconnect();
 }
 
-/** Hai link trỏ cùng một database trên cùng máy chủ. Link hỏng thì coi là khác. */
+/**
+ * Hai link trỏ cùng một database trên cùng máy chủ. Link hỏng thì coi là khác.
+ * So cả `user`: TiDB Serverless các cluster chung host, chỉ khác tên user (tiền tố cluster),
+ * nên bỏ user thì hai cluster khác nhau cùng tên database sẽ bị nhầm là một.
+ */
 export function sameDatabase(a: string, b: string) {
   try {
     const x = parseDbUrl(a);
     const y = parseDbUrl(b);
-    return x.host.toLowerCase() === y.host.toLowerCase() && x.port === y.port && x.database === y.database;
+    return x.host.toLowerCase() === y.host.toLowerCase() && x.port === y.port && x.user === y.user && x.database === y.database;
   } catch {
     return false;
   }

@@ -27,7 +27,8 @@ export type CurrentUser = {
   impersonator?: { id: number; name: string } | null;
 };
 export type WalletDto = { id: number; name: string; type: WalletType; openingBalance: number; balance: number; isArchived: boolean };
-export type CategoryDto = { id: number; name: string; type: CategoryType; icon: string; isSystem: boolean };
+/** parentId rỗng là danh mục chính, có giá trị là danh mục phụ của danh mục đó. */
+export type CategoryDto = { id: number; name: string; type: CategoryType; icon: string; parentId: number | null; isSystem: boolean };
 
 export type TransactionDto = {
   id: number;
@@ -38,7 +39,8 @@ export type TransactionDto = {
   source: TransactionSource;
   wallet: { id: number; name: string };
   toWallet: { id: number; name: string } | null;
-  category: { id: number; name: string; icon: string } | null;
+  /** parent: danh mục chính khi giao dịch nằm ở danh mục phụ. */
+  category: { id: number; name: string; icon: string; parent: { id: number; name: string } | null } | null;
   /** Ảnh hóa đơn trên Cloudinary. */
   attachmentUrl: string | null;
   /** Mục tiêu tiết kiệm mà giao dịch này góp vào, rút ra hoặc dùng để mua. kind rỗng: đã sửa nên không còn khớp ví của mục tiêu. */
@@ -105,10 +107,12 @@ export type GoalList = { saving: number; items: GoalDto[]; shortfalls: GoalShort
 export type DayTotals = Record<string, { income: number; expense: number }>;
 export type TransactionPage = { items: TransactionDto[]; dayTotals: DayTotals; total: number; nextCursor: number | null };
 
+/** Ngân sách đặt theo danh mục chính, spent đã gồm cả các danh mục phụ. memberIds: id danh mục chính và các danh mục phụ của nó. */
 export type BudgetItem = {
   categoryId: number;
   name: string;
   icon: string;
+  memberIds: number[];
   spent: number;
   limit: number | null;
   status: BudgetStatus | null;
@@ -142,7 +146,9 @@ export type Overview = {
 
 export type Period = "day" | "week" | "month" | "year";
 export type SeriesPoint = { label: string; title: string; income: number; expense: number };
-export type CategoryCompare = { categoryId: number; name: string; icon: string; current: number; previous: number };
+/** Theo danh mục chính. children: chia theo danh mục phụ, kèm một dòng "(chung)" cho phần ghi thẳng vào danh mục chính; rỗng nếu không có danh mục phụ nào có tiền. */
+export type CategoryAmount = { categoryId: number; name: string; icon: string; current: number; previous: number };
+export type CategoryCompare = CategoryAmount & { children: CategoryAmount[] };
 export type MonthReport = {
   month: string;
   income: number;
@@ -200,6 +206,8 @@ export type AccountDto = {
 };
 /** Nơi lưu gán trước cho người chưa đăng ký. account: email hoặc tên đăng nhập. dbLabel, cloudName rỗng là dùng thứ chung. */
 export type PendingStoreDto = { id: number; account: string; dbLabel: string | null; cloudName: string | null; note: string; createdAt: string };
+/** Một DB trong kho cấp tự động: còn trống hoặc đã thành DB riêng của một tài khoản. */
+export type StoragePoolDto = { id: number; dbLabel: string; note: string; createdAt: string; assignedTo: { id: number; name: string; handle: string } | null };
 export type AccountUsage = { wallets: number; transactions: number; photos: number; debts: number };
 /** usage rỗng khi chưa đọc được sổ (DB riêng hỏng), lý do ở usageError. cloudKey: API key của Cloudinary riêng, để điền sẵn. */
 export type AccountDetail = AccountDto & { keys: AiKeyDto[]; usage: AccountUsage | null; usageError: string | null; cloudKey: string | null };

@@ -1,3 +1,4 @@
+import { categoryLabel } from "@/lib/category-tree";
 import { z } from "zod";
 import { formatDate, fromDbDate } from "@/lib/dates";
 import { ledger } from "@/server/ledger/context";
@@ -17,13 +18,13 @@ const loadTransactions = (userId: number) =>
   ledger().transaction.findMany({
     where: { userId },
     orderBy: [{ transactionDate: "asc" }, { id: "asc" }],
-    include: { wallet: { select: { name: true } }, toWallet: { select: { name: true } }, category: { select: { name: true } } },
+    include: { wallet: { select: { name: true } }, toWallet: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true } } } } },
   });
 
 export async function exportCsv(userId: number) {
   const rows = (await loadTransactions(userId)).map((t) => [
     formatDate(fromDbDate(t.transactionDate)), TYPE_NAMES[t.type], Number(t.amount),
-    t.category?.name ?? "", t.wallet.name, t.toWallet?.name ?? "", t.note,
+    t.category ? categoryLabel(t.category) : "", t.wallet.name, t.toWallet?.name ?? "", t.note,
   ]);
   // Ký tự BOM để Excel đọc đúng tiếng Việt.
   return "\uFEFF" + [HEADER, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";

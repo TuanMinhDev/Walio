@@ -13,7 +13,7 @@ export function useDraft(start: Draft, wallets: WalletDto[], categories: Categor
 
   const setType = (type: TransactionType) => {
     const fits = categories.some((c) => c.id === draft.categoryId && c.type === type);
-    set({ type, categoryId: fits ? draft.categoryId : (categories.find((c) => c.type === type)?.id ?? 0) });
+    set({ type, categoryId: fits ? draft.categoryId : (categories.find((c) => c.type === type && c.parentId === null)?.id ?? 0) });
   };
   /** Chọn trùng ví thì tự đổi ví còn lại. */
   const setWallet = (walletId: number) => set({ walletId, toWalletId: walletId === draft.toWalletId ? other(walletId) : draft.toWalletId });

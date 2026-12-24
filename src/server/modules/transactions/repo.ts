@@ -7,7 +7,7 @@ export const transactionSelect = {
   id: true, type: true, amount: true, note: true, transactionDate: true, source: true, attachmentUrl: true,
   wallet: { select: { id: true, name: true } },
   toWallet: { select: { id: true, name: true } },
-  category: { select: { id: true, name: true, icon: true } },
+  category: { select: { id: true, name: true, icon: true, parent: { select: { id: true, name: true } } } },
   goal: { select: { id: true, name: true, icon: true, walletId: true } },
 } satisfies Prisma.TransactionSelect;
 export type TransactionRow = Prisma.TransactionGetPayload<{ select: typeof transactionSelect }>;
@@ -23,6 +23,7 @@ function searchFilter(q: string): Prisma.TransactionWhereInput {
     OR: [
       { note: { contains: q } },
       { category: { name: { contains: q } } },
+      { category: { parent: { name: { contains: q } } } },
       { wallet: { name: { contains: q } } },
       ...(isAmount ? [{ amount: BigInt(digits) }] : []),
     ],
@@ -36,10 +37,11 @@ function buildWhere(userId: number, f: Partial<TransactionQuery>): Prisma.Transa
   if (f.to) and.push({ transactionDate: { lte: toDbDate(f.to) } });
   if (f.q) and.push(searchFilter(f.q));
   if (f.walletId) and.push({ OR: [{ walletId: f.walletId }, { toWalletId: f.walletId }] });
+  // Lọc theo danh mục chính thì gồm cả các danh mục phụ của nó.
+  if (f.categoryId) and.push({ OR: [{ categoryId: f.categoryId }, { category: { parentId: f.categoryId } }] });
   return {
     userId,
     type: f.type,
-    categoryId: f.categoryId,
     ...(range ? { transactionDate: { gte: toDbDate(range.from), lte: toDbDate(range.to) } } : {}),
     AND: and,
   };

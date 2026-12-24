@@ -2,6 +2,7 @@
 import { ShoppingBag } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
+import { CategoryOptions } from "@/components/category-options";
 import { Confetti } from "@/components/confetti";
 import { Sticker } from "@/components/sticker";
 import { ActionSheet } from "@/components/ui/action-sheet";
@@ -36,7 +37,7 @@ function EntryForm({ goal, kind, onClose, onReached }: { goal: GoalDto; kind: Go
   const choices = wallets?.filter((w) => !w.isArchived && (kind === "purchase" || w.id !== holder)) ?? [];
   const fallbackWallet = kind === "purchase" ? holder : [...choices].sort((a, b) => b.balance - a.balance)[0]?.id;
   const expenses = categories?.filter((c) => c.type === "expense") ?? [];
-  const fallbackCategory = (expenses.find((c) => c.name.toLowerCase() === "mua sắm") ?? expenses[0])?.id;
+  const fallbackCategory = (expenses.find((c) => c.parentId === null && c.name.toLowerCase() === "mua sắm") ?? expenses[0])?.id;
 
   const [amount, setAmount] = useState(kind === "deposit" ? (goal.perMonth ?? 0) : kind === "purchase" ? goal.target : 0);
   const [walletPick, setWallet] = useState<number | null>(null);
@@ -83,7 +84,7 @@ function EntryForm({ goal, kind, onClose, onReached }: { goal: GoalDto; kind: Go
         </Select>
         {kind === "purchase" && (
           <Select label="Danh mục" value={categoryId ?? ""} onChange={(e) => setCategory(Number(e.target.value))} error={send.errorOf("categoryId")}>
-            {expenses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <CategoryOptions categories={expenses} />
           </Select>
         )}
         <div className="grid gap-4 sm:grid-cols-2">

@@ -24,7 +24,7 @@ export function EditTransactionScreen({ id }: { id: number }) {
                 type: t.type, amount: t.amount, date: t.date, note: t.note,
                 walletId: t.wallet.id,
                 toWalletId: t.toWallet?.id ?? wallets.find((w) => w.id !== t.wallet.id)?.id ?? 0,
-                categoryId: t.category?.id ?? categories.find((c) => c.type === "expense")?.id ?? 0,
+                categoryId: t.category?.id ?? categories.find((c) => c.type === "expense" && c.parentId === null)?.id ?? 0,
               }} />
           )}
         </FormData>

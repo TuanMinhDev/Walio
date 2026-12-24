@@ -18,9 +18,10 @@ export function balanceChanges(draft: Draft, wallets: WalletDto[], original?: Tr
     .filter((w) => w.id === draft.walletId || (draft.type === "transfer" && w.id === draft.toWalletId) || w.before !== w.after);
 }
 
-/** Phần chi thêm của một danh mục trong tháng của giao dịch. */
-export function addedSpending(draft: Draft, original?: TransactionDto) {
+/** Phần chi thêm của một ngân sách danh mục trong tháng của giao dịch. memberIds: danh mục chính và các danh mục phụ của nó. */
+export function addedSpending(draft: Draft, memberIds: number[], original?: TransactionDto) {
   const month = draft.date.slice(0, 7);
-  const already = original?.type === "expense" && original.category?.id === draft.categoryId && original.date.startsWith(month) ? original.amount : 0;
+  const sameBudget = !!original?.category && memberIds.includes(original.category.id);
+  const already = original?.type === "expense" && sameBudget && original.date.startsWith(month) ? original.amount : 0;
   return draft.amount - already;
 }

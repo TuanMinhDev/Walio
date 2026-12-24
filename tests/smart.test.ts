@@ -8,10 +8,12 @@ import { readFileSync } from "node:fs";
 const ctx: DraftContext = {
   today: "2026-12-22",
   categories: [
-    { id: 1, name: "Ăn uống", type: "expense" },
-    { id: 8, name: "Khác", type: "expense" },
-    { id: 9, name: "Lương", type: "income" },
-    { id: 12, name: "Thu khác", type: "income" },
+    { id: 1, name: "Ăn uống", type: "expense", parentId: null },
+    { id: 8, name: "Khác", type: "expense", parentId: null },
+    { id: 9, name: "Lương", type: "income", parentId: null },
+    { id: 12, name: "Thu khác", type: "income", parentId: null },
+    { id: 1002, name: "Trà sữa", type: "expense", parentId: 1 },
+    { id: 1044, name: "Khác", type: "expense", parentId: 8 },
   ],
   wallets: [{ id: 5, name: "Tiền mặt" }, { id: 6, name: "Ngân hàng" }],
 };
@@ -25,6 +27,10 @@ describe("chuẩn hóa bản nháp AI", () => {
     expect(normalizeDraft({ ...raw, date: "2026-12-23" }, ctx)).toMatchObject({ draft: { date: "2026-12-22" }, dateFixed: true });
     expect(normalizeDraft({ ...raw, date: "2026-02-30" }, ctx).dateFixed).toBe(true);
     expect(normalizeDraft({ ...raw, date: null }, ctx).dateFixed).toBe(true);
+  });
+  it("giữ danh mục phụ AI chọn; danh mục lạ thì về danh mục chính Khác, không lấy danh mục phụ trùng tên", () => {
+    expect(normalizeDraft({ ...raw, categoryId: 1002 }, ctx).draft.categoryId).toBe(1002);
+    expect(normalizeDraft({ ...raw, categoryId: 777 }, ctx).draft.categoryId).toBe(8);
   });
   it("danh mục sai loại thì lấy danh mục Khác của đúng loại, ví lạ thì lấy ví đầu", () => {
     expect(normalizeDraft({ ...raw, categoryId: 9, walletId: 99 }, ctx).draft).toMatchObject({ categoryId: 8, walletId: 5 });

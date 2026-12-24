@@ -5,7 +5,8 @@ import type { AiDraft } from "./schema";
 
 export type DraftContext = {
   today: string;
-  categories: { id: number; name: string; type: "income" | "expense" }[];
+  /** parentId có giá trị là danh mục phụ. */
+  categories: { id: number; name: string; type: "income" | "expense"; parentId: number | null }[];
   /** Chỉ ví đang dùng, ví đầu tiên là ví mặc định. */
   wallets: { id: number; name: string }[];
 };
@@ -23,8 +24,9 @@ export const isUsableDate = (date: string | null, today: string): date is string
 export function normalizeDraft(raw: AiDraft, ctx: DraftContext): { draft: SmartDraft; dateFixed: boolean } {
   const amount = Math.min(MAX_AMOUNT, Math.max(0, Math.round(raw.amount)));
   const ofType = ctx.categories.filter((c) => c.type === raw.type);
+  const mains = ofType.filter((c) => c.parentId === null);
   const category =
-    ofType.find((c) => c.id === raw.categoryId) ?? ofType.find((c) => c.name === FALLBACK_CATEGORY[raw.type]) ?? ofType[0];
+    ofType.find((c) => c.id === raw.categoryId) ?? mains.find((c) => c.name === FALLBACK_CATEGORY[raw.type]) ?? mains[0] ?? ofType[0];
   const wallet = ctx.wallets.find((w) => w.id === raw.walletId) ?? ctx.wallets[0];
   const dateOk = isUsableDate(raw.date, ctx.today);
   return {

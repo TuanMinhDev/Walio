@@ -15,7 +15,7 @@ import { addKey, keyState, keysOf } from "../ai/keys";
 import { checkCloud, sharedCloud } from "../cloudinary/service";
 import { checkDbUrl, ensureDatabase } from "./database";
 import { moveImages } from "./images";
-import type { SetDatabaseInput, SetImagesInput } from "./schema";
+import type { SameAs, SetDatabaseInput, SetImagesInput } from "./schema";
 
 const memberSelect = {
   id: true, name: true, email: true, username: true, phone: true, birthday: true, gender: true, role: true, timezone: true, currency: true, createdAt: true, store: true,
@@ -106,9 +106,20 @@ async function saveStore(user: Member, adminId: number, patch: Partial<StoreFiel
  * Dựng bảng ở DB mới, chép sổ sang, đếm lại đủ mới xóa ở DB cũ, rồi mới ghi lựa chọn mới.
  * Ghi lựa chọn lỗi thì đưa sổ về chỗ cũ. leaveOld: không chép, tài khoản bắt đầu sổ mới, dữ liệu cũ để nguyên ở chỗ cũ.
  */
+/** Kho của một tài khoản hay một dòng gán trước, khi admin chọn "dùng kho có sẵn" thay vì dán link hay khóa. */
+async function storeOf(ref: SameAs): Promise<Pick<UserStore, "dbUrl" | "cloudName" | "cloudKey" | "cloudSecret">> {
+  const select = { dbUrl: true, cloudName: true, cloudKey: true, cloudSecret: true } as const;
+  const row = ref.kind === "user"
+    ? (await db.user.findUnique({ where: { id: ref.id }, select: { role: true, store: { select } } }))
+    : { role: "user", store: await db.pendingStore.findUnique({ where: { id: ref.id }, select }) };
+  if (!row || row.role === "admin") throw notFound("kho");
+  return row.store ?? { dbUrl: null, cloudName: null, cloudKey: null, cloudSecret: null };
+}
+
 export async function setDatabase(adminId: number, id: number, input: SetDatabaseInput): Promise<{ account: AccountDetail; moved: MoveSummary | null }> {
   const user = await member(id);
-  const target = input.dbUrl || null;
+  // Chọn kho có sẵn: lấy link của nơi đang dùng kho đó. Nơi đó dùng DB chung thì là về DB chung.
+  const target = input.sameAs ? storeDbUrl(await storeOf(input.sameAs)) : input.dbUrl || null;
   if (target) {
     checkDbUrl(target);
     if (sameDatabase(target, process.env.DATABASE_URL ?? "")) throw badRequest("Đây là DB chung trong .env. Muốn đưa sổ về DB chung thì bấm Về DB chung.", "dbUrl");
@@ -170,9 +181,16 @@ export async function setImages(adminId: number, id: number, input: SetImagesInp
   const own = user.store ? storeCloud(user.store) : null;
   const shared = await sharedCloud();
   let next: CloudCreds | null = null;
-  if ("shared" in input) {
+  // Chọn kho có sẵn: dùng đúng Cloudinary (kèm khóa đã lưu) của nơi đang dùng nó. Nơi đó dùng Cloudinary chung thì là về chung.
+  const picked = "sameAs" in input ? await storeOf(input.sameAs) : null;
+  if ("shared" in input || (picked && !picked.cloudName)) {
     if (!user.store?.cloudName) throw badRequest("Tài khoản này đang dùng Cloudinary chung rồi");
-  } else {
+  } else if (picked) {
+    if (picked.cloudName === user.store?.cloudName) throw badRequest("Tài khoản này đang dùng đúng Cloudinary này rồi");
+    const creds = storeCloud(picked);
+    if (!creds) throw badRequest("Không đọc được khóa của Cloudinary này, có thể JWT_SECRET đã đổi. Chọn Cloudinary mới và nhập lại khóa.");
+    next = await checkCloud(creds, own);
+  } else if ("cloudName" in input) {
     next = await checkCloud(input, own);
   }
   const fields = next

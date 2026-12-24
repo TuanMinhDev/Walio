@@ -74,6 +74,10 @@ describe("kho theo tài khoản", () => {
     await createTransaction(user, input);
     const own = (await createCategory(user.id, { name: "Riêng của tôi", type: "expense", icon: "gift" })).id;
     await createTransaction(user, { ...input, categoryId: own, note: "Danh mục riêng" });
+    // Danh mục phụ riêng nằm dưới danh mục riêng (phải nối vào id mới) và dưới danh mục mặc định (giữ id).
+    const ownSub = (await createCategory(user.id, { name: "Phụ riêng", type: "expense", icon: "tag", parentId: own })).id;
+    await createCategory(user.id, { name: "Phụ của mặc định", type: "expense", icon: "coffee", parentId: food });
+    await createTransaction(user, { ...input, categoryId: ownSub, note: "Danh mục phụ riêng" });
     await saveBudgetMonth(user.id, { month: "2026-12", total: null, items: [{ categoryId: own, limit: 100_000 }] });
     // Cho vay 30.000 từ ví, đã thu lại 10.000 vào ví.
     const lent = await createDebt(user, { direction: "lent", person: "Hải", amount: 30_000, startDate: "2026-12-01", dueDate: null, walletId: wallet.id, note: "" });
@@ -84,9 +88,9 @@ describe("kho theo tài khoản", () => {
     const balanceBefore = (await listWallets(user.id))[0].balance;
 
     const toA = await setDatabase(admin.id, user.id, { dbUrl: KHO_A, leaveOld: false });
-    expect(toA.moved).toMatchObject({ wallets: 1, categories: 1, transactions: 3, budgets: 1, debts: 1, goals: 1 });
+    expect(toA.moved).toMatchObject({ wallets: 1, categories: 3, transactions: 4, budgets: 1, debts: 1, goals: 1 });
     expect(toA.account.db.label).toContain("_kho");
-    expect(toA.account.usage).toMatchObject({ wallets: 1, transactions: 3, debts: 1 });
+    expect(toA.account.usage).toMatchObject({ wallets: 1, transactions: 4, debts: 1 });
     expect(await db.savingsGoal.count({ where: { userId: user.id } })).toBe(0);
     expect(await db.transaction.count({ where: { userId: user.id } })).toBe(0);
     expect(await db.debt.count({ where: { userId: user.id } })).toBe(0);
@@ -109,24 +113,29 @@ describe("kho theo tài khoản", () => {
 
     await expect(setDatabase(admin.id, user.id, { dbUrl: KHO_A, leaveOld: false })).rejects.toThrow("đúng DB này rồi");
     const toB = await setDatabase(admin.id, user.id, { dbUrl: KHO_B, leaveOld: false });
-    expect(toB.moved).toMatchObject({ wallets: 1, transactions: 4, debts: 1, goals: 1 });
+    expect(toB.moved).toMatchObject({ wallets: 1, transactions: 5, debts: 1, goals: 1 });
     expect(await clientFor(KHO_A).transaction.count({ where: { userId: user.id } })).toBe(0);
     expect(await clientFor(KHO_A).savingsGoal.count({ where: { userId: user.id } })).toBe(0);
-    expect(await clientFor(KHO_B).transaction.count({ where: { userId: user.id } })).toBe(4);
+    expect(await clientFor(KHO_B).transaction.count({ where: { userId: user.id } })).toBe(5);
 
     const back = await setDatabase(admin.id, user.id, { dbUrl: "", leaveOld: false });
-    expect(back.moved).toMatchObject({ wallets: 1, categories: 1, transactions: 4, budgets: 1, debts: 1, goals: 1 });
+    expect(back.moved).toMatchObject({ wallets: 1, categories: 3, transactions: 5, budgets: 1, debts: 1, goals: 1 });
     expect(back.account.db.label).toBeNull();
     expect((await ledgerFor(user)).storeId).toBeNull();
     expect(await db.userStore.count({ where: { userId: user.id } })).toBe(0);
     const page = await listTransactions(user.id, { limit: 40 });
-    expect(page.items.map((t) => t.note).sort()).toEqual(["Danh mục riêng", "Mua Tai nghe", "Trước khi gán", "Ở kho A"]);
+    expect(page.items.map((t) => t.note).sort()).toEqual(["Danh mục phụ riêng", "Danh mục riêng", "Mua Tai nghe", "Trước khi gán", "Ở kho A"]);
+    const mine = await db.category.findMany({ where: { userId: user.id }, select: { id: true, name: true, parentId: true } });
+    const ownNow = mine.find((c) => c.name === "Riêng của tôi")!;
+    expect(mine.find((c) => c.name === "Phụ riêng")?.parentId).toBe(ownNow.id);
+    expect(mine.find((c) => c.name === "Phụ của mặc định")?.parentId).toBe(food);
+    expect(page.items.find((t) => t.note === "Danh mục phụ riêng")?.category).toMatchObject({ name: "Phụ riêng", parent: { id: ownNow.id, name: "Riêng của tôi" } });
     expect(page.items.find((t) => t.note === "Mua Tai nghe")?.goal).toMatchObject({ name: "Tai nghe", kind: "purchase" });
     expect((await listDebts(user)).items[0]).toMatchObject({ person: "Hải", paid: 10_000, remaining: 20_000 });
     expect((await listWallets(user.id))[0].balance).toBe(balanceBefore - 50_000);
-    // Ngân sách vẫn trỏ đúng danh mục riêng sau ba lần chuyển.
+    // Ngân sách vẫn trỏ đúng danh mục riêng sau ba lần chuyển, tiền chi gồm cả danh mục phụ.
     const budget = await getBudgetMonth(user.id, "2026-12", "2026-12-22");
-    expect(budget.items.find((i) => i.name === "Riêng của tôi")).toMatchObject({ limit: 100_000, spent: 50_000 });
+    expect(budget.items.find((i) => i.name === "Riêng của tôi")).toMatchObject({ limit: 100_000, spent: 100_000 });
   }, SLOW);
 
   it("tài khoản chỉ có số điện thoại cũng gán được; leaveOld bắt đầu sổ mới, sổ cũ để nguyên", async () => {
@@ -140,6 +149,26 @@ describe("kho theo tài khoản", () => {
     expect(fresh.account.usage).toMatchObject({ wallets: 1, transactions: 0 });
     expect(await db.wallet.count({ where: { userId: owner.id } })).toBe(1);
     expect((await listAccounts()).find((a) => a.id === owner.id)).toMatchObject({ phone, email: null, gender: "male", birthday: "1995-05-20" });
+  }, SLOW);
+
+  it("chọn DB có sẵn của người khác: sổ sang đúng DB đó; người đó ở DB chung thì là về DB chung; không lấy kho của admin", async () => {
+    const admin = await newUser("admin");
+    const owner = await newMember("Chủ kho");
+    await setDatabase(admin.id, owner.id, { dbUrl: KHO_B, leaveOld: true });
+    const guest = await newMember("Ở nhờ");
+    const shared = await newMember("Ở chung");
+    const moved = await setDatabase(admin.id, guest.id, { dbUrl: "", sameAs: { kind: "user", id: owner.id }, leaveOld: false });
+    expect(moved.account.db.label).toBe((await getAccount(owner.id)).db.label);
+    expect(moved.moved).toMatchObject({ wallets: 1 });
+    expect(moved.account.usage).toMatchObject({ wallets: 1 });
+    expect(await db.wallet.count({ where: { userId: guest.id } })).toBe(0);
+    // Hai người cùng một DB riêng: sổ vẫn tách riêng.
+    expect((await getAccount(owner.id)).usage).toMatchObject({ wallets: 1 });
+    await expect(setDatabase(admin.id, guest.id, { dbUrl: "", sameAs: { kind: "user", id: owner.id }, leaveOld: false })).rejects.toThrow("đúng DB này");
+    await expect(setDatabase(admin.id, guest.id, { dbUrl: "", sameAs: { kind: "user", id: admin.id }, leaveOld: false })).rejects.toThrow();
+    const back = await setDatabase(admin.id, guest.id, { dbUrl: "", sameAs: { kind: "user", id: shared.id }, leaveOld: false });
+    expect(back.account.db.label).toBeNull();
+    expect(await db.wallet.count({ where: { userId: guest.id } })).toBe(1);
   }, SLOW);
 });
 
@@ -193,6 +222,19 @@ describe("chuyển ảnh sang Cloudinary khác", () => {
     expect(calls.filter((c) => c.url.endsWith("/moi/image/upload")).map((c) => c.file).sort()).toEqual([oldUrl("a"), oldUrl("b")]);
     expect(calls.find((c) => c.url.endsWith("/image/upload"))?.folder).toBe("so-thu-chi/anh/u1");
     expect(calls.filter((c) => c.url.endsWith("/cu/image/destroy"))).toHaveLength(2);
+  });
+
+  it("chọn Cloudinary có sẵn của người khác: dùng khóa đã lưu, trình duyệt không phải gửi khóa", async () => {
+    const { admin, user } = await withPhotos();
+    const other = await newMember("Có sẵn");
+    await db.userStore.create({ data: { userId: other.id, cloudName: "moi", cloudKey: "222", cloudSecret: seal("bi-mat-moi"), createdById: admin.id } });
+    const calls = fakeCloudinary();
+    const { account, images } = await setImages(admin.id, user.id, { sameAs: { kind: "user", id: other.id } });
+    expect(images).toMatchObject({ moved: 2, kept: 1 });
+    expect(account.images.name).toBe("moi");
+    expect(account.cloudKey).toBe("222");
+    expect(calls.some((c) => c.url.includes("/moi/") && c.url.endsWith("/ping"))).toBe(true);
+    await expect(setImages(admin.id, user.id, { sameAs: { kind: "user", id: other.id } })).rejects.toThrow("đúng Cloudinary này");
   });
 
   it("một ảnh chép lỗi thì xóa bản đã chép, link và Cloudinary cũ giữ nguyên", async () => {

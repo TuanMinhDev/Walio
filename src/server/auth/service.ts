@@ -4,6 +4,7 @@ import { normalizePhone, PHONE_RE } from "@/lib/phone";
 import { db } from "../db";
 import { ledgerFor } from "../ledger/resolve";
 import { claimPendingStore } from "../modules/accounts/pending";
+import { claimPoolDb } from "../modules/accounts/pool";
 import { AppError, badRequest, conflict, notFound } from "../http/errors";
 import { hashPassword, verifyPassword } from "./password";
 import { clearFailures, isLimited, recordFailure } from "./rate-limit";
@@ -75,10 +76,12 @@ export async function register(input: RegisterInput): Promise<TokenOwner> {
     throw error;
   }
   try {
-    await claimPendingStore(user);
+    // Ưu tiên nơi admin gán trước theo email/sđt; không có thì lấy một DB trống trong kho cấp tự động làm DB riêng.
+    const claimed = await claimPendingStore(user);
+    if (!claimed) await claimPoolDb(user);
   } catch (error) {
-    // Chưa nhận được thì tài khoản dùng DB chung, dòng gán trước còn đó để admin gán lại ở màn Tài khoản.
-    console.error("Chưa nhận được kho gán trước:", error);
+    // Chưa nhận được thì tài khoản dùng DB chung, dòng gán trước / DB trong kho còn đó để admin xử lý sau.
+    console.error("Chưa nhận được kho riêng:", error);
   }
   try {
     const { client } = await ledgerFor(user);

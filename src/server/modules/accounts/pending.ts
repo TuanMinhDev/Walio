@@ -35,7 +35,7 @@ function parseAccount(text: string) {
 }
 
 /** Vào thử DB, tạo database và bảng sẵn, để lúc người đó đăng ký không còn gì phải dựng. */
-async function prepareDatabase(url: string) {
+export async function prepareDatabase(url: string) {
   checkDbUrl(url);
   if (sameDatabase(url, process.env.DATABASE_URL ?? "")) throw badRequest("Đây là DB chung trong .env. Người chưa gán vốn đã dùng DB này.", "dbUrl");
   await ensureDatabase(url);

@@ -15,10 +15,10 @@ export function draftProblem(d: SmartDraft) {
   return null;
 }
 
-/** Đổi chi sang thu hay ngược lại thì danh mục cũ không còn hợp, chọn danh mục "Khác" của loại mới. */
+/** Đổi chi sang thu hay ngược lại thì danh mục cũ không còn hợp, chọn danh mục chính "Khác" của loại mới. */
 export function fallbackCategory(categories: CategoryDto[], type: SmartDraft["type"]) {
-  const ofType = categories.filter((c) => c.type === type);
-  return (ofType.find((c) => c.name === (type === "income" ? "Thu khác" : "Khác")) ?? ofType[0])?.id ?? null;
+  const mains = categories.filter((c) => c.type === type && c.parentId === null);
+  return (mains.find((c) => c.name === (type === "income" ? "Thu khác" : "Khác")) ?? mains[0])?.id ?? null;
 }
 
 export function saveDrafts(source: "voice" | "ocr", drafts: SmartDraft[], image?: { blob: Blob; keep: boolean }) {

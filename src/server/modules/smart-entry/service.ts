@@ -24,7 +24,7 @@ async function draftContext(owner: Owner): Promise<DraftContext> {
   const [categories, wallets] = await Promise.all([categoryRepo.list(owner.id), walletRepo.list(owner.id)]);
   return {
     today: todayIn(owner.timezone),
-    categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.type })),
+    categories: categories.map((c) => ({ id: c.id, name: c.name, type: c.type, parentId: c.parentId })),
     wallets: wallets.filter((w) => !w.isArchived).map((w) => ({ id: w.id, name: w.name })),
   };
 }

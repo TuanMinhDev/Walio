@@ -116,7 +116,7 @@ export function StoreDiagram({ map }: { map: StoreMap }) {
         {chosen ? (
           <>
             <b className="text-ink">{chosen.name}</b> dùng <b className="text-ink">{named("db", [chosen.db])}</b>, kho ảnh <b className="text-ink">{named("images", [chosen.images])}</b>, key <b className="text-ink">{named("ai", chosen.ai)}</b>.
-            {chosen.userId && <> <Link href={`/quan-tri/tai-khoan/${chosen.userId}`} className="font-semibold text-primary underline">Mở tài khoản</Link></>}
+            {chosen.userId && <> <Link href={`/quan-tri/tai-khoan/${chosen.userId}`} className="font-semibold text-primary underline">Mở trang chi tiết</Link></>}
           </>
         ) : active ? (
           <>Đang làm nổi các tài khoản dùng <b className="text-ink">{stores.find((s) => s.node.id === active)?.node.name}</b>.</>

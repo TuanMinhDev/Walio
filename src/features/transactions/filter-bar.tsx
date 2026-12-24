@@ -2,6 +2,7 @@
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type ReactNode } from "react";
+import { CategoryOptions } from "@/components/category-options";
 import { useToday } from "@/components/user-provider";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/cn";
@@ -97,7 +98,7 @@ export function FilterBar({ value, onChange }: { value: Filters; onChange: (filt
                 <option value="">Mọi danh mục</option>
                 {(["expense", "income"] as const).map((type) => (
                   <optgroup key={type} label={type === "expense" ? "Khoản chi" : "Khoản thu"}>
-                    {categories.filter((c) => c.type === type).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    <CategoryOptions categories={categories.filter((c) => c.type === type)} mode="indent" />
                   </optgroup>
                 ))}
               </Pick>
