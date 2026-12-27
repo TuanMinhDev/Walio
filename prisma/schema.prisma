@@ -47,28 +47,32 @@ enum TransactionSource {
 /// Tài khoản luôn nằm ở DB trong .env. Có email hoặc tên đăng nhập, hoặc cả hai.
 /// Dữ liệu sổ nằm ở DB riêng nếu admin gán kho cho email (bảng user_stores), không thì nằm ở DB trong .env.
 model User {
-  id           Int       @id @default(autoincrement())
-  email        String?   @unique @db.VarChar(191)
+  id            Int       @id @default(autoincrement())
+  email         String?   @unique @db.VarChar(191)
   /// Cho người không có email. Chữ thường, số, dấu chấm, gạch dưới.
-  username     String?   @unique @db.VarChar(40)
-  name         String    @db.VarChar(100)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  role         UserRole  @default(user)
-  currency     String    @default("VND") @db.Char(3)
-  timezone     String    @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
+  username      String?   @unique @db.VarChar(40)
+  name          String    @db.VarChar(100)
+  passwordHash  String    @map("password_hash") @db.VarChar(255)
+  role          UserRole  @default(user)
+  currency      String    @default("VND") @db.Char(3)
+  timezone      String    @default("Asia/Ho_Chi_Minh") @db.VarChar(64)
   /// Số điện thoại 10 số, bắt đầu bằng 0. Dùng để đăng nhập.
-  phone        String?   @unique @db.VarChar(15)
-  birthday     DateTime? @db.Date
-  gender       Gender?
+  phone         String?   @unique @db.VarChar(15)
+  birthday      DateTime? @db.Date
+  gender        Gender?
   /// Ảnh đại diện: tên một hình trong bộ có sẵn (public/avatars), "upload:<thời điểm>" là ảnh tự tải lên (bảng user_avatars),
   /// null là tự chọn theo tuổi và giới tính.
-  avatar       String?   @db.VarChar(40)
+  avatar        String?   @db.VarChar(40)
   /// Tăng lên khi đổi mật khẩu: mọi JWT cũ của tài khoản hết hiệu lực.
-  tokenVersion Int       @default(0) @map("token_version")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  tokenVersion  Int       @default(0) @map("token_version")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
   /// Đang chuyển DB hoặc kho ảnh: tới giờ này thì sổ chỉ xem, không ghi. Null là không khóa.
-  movingUntil  DateTime? @map("moving_until")
+  movingUntil   DateTime? @map("moving_until")
+  /// Lượt AI miễn phí mỗi tháng admin đặt riêng cho người này. Null là theo mức chung (app_settings ai_free_monthly).
+  aiFreeMonthly Int?      @map("ai_free_monthly")
+  /// Admin cho dùng AI không giới hạn: vẫn đếm lượt để xem, không trừ, không chặn.
+  aiUnlimited   Boolean   @default(false) @map("ai_unlimited")
 
   wallets       Wallet[]
   categories    Category[]
@@ -89,6 +93,10 @@ model User {
   sessions      Session[]
   passkeys      Passkey[]
   savingsGoals  SavingsGoal[]
+  /// Các lần mua gói AI hoặc được tặng lượt, và các đơn admin này đã xác nhận hay từ chối.
+  aiOrders      AiOrder[]      @relation("aiBuyer")
+  aiDecisions   AiOrder[]      @relation("aiDecider")
+  aiUsage       AiUsage[]
 
   @@map("users")
 }
@@ -412,18 +420,18 @@ model UserAvatar {
 /// Một lần đăng nhập trên một thiết bị, giữ refresh token. Chỉ lưu mã băm của token.
 /// Mỗi lần làm mới, token đổi sang mới (prevHash giữ token vừa thay, dùng lại trong ít giây vẫn được vì các yêu cầu chạy song song).
 model Session {
-  id        String    @id @db.VarChar(32)
-  userId    Int       @map("user_id")
-  tokenHash String    @map("token_hash") @db.Char(64)
-  prevHash  String?   @map("prev_hash") @db.Char(64)
-  rotatedAt DateTime? @map("rotated_at")
-  expiresAt DateTime  @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  userAgent String    @default("") @map("user_agent") @db.VarChar(255)
+  id               String    @id @db.VarChar(32)
+  userId           Int       @map("user_id")
+  tokenHash        String    @map("token_hash") @db.Char(64)
+  prevHash         String?   @map("prev_hash") @db.Char(64)
+  rotatedAt        DateTime? @map("rotated_at")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  userAgent        String    @default("") @map("user_agent") @db.VarChar(255)
   /// Khi admin "xem app như người dùng": id admin đang mượn phiên này để kiểm tra. Phiên đăng nhập thường để trống.
-  impersonatedById Int? @map("impersonated_by_id")
-  createdAt DateTime  @default(now()) @map("created_at")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  impersonatedById Int?      @map("impersonated_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("sessions")
@@ -445,4 +453,86 @@ model Passkey {
 
   @@index([userId])
   @@map("passkeys")
+}
+
+/// Một gói lượt AI admin bán. Ẩn (isActive false) thì người dùng không thấy, đơn cũ vẫn giữ.
+model AiPlan {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(60)
+  credits   Int
+  /// Giá, số nguyên đồng.
+  price     Int
+  /// Số ngày được dùng lượt, tính từ lúc admin cộng.
+  days      Int
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  orders    AiOrder[]
+
+  @@map("ai_plans")
+}
+
+enum AiOrderStatus {
+  /// Đã mở mã QR, chưa bấm Tôi đã chuyển khoản.
+  open
+  /// Người dùng báo đã chuyển, chờ admin xác nhận.
+  pending
+  /// Đã cộng lượt: admin xác nhận tiền vào, hoặc admin tặng.
+  paid
+  rejected
+  cancelled
+}
+
+/// Một lần mua gói hoặc được admin tặng lượt. Chép tên, số lượt, giá, số ngày của gói lúc đặt: admin sửa gói sau đó không đổi đơn cũ.
+/// remaining là lượt còn dùng được, giảm dần khi dùng AI. Hết hạn (expiresAt) thì phần còn lại không dùng được nữa.
+model AiOrder {
+  id          Int           @id @default(autoincrement())
+  userId      Int           @map("user_id")
+  planId      Int?          @map("plan_id")
+  /// Admin tặng: không có gói, không có giá, không có mã chuyển khoản.
+  gift        Boolean       @default(false)
+  name        String        @db.VarChar(60)
+  credits     Int
+  price       Int           @default(0)
+  days        Int
+  /// Nội dung chuyển khoản, ví dụ "AI 7Q2K". Đơn tặng để trống.
+  code        String?       @unique @db.VarChar(12)
+  status      AiOrderStatus @default(open)
+  remaining   Int           @default(0)
+  expiresAt   DateTime?     @map("expires_at")
+  /// Lời admin gửi người dùng: lời nhắn khi tặng, lý do khi từ chối.
+  note        String        @default("") @db.VarChar(255)
+  /// Lúc người dùng bấm Tôi đã chuyển khoản.
+  sentAt      DateTime?     @map("sent_at")
+  decidedById Int?          @map("decided_by_id")
+  decidedAt   DateTime?     @map("decided_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  user        User          @relation("aiBuyer", fields: [userId], references: [id], onDelete: Cascade)
+  plan        AiPlan?       @relation(fields: [planId], references: [id], onDelete: SetNull)
+  decidedBy   User?         @relation("aiDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status])
+  @@index([planId])
+  @@index([decidedById])
+  @@map("ai_orders")
+}
+
+/// Lượt AI một người đã dùng trong một tháng (theo múi giờ của họ). freeUsed + paidUsed = voice + receipt + assistant,
+/// trừ người không giới hạn: họ chỉ được đếm theo việc, không trừ lượt nào.
+model AiUsage {
+  userId    Int      @map("user_id")
+  month     String   @db.Char(7)
+  freeUsed  Int      @default(0) @map("free_used")
+  paidUsed  Int      @default(0) @map("paid_used")
+  voice     Int      @default(0)
+  receipt   Int      @default(0)
+  assistant Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, month])
+  @@index([month])
+  @@map("ai_usage")
 }

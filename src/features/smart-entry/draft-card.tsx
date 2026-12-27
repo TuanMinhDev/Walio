@@ -3,10 +3,13 @@ import { Trash2 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { CategoryOptions } from "@/components/category-options";
 import { IconChoice } from "@/components/icon-picker";
+import { ShortfallNote } from "@/components/shortfall";
 import { Input, MoneyInput, Select } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { suggestIcon } from "@/lib/category-icons";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/money";
+import type { Shortfall } from "@/lib/shortfall";
 import type { CategoryDto, SmartDraft, WalletDto } from "@/lib/types";
 import { draftProblem, fallbackCategory } from "./drafts";
 
@@ -21,19 +24,21 @@ type Props = {
   onChange: (patch: Partial<SmartDraft>) => void;
   onRemove?: () => void;
   noteLabel?: string;
+  /** Ví của khoản này không đủ tiền: hiện dòng báo vàng dưới ô ví. */
+  shortfall?: Shortfall;
 };
 
 const TYPES = [["expense", "Khoản chi"], ["income", "Khoản thu"]] as const;
 
-/** Một bản nháp sửa được: tên, chi hay thu, số tiền, danh mục, ví, ngày. */
-export function DraftCard({ draft, index, wallets, categories, today, showErrors, onChange, onRemove, noteLabel = "Nội dung" }: Props) {
+/** Một bản nháp sửa được: tên, chi hay thu, số tiền, danh mục, ví (kèm số dư), ngày. */
+export function DraftCard({ draft, index, wallets, categories, today, showErrors, onChange, onRemove, noteLabel = "Nội dung", shortfall }: Props) {
   const problem = showErrors ? draftProblem(draft) : null;
   const categoryIcon = categories.find((c) => c.id === draft.categoryId)?.icon ?? "tag";
   // Đã tự chọn hình thì giữ, không đổi theo ghi chú nữa.
   const [picked, setPicked] = useState(false);
   return (
     <div style={{ "--i": index } as CSSProperties}
-      className={cn("stagger grid animate-rise gap-3.5 rounded-[22px] bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-18px_#0f172a40]", problem && "ring-2 ring-danger/60")}>
+      className={cn("stagger grid animate-rise gap-3.5 rounded-[22px] bg-white p-4 ring-1 ring-line shadow-[0_8px_24px_-18px_#0f172a40]", shortfall && "ring-2 ring-warn-fill/60", problem && "ring-2 ring-danger/60")}>
       <div className="flex items-end gap-3">
         <IconChoice icon={draft.icon} fallback={categoryIcon} onChange={(icon) => { setPicked(true); onChange({ icon }); }} />
         <div className="min-w-0 flex-1">
@@ -59,10 +64,11 @@ export function DraftCard({ draft, index, wallets, categories, today, showErrors
         <Select label="Ví" value={draft.walletId ?? ""} onChange={(e) => onChange({ walletId: Number(e.target.value) || null })}
           error={problem === "Chọn ví" ? problem : undefined}>
           <option value="" disabled>Chọn</option>
-          {wallets.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          {wallets.map((w) => <option key={w.id} value={w.id}>{w.name} · {formatMoney(w.balance)}</option>)}
         </Select>
         <Input label="Ngày" type="date" value={draft.date} max={today} min="2000-01-01" onChange={(e) => e.target.value && onChange({ date: e.target.value })} />
       </div>
+      {shortfall && <ShortfallNote shortfall={shortfall} />}
     </div>
   );
 }

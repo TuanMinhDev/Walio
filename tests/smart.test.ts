@@ -38,9 +38,14 @@ describe("chuẩn hóa bản nháp AI", () => {
     expect(normalizeDraft({ ...raw, categoryId: 1002 }, ctx).draft.categoryId).toBe(1002);
     expect(normalizeDraft({ ...raw, categoryId: 777 }, ctx).draft.categoryId).toBe(8);
   });
-  it("danh mục sai loại thì lấy danh mục Khác của đúng loại, ví lạ thì lấy ví đầu", () => {
-    expect(normalizeDraft({ ...raw, categoryId: 9, walletId: 99 }, ctx).draft).toMatchObject({ categoryId: 8, walletId: 5 });
+  it("danh mục sai loại thì lấy danh mục Khác của đúng loại", () => {
+    expect(normalizeDraft({ ...raw, categoryId: 9 }, ctx).draft.categoryId).toBe(8);
     expect(normalizeDraft({ ...raw, type: "income", categoryId: 1 }, ctx).draft.categoryId).toBe(12);
+  });
+  it("không nhắc ví hay ví lạ thì để trống cho người dùng chọn; chỉ có một ví thì lấy luôn", () => {
+    expect(normalizeDraft({ ...raw, walletId: null }, ctx).draft.walletId).toBeNull();
+    expect(normalizeDraft({ ...raw, walletId: 99 }, ctx).draft.walletId).toBeNull();
+    expect(normalizeDraft({ ...raw, walletId: null }, { ...ctx, wallets: [{ id: 5, name: "Tiền mặt" }] }).draft.walletId).toBe(5);
   });
   it("số tiền làm tròn, không âm, không vượt trần", () => {
     expect(normalizeDraft({ ...raw, amount: 1234.6 }, ctx).draft.amount).toBe(1235);

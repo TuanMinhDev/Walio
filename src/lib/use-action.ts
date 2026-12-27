@@ -45,6 +45,8 @@ export function useAction<I = void, R = unknown>(send: (input: I) => Promise<R>,
     pending: mutation.isPending || (leaves === true && mutation.isSuccess),
     /** Lỗi của một ô nhập, ví dụ errorOf("email"). */
     errorOf: (name: string) => (field === name ? mutation.error?.message : undefined),
+    /** Lỗi gắn với một ô (không hiện thông báo nổi): màn không có ô đó thì hiện câu này cho người dùng thấy. */
+    fieldError: field ? mutation.error?.message : undefined,
     reset: mutation.reset,
   };
 }

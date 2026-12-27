@@ -47,6 +47,8 @@ export function useListen(onHeard: (heard: Heard) => void) {
   const [mode, setMode] = useState<"speech" | "record">("speech");
   const stopRef = useRef<() => void>(() => {});
   const abortRef = useRef<() => void>(() => {});
+  /** Số lượt nghe. Bấm hủy hay nghe lại là sang lượt mới: lượt cũ còn đang chờ mở micro thì tự bỏ. */
+  const runRef = useRef(0);
   const heardRef = useRef(onHeard);
   useEffect(() => {
     heardRef.current = onHeard;
@@ -57,7 +59,7 @@ export function useListen(onHeard: (heard: Heard) => void) {
     setState("error");
   };
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (run: number) => {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       fail("Trình duyệt này chưa nghe được giọng nói. Bạn gõ câu thay nhé.");
       return;
@@ -67,7 +69,12 @@ export function useListen(onHeard: (heard: Heard) => void) {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      fail(ERRORS["not-allowed"]);
+      if (run === runRef.current) fail(ERRORS["not-allowed"]);
+      return;
+    }
+    // Trong lúc chờ mở micro đã bấm hủy (ví dụ Gõ câu thay) hoặc đóng tấm: tắt micro, không ghi, không gửi gì.
+    if (run !== runRef.current) {
+      stream.getTracks().forEach((t) => t.stop());
       return;
     }
     const mimeType = RECORD_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
@@ -95,12 +102,13 @@ export function useListen(onHeard: (heard: Heard) => void) {
 
   const start = useCallback(() => {
     abortRef.current();
+    const run = ++runRef.current;
     setText("");
     setError(null);
     setState("listening");
     const Recognition = recognitionClass();
     if (!Recognition) {
-      void startRecording();
+      void startRecording(run);
       return;
     }
     setMode("speech");
@@ -129,7 +137,7 @@ export function useListen(onHeard: (heard: Heard) => void) {
       if (cancelled) return;
       // Máy không gọi được dịch vụ nhận diện (mất mạng, trình duyệt chặn): chuyển sang ghi âm.
       if (!heard && (errorCode === "network" || errorCode === "language-not-supported")) {
-        void startRecording();
+        void startRecording(run);
         return;
       }
       if (heard) {
@@ -145,16 +153,20 @@ export function useListen(onHeard: (heard: Heard) => void) {
     try {
       rec.start();
     } catch {
-      void startRecording();
+      void startRecording(run);
     }
   }, [startRecording]);
 
   const cancel = useCallback(() => {
+    runRef.current++;
     abortRef.current();
     abortRef.current = () => {};
     setState("idle");
   }, []);
 
-  useEffect(() => () => abortRef.current(), []);
+  useEffect(() => () => {
+    runRef.current++;
+    abortRef.current();
+  }, []);
   return { state, text, error, mode, start, stop: () => stopRef.current(), cancel };
 }

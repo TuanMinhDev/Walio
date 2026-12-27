@@ -1,5 +1,5 @@
 "use client";
-import { Bell, ChevronRight } from "lucide-react";
+import { Bell, ChevronRight, CircleHelp } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -11,6 +11,7 @@ import { isBirthday } from "@/lib/profile";
 import { cn } from "@/lib/cn";
 import { formatDayTitle } from "@/lib/dates";
 import type { Notice } from "./notices";
+import { openTour } from "../tour/tour-store";
 
 /** Câu hỏi thăm dưới lời chào, mỗi lần vào chọn ngẫu nhiên một câu. */
 const LINES = [
@@ -54,7 +55,10 @@ function Ticker({ notices }: { notices: Notice[] }) {
   );
 }
 
-/** Hàng đầu Tổng quan, nằm trên nền màu: avatar, lời chào kèm một câu hỏi thăm ngẫu nhiên, chuông thông báo; bên dưới là dải thông báo chạy ngang. */
+/**
+ * Hàng đầu Tổng quan, nằm trên nền màu: avatar, lời chào kèm một câu hỏi thăm ngẫu nhiên, nút ? mở lớp hướng dẫn, chuông thông báo;
+ * bên dưới là dải thông báo chạy ngang.
+ */
 export function Greeting({ notices }: { notices?: Notice[] }) {
   const user = useUser();
   const today = useToday();
@@ -75,7 +79,11 @@ export function Greeting({ notices }: { notices?: Notice[] }) {
           <h1 className="truncate text-[21px] md:text-[26px]">Xin chào, {user.name}</h1>
           <p suppressHydrationWarning className="truncate text-[14.5px] text-hero-mut md:text-[15.5px]">{isBirthday(user.birthday, today) ? "Chúc mừng sinh nhật! Hôm nay là ngày của bạn." : line}</p>
         </motion.div>
-        <motion.button type="button" onClick={() => setOpen(true)} aria-label={count ? `Thông báo, ${count} tin` : "Thông báo, chưa có tin"} whileTap={{ scale: 0.88 }}
+        <motion.button type="button" data-tour="help" onClick={() => openTour()} aria-label="Hướng dẫn dùng app" whileTap={{ scale: 0.88 }}
+          className="grid size-12 shrink-0 place-items-center rounded-full bg-glass text-hero-ink ring-1 ring-white/25 backdrop-blur-md">
+          <CircleHelp aria-hidden className="size-[22px]" />
+        </motion.button>
+        <motion.button type="button" data-tour="bell" onClick={() => setOpen(true)} aria-label={count ? `Thông báo, ${count} tin` : "Thông báo, chưa có tin"} whileTap={{ scale: 0.88 }}
           animate={count ? { rotate: [0, -14, 12, -8, 6, 0] } : undefined} transition={{ delay: 1, duration: 0.9 }}
           className="relative grid size-12 shrink-0 place-items-center rounded-full bg-glass text-hero-ink ring-1 ring-white/25 backdrop-blur-md">
           <Bell aria-hidden className="size-[22px]" />

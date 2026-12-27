@@ -28,7 +28,8 @@ export function normalizeDraft(raw: AiDraft, ctx: DraftContext): { draft: SmartD
   const mains = ofType.filter((c) => c.parentId === null);
   const category =
     ofType.find((c) => c.id === raw.categoryId) ?? mains.find((c) => c.name === FALLBACK_CATEGORY[raw.type]) ?? mains[0] ?? ofType[0];
-  const wallet = ctx.wallets.find((w) => w.id === raw.walletId) ?? ctx.wallets[0];
+  // Câu nói hay hóa đơn không nhắc ví thì để trống cho người dùng chọn, không lặng lẽ lấy ví đầu. Chỉ có một ví thì lấy luôn ví đó.
+  const wallet = ctx.wallets.find((w) => w.id === raw.walletId) ?? (ctx.wallets.length === 1 ? ctx.wallets[0] : undefined);
   const dateOk = isUsableDate(raw.date, ctx.today);
   const note = raw.note.trim().slice(0, 255);
   return {

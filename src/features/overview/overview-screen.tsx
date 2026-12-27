@@ -13,6 +13,7 @@ import { GoalStrip } from "../goals/goal-strip";
 import { RecentPhotos } from "../photos/recent-photos";
 import { Hero } from "./hero";
 import { SpendingTrend } from "./spending-trend";
+import { Tour } from "../tour/tour";
 
 export function OverviewScreen() {
   const { data, error, refetch } = useQuery({ queryKey: ["overview"], queryFn: () => api.get<Overview>("/reports/overview") });
@@ -25,6 +26,7 @@ export function OverviewScreen() {
           {error && !data ? <LoadError error={error} onRetry={refetch} /> : data ? <Content data={data} /> : <Loading rows={7} />}
         </Sheet>
       </div>
+      <Tour />
     </div>
   );
 }

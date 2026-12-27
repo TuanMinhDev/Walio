@@ -164,11 +164,111 @@ export type ThemeSetting = { theme: ThemeKey; updatedAt: string | null; updatedB
 
 /** Bản nháp giao dịch do AI đọc từ câu nói hoặc ảnh, người dùng xem lại rồi mới lưu. amount 0 là chưa nghe rõ. */
 export type SmartDraft = { type: "expense" | "income"; amount: number; note: string; categoryId: number | null; walletId: number | null; date: string; icon: string | null };
-export type VoiceResult = { transcript: string; drafts: SmartDraft[] };
+/**
+ * Ví trong một việc nói ra: "w:<id>" là ví đang có, "n:<thứ tự>" là ví tạo mới trong cùng câu nói, null là câu chưa nói ví.
+ * Mục tiêu tương tự: "g:<id>" mục tiêu đang có, "n:<thứ tự>" mục tiêu tạo trong cùng câu.
+ */
+export type RefKey = string;
+/** Các việc ngoài khoản thu chi mà câu nói yêu cầu. Chưa làm gì cho tới khi người dùng bấm Làm. */
+export type VoiceAction =
+  | { kind: "wallet"; name: string; type: WalletType; openingBalance: number }
+  /** from "income": tiền mới vào (ghi khoản thu vào ví to), không lấy từ ví nào. */
+  | { kind: "transfer"; amount: number; date: string; note: string; from: RefKey | "income" | null; to: RefKey | null }
+  /** wallet "new": tạo ví Tiết kiệm mới để giữ tiền. */
+  | { kind: "goal"; name: string; icon: string; target: number; deadline: string | null; wallet: RefKey | "new" | null }
+  | { kind: "goalEntry"; entry: "deposit" | "withdraw"; goal: RefKey | null; amount: number; date: string; wallet: RefKey | null }
+  | { kind: "debt"; direction: DebtDirection; person: string; amount: number; date: string; dueDate: string | null; wallet: RefKey | null; note: string }
+  /** Lần trả (khoản mình vay) hay lần thu (khoản cho vay) của một khoản nợ đang mở. */
+  | { kind: "payment"; debtId: number | null; person: string; amount: number; date: string; wallet: RefKey | null }
+  /** Sửa một khoản thu chi đã ghi: before là lúc chưa sửa, after là sau khi sửa. */
+  | { kind: "edit"; transactionId: number; before: SmartDraft; after: SmartDraft };
+export type VoiceTurn = { role: "user" | "ai"; text: string };
+/** ask: AI chưa hiểu rõ, hỏi lại người dùng (kèm vài câu trả lời gợi ý) trước khi đưa ra việc. */
+export type VoiceResult = { transcript: string; drafts: SmartDraft[]; actions: VoiceAction[]; ask: { question: string; options: string[] } | null };
 export type ReceiptItem = { name: string; amount: number | null };
 export type ReceiptResult = { draft: SmartDraft; merchant: string; items: ReceiptItem[]; warnings: string[] };
-/** ai: có khóa Gemini dùng được. images: lưu được ảnh hóa đơn lên Cloudinary. */
-export type SmartStatus = { ai: boolean; aiMessage: string | null; images: boolean };
+/** ai: có khóa Gemini dùng được. images: lưu được ảnh hóa đơn lên Cloudinary. credit: lượt AI còn lại, rỗng ở chỗ không cần (admin). */
+export type SmartStatus = { ai: boolean; aiMessage: string | null; images: boolean; credit?: AiCreditBrief };
+
+/** Ba việc tính lượt AI: chốt câu nói (kể cả câu trả lời khi AI hỏi lại), đọc hóa đơn, hỏi Trợ lý. */
+export type AiKind = "voice" | "receipt" | "assistant";
+export type AiUsageCount = Record<AiKind, number>;
+/** Một gói đã mua hoặc được tặng còn dùng được. Gói sắp hết hạn đứng trước, cũng là gói bị trừ trước. */
+export type AiPack = { id: number; name: string; gift: boolean; credits: number; remaining: number; expiresAt: string };
+/**
+ * Lượt AI của một người trong tháng (month, theo múi giờ của họ). resetOn: ngày lượt miễn phí làm mới.
+ * Trừ lượt miễn phí trước, hết mới trừ gói. unlimited: admin cho dùng không giới hạn, vẫn đếm để xem.
+ */
+export type AiCredit = {
+  month: string;
+  resetOn: string;
+  unlimited: boolean;
+  freeQuota: number;
+  freeUsed: number;
+  freeLeft: number;
+  paidLeft: number;
+  left: number;
+  usage: AiUsageCount;
+  packs: AiPack[];
+};
+/** open: đã mở mã QR, chưa báo chuyển. pending: đã báo chuyển, chờ admin. paid: đã cộng lượt (mua hoặc tặng). */
+export type AiOrderStatus = "open" | "pending" | "paid" | "rejected" | "cancelled";
+/** Một lần mua gói hoặc được tặng. code: nội dung chuyển khoản. note: lời nhắn khi tặng, lý do khi từ chối. */
+export type AiOrderDto = {
+  id: number;
+  name: string;
+  gift: boolean;
+  credits: number;
+  price: number;
+  days: number;
+  code: string | null;
+  status: AiOrderStatus;
+  remaining: number;
+  expiresAt: string | null;
+  note: string;
+  createdAt: string;
+  sentAt: string | null;
+  decidedAt: string | null;
+};
+/** popular: gói được mua nhiều nhất (từ 3 đơn), hiện nhãn Nhiều người chọn. */
+export type AiPlanDto = { id: number; name: string; credits: number; price: number; days: number; isActive: boolean; popular: boolean };
+/** Lượt AI gọn cho thẻ Hết lượt và chuông: out là hết lượt; pending: đơn đang chờ admin; news: đơn vừa cộng hoặc bị từ chối mấy ngày gần đây. */
+export type AiCreditBrief = {
+  out: boolean;
+  left: number;
+  unlimited: boolean;
+  freeQuota: number;
+  month: string;
+  resetOn: string;
+  pending: { name: string; credits: number } | null;
+  news: AiOrderDto[];
+};
+/** Màn Gói AI của người dùng. canBuy: admin đã nhập tài khoản nhận tiền. */
+export type MyAiPlan = { credit: AiCredit; plans: AiPlanDto[]; canBuy: boolean; history: AiOrderDto[] };
+/** Tài khoản nhận tiền mua gói. bin: mã ngân hàng trong VietQR. */
+export type AiBank = { bin: string; account: string; holder: string };
+/** Tấm chuyển khoản của một đơn: qr là ảnh PNG (data URL) chuẩn VietQR, đã có số tiền và nội dung. */
+export type AiPayment = { order: AiOrderDto; bank: AiBank & { name: string }; qr: string };
+export type AdminAiOrder = AiOrderDto & { user: { id: number; name: string; handle: string } };
+/** Người được admin đặt lượt miễn phí riêng: free null là không đặt số (chỉ bật không giới hạn). */
+export type AiCustomQuota = { id: number; name: string; unlimited: boolean; free: number | null };
+/**
+ * Trang Gói AI của admin. stats: trong tháng này, số đơn đã cộng (không tính tặng), tiền đã nhận, lượt AI mọi người đã dùng.
+ * open: đơn mở mã QR mấy ngày gần đây mà chưa bấm Tôi đã chuyển khoản, phòng khi người dùng chuyển rồi quên bấm.
+ */
+export type AdminAiOverview = {
+  month: string;
+  stats: { orders: number; revenue: number; used: number };
+  pending: AdminAiOrder[];
+  open: AdminAiOrder[];
+  recent: AdminAiOrder[];
+  plans: AiPlanDto[];
+  freeDefault: number;
+  custom: AiCustomQuota[];
+  bank: AiBank | null;
+};
+/** Tab Gói AI trong modal Người dùng. mode: theo mức chung, đặt riêng (custom), hay không giới hạn. orders: các gói đã cộng, mới nhất trước. */
+export type AccountAi = { credit: AiCredit; freeDefault: number; mode: "default" | "custom" | "unlimited"; custom: number | null; orders: AiOrderDto[] };
 
 /** Một máy đã bật đăng nhập bằng khuôn mặt hoặc vân tay. */
 export type PasskeyDto = { id: string; deviceName: string; createdAt: string; lastUsedAt: string | null };

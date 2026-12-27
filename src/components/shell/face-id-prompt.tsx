@@ -3,6 +3,7 @@ import { ScanFace } from "lucide-react";
 import { useEffect, useState } from "react";
 import { canUseFaceId, faceIdName, unlockHint } from "@/features/auth/face-id";
 import { useEnableFaceId, usePasskeys } from "@/features/settings/face-id-section";
+import { useTouring } from "@/features/tour/tour-store";
 import { isBirthday } from "@/lib/profile";
 import { ActionSheet } from "../ui/action-sheet";
 import { Button } from "../ui/button";
@@ -10,7 +11,10 @@ import { useToday, useUser } from "../user-provider";
 
 const ASKED_KEY = "da-hoi-face-id";
 
-/** Lần đầu vào app trên máy có Face ID mà tài khoản chưa bật ở đâu cả: mời bật một lần. Hôm sinh nhật thì để thiệp chúc mừng hiện trước. */
+/**
+ * Lần đầu vào app trên máy có Face ID mà tài khoản chưa bật ở đâu cả: mời bật một lần. Hôm sinh nhật thì để thiệp chúc mừng hiện trước.
+ * Người mới đăng ký đang xem hướng dẫn thì chờ hướng dẫn xong mới mời.
+ */
 export function FaceIdPrompt() {
   const user = useUser();
   const today = useToday();
@@ -27,15 +31,16 @@ export function FaceIdPrompt() {
     void enable.run();
   };
   const none = data?.length === 0;
+  const touring = useTouring();
   useEffect(() => {
-    if (!none || isBirthday(user.birthday, today) || localStorage.getItem(ASKED_KEY)) return;
+    if (!none || touring || isBirthday(user.birthday, today) || localStorage.getItem(ASKED_KEY)) return;
     let alive = true;
     const timer = setTimeout(() => void canUseFaceId().then((ok) => alive && ok && setName(faceIdName())), 2500);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [none, user.birthday, today]);
+  }, [none, touring, user.birthday, today]);
   if (!name) return null;
   return (
     <ActionSheet title="Đăng nhập nhanh hơn" onClose={close}

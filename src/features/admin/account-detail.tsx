@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import type { AccountDetail, ImageMoveSummary, MoveSummary, StoreMap } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
+import { AccountAiSection } from "./account-ai-section";
 import { accountHandle, PlaceTags } from "./account-tags";
 import { AddKeyForm, KeyRow } from "./ai-keys-section";
 import { Confirm, FromTo, StepHost } from "./confirm-step";
@@ -250,17 +251,17 @@ function ResetPasswordSection({ account }: { account: AccountDetail }) {
 const useAccount = (id: number) => useQuery({ queryKey: ["account", id], queryFn: () => api.get<AccountDetail>(`/admin/accounts/${id}`) });
 const subtitleOf = (a: AccountDetail) => `${accountHandle(a)} · đăng ký ${formatDate(a.createdAt.slice(0, 10))}`;
 
-type Tab = "stores" | "keys" | "profile";
-const TABS = [["stores", "Kho lưu"], ["keys", "Khóa AI"], ["profile", "Hồ sơ"]] as const;
+export type AccountTab = "stores" | "keys" | "ai" | "profile";
+const TABS = [["stores", "Kho lưu"], ["keys", "Khóa AI"], ["ai", "Gói AI"], ["profile", "Hồ sơ"]] as const;
 
 /**
- * Modal một người dùng, mở từ danh sách Người dùng hoặc từ modal một kho. Ba tab cho đỡ dài.
+ * Modal một người dùng, mở từ danh sách Người dùng, từ modal một kho, hoặc từ trang Gói AI (tab: mở sẵn tab Gói AI). Bốn tab cho đỡ dài.
  * Bước xác nhận chuyển kho hiện ngay trong modal (StepHost), không bật hộp thứ hai.
  */
-export function AccountModal({ id, onClose }: { id: number; onClose: () => void }) {
+export function AccountModal({ id, onClose, tab: firstTab = "stores" }: { id: number; onClose: () => void; tab?: AccountTab }) {
   const account = useAccount(id);
   const map = useStoreMap();
-  const [tab, setTab] = useState<Tab>("stores");
+  const [tab, setTab] = useState<AccountTab>(firstTab);
   const a = account.data;
   return (
     <ActionSheet title={a?.name ?? "Người dùng"} wide onClose={onClose}>
@@ -275,6 +276,7 @@ export function AccountModal({ id, onClose }: { id: number; onClose: () => void 
             <div className="grid divide-y divide-line *:py-5 *:first:pt-1 *:last:pb-0">
               {tab === "stores" && <><DatabaseSection account={a} map={map.data} /><ImagesSection account={a} map={map.data} /></>}
               {tab === "keys" && <KeysSection account={a} />}
+              {tab === "ai" && <AccountAiSection id={a.id} name={a.name} />}
               {tab === "profile" && <><ProfileSection account={a} /><NoteSection key={a.note} account={a} /><ResetPasswordSection account={a} /></>}
             </div>
           </div>
@@ -308,6 +310,7 @@ export function AccountDetailScreen({ id }: { id: number }) {
             <ImagesSection account={a} map={map.data} />
           </Columns>
           <Columns className="xl:grid-cols-2"><KeysSection account={a} /><div className="grid gap-4 md:gap-5"><ProfileSection account={a} /><ResetPasswordSection account={a} /></div></Columns>
+          <AccountAiSection id={a.id} name={a.name} />
         </>
       )}
     </Page>

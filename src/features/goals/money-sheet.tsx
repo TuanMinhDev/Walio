@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { useState } from "react";
 import { CategoryOptions } from "@/components/category-options";
 import { Confetti } from "@/components/confetti";
+import { ShortfallNote, useShortfallGuard } from "@/components/shortfall";
 import { Sticker } from "@/components/sticker";
 import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { isGoalIcon } from "@/lib/goals";
 import { formatMoney } from "@/lib/money";
+import { findShortfalls } from "@/lib/shortfall";
 import type { GoalDto, GoalEntryKind } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { useCategories } from "../settings/use-categories";
@@ -52,6 +54,9 @@ function EntryForm({ goal, kind, onClose, onReached }: { goal: GoalDto; kind: Go
     onDone: () => (kind === "deposit" && goal.saved < goal.target && goal.saved + amount >= goal.target ? onReached() : onClose()),
   });
   const tooMuch = kind === "withdraw" && amount > goal.saved;
+  // Góp và mua lấy tiền từ ví đang chọn; rút thì đã chặn theo số tiền mục tiêu đang có.
+  const [short] = kind === "withdraw" ? [] : findShortfalls([{ walletId, amount }], wallets ?? []);
+  const shortGuard = useShortfallGuard(kind === "purchase" ? { confirm: "Vẫn ghi", verb: "Trả" } : { confirm: "Vẫn góp", verb: "Góp" });
   const suggestions = kind === "deposit" ? [...new Set([goal.perMonth, goal.left, 500_000, 1_000_000].filter((n): n is number => Boolean(n)))].slice(0, 4) : [];
   const holderName = goal.wallet?.name ?? "giữ tiền";
   const walletHint = { deposit: `Tiền chuyển từ ví này sang ví ${holderName}.`, withdraw: `Tiền chuyển từ ví ${holderName} về ví này.`, purchase: "Ghi một khoản chi từ ví này." }[kind];
@@ -61,7 +66,7 @@ function EntryForm({ goal, kind, onClose, onReached }: { goal: GoalDto; kind: Go
       footer={<Button type="submit" form="goal-money" className="w-full" disabled={send.pending || !amount || tooMuch || !walletId || (kind === "purchase" && !categoryId)}>
         {kind === "purchase" ? `Ghi đã mua ${formatMoney(amount)}` : `${text.verb} ${formatMoney(amount)}`}
       </Button>}>
-      <form id="goal-money" noValidate data-plain className="grid gap-4" onSubmit={(e) => { e.preventDefault(); send.run(); }}>
+      <form id="goal-money" noValidate data-plain className="grid gap-4" onSubmit={(e) => { e.preventDefault(); shortGuard.guard(short ? [short] : [], () => send.run()); }}>
         <p className="tabular text-[15px] text-mut">Đang có <b className="text-ink">{formatMoney(goal.saved)}</b> trên {formatMoney(goal.target)}</p>
         <div>
           <MoneyInput label={kind === "purchase" ? "Giá mua" : "Số tiền"} value={amount} onValue={setAmount}
@@ -82,6 +87,7 @@ function EntryForm({ goal, kind, onClose, onReached }: { goal: GoalDto; kind: Go
           {!choices.length && <option value="">Chưa có ví khác, bạn thêm ví ở trang Ví</option>}
           {choices.map((w) => <option key={w.id} value={w.id}>{w.name} · {formatMoney(w.balance)}</option>)}
         </Select>
+        {short && <ShortfallNote shortfall={short} />}
         {kind === "purchase" && (
           <Select label="Danh mục" value={categoryId ?? ""} onChange={(e) => setCategory(Number(e.target.value))} error={send.errorOf("categoryId")}>
             <CategoryOptions categories={expenses} />
@@ -92,6 +98,7 @@ function EntryForm({ goal, kind, onClose, onReached }: { goal: GoalDto; kind: Go
           <Input label="Ghi chú (không bắt buộc)" value={note} maxLength={255} placeholder={kind === "purchase" ? `Mua ${goal.name}` : `${text.title} ${goal.name}`} onChange={(e) => setNote(e.target.value)} error={send.errorOf("note")} />
         </div>
       </form>
+      {shortGuard.dialog}
     </ActionSheet>
   );
 }

@@ -3,13 +3,20 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef } from "react";
 import { api, ApiError } from "@/lib/api";
 import { reloadTo } from "@/lib/reload-to";
+import { markNewUser } from "../tour/tour-store";
 
-/** Vào hoặc ra tài khoản đều tải lại cả trang, để không còn dữ liệu của người trước trong bộ nhớ. */
+/**
+ * Vào hoặc ra tài khoản đều tải lại cả trang, để không còn dữ liệu của người trước trong bộ nhớ.
+ * Đăng ký xong thì đánh dấu để Tổng quan tự mở lời chào và hướng dẫn.
+ */
 export function useAuth(path: "/auth/login" | "/auth/register") {
   const running = useRef(false);
   const { mutate, error, isPending, isSuccess } = useMutation({
     mutationFn: (input: Record<string, string>) => api.post(path, input),
-    onSuccess: () => reloadTo("/tong-quan"),
+    onSuccess: () => {
+      if (path === "/auth/register") markNewUser();
+      reloadTo("/tong-quan");
+    },
     onError: () => {
       running.current = false;
     },

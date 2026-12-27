@@ -1,6 +1,8 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { api, ApiError } from "@/lib/api";
+import { isOutOfCredit } from "../ai-plans/use-ai-plan";
 
 export type ChatItem = { role: "user" | "assistant"; text: string; failed?: boolean };
 type Reply = { reply: string; suggestions: string[] };
@@ -40,6 +42,7 @@ export function useChat() {
   const setItems = write;
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
+  const queries = useQueryClient();
 
   const send = useCallback(async (text: string) => {
     const question = text.trim();
@@ -55,10 +58,12 @@ export function useChat() {
       setSuggestions(suggestions);
     } catch (error) {
       setItems([...history, { role: "assistant", failed: true, text: error instanceof ApiError ? error.message : "Có lỗi xảy ra, bạn thử lại sau" }]);
+      // Hết lượt AI: tải lại số lượt để màn hiện thẻ Hết lượt và khóa ô hỏi.
+      if (isOutOfCredit(error)) void queries.invalidateQueries({ queryKey: ["smart-status"] });
     } finally {
       setPending(false);
     }
-  }, [items, pending, setItems]);
+  }, [items, pending, setItems, queries]);
 
   const reset = useCallback(() => {
     setItems([]);

@@ -1,0 +1,50 @@
+/**
+ * Ngân hàng nhận chuyển khoản qua mã VietQR (Napas 247). bin là mã ngân hàng trong mã QR.
+ * Lấy từ danh sách ngân hàng của VietQR, chỉ giữ những nơi nhận chuyển khoản nhanh.
+ */
+export const BANKS = [
+  { bin: "970436", name: "Vietcombank" },
+  { bin: "970415", name: "VietinBank" },
+  { bin: "970418", name: "BIDV" },
+  { bin: "970405", name: "Agribank" },
+  { bin: "970407", name: "Techcombank" },
+  { bin: "970422", name: "MB Bank" },
+  { bin: "970416", name: "ACB" },
+  { bin: "970432", name: "VPBank" },
+  { bin: "970423", name: "TPBank" },
+  { bin: "970403", name: "Sacombank" },
+  { bin: "970441", name: "VIB" },
+  { bin: "970443", name: "SHB" },
+  { bin: "970437", name: "HDBank" },
+  { bin: "970448", name: "OCB" },
+  { bin: "970426", name: "MSB" },
+  { bin: "970440", name: "SeABank" },
+  { bin: "970431", name: "Eximbank" },
+  { bin: "970449", name: "LPBank" },
+  { bin: "970428", name: "Nam A Bank" },
+  { bin: "970409", name: "Bac A Bank" },
+  { bin: "970425", name: "ABBANK" },
+  { bin: "970412", name: "PVcomBank" },
+  { bin: "970452", name: "KienlongBank" },
+  { bin: "970438", name: "BaoViet Bank" },
+  { bin: "970427", name: "VietABank" },
+  { bin: "970419", name: "NCB" },
+  { bin: "970400", name: "Saigonbank" },
+  { bin: "970430", name: "PGBank" },
+  { bin: "970454", name: "BVBank (Bản Việt)" },
+  { bin: "970433", name: "VietBank" },
+  { bin: "970429", name: "SCB" },
+  { bin: "970414", name: "MBV" },
+  { bin: "546034", name: "Cake by VPBank" },
+  { bin: "546035", name: "Ubank by VPBank" },
+  { bin: "963388", name: "Timo" },
+  { bin: "970424", name: "Shinhan Bank" },
+  { bin: "970457", name: "Woori Bank" },
+  { bin: "422589", name: "CIMB" },
+  { bin: "668888", name: "KBank" },
+  { bin: "970434", name: "Indovina Bank" },
+  { bin: "970446", name: "Co-opBank" },
+] as const;
+
+export const bankName = (bin: string) => BANKS.find((b) => b.bin === bin)?.name ?? bin;
+export const isBank = (bin: string) => BANKS.some((b) => b.bin === bin);

@@ -1,6 +1,7 @@
 import { CATEGORY_ICONS, iconLabel } from "@/lib/category-icons";
 import { categoryTree } from "@/lib/category-tree";
 import { addDays, weekdayName } from "@/lib/dates";
+import { ACTION_SCHEMA_PROPS, actionLines, actionRules, walletLines, type ActionContext } from "./actions";
 import type { DraftContext } from "./normalize";
 
 /* Lời dặn và khuôn JSON cho Gemini. Khuôn theo kiểu OpenAPI mà Gemini nhận ở responseSchema. */
@@ -31,18 +32,23 @@ const MONEY_RULES = `Số tiền là số nguyên, đơn vị đồng:
 - "hai trăm" đứng một mình khi nói về tiền chi tiêu hằng ngày là 200000.
 - Không nghe rõ số tiền thì để 0, không đoán.`;
 
-export function voicePrompt(ctx: DraftContext) {
-  return `Bạn giúp ghi sổ thu chi. Người dùng nói tiếng Việt, có thể nói nhiều khoản trong một câu. Tách thành từng giao dịch.
+export function voicePrompt(ctx: ActionContext) {
+  return `Bạn giúp ghi sổ thu chi và quản lý ví. Người dùng nói tiếng Việt, có thể nói nhiều khoản, nhiều việc trong một câu. Tách thành từng giao dịch, từng việc.
 Hôm nay là ${weekdayName(ctx.today)} ${ctx.today}. Hôm qua là ${addDays(ctx.today, -1)}, hôm kia là ${addDays(ctx.today, -2)}.
 Không nói ngày thì dùng hôm nay. Không bao giờ trả ngày sau hôm nay.
 ${MONEY_RULES}
 Loại: mặc định là chi (expense). Lương, thưởng, được cho, bán được, nhận tiền là thu (income).
 note: tên khoản ngắn gọn 1 tới 5 chữ, viết hoa chữ đầu, ví dụ "Ăn trưa", "Cà phê", "Đổ xăng".
 ${CATEGORY_RULE} Đúng loại thu hoặc chi.
-walletId: chỉ chọn khi câu nhắc tới cách trả: thẻ, chuyển khoản là ví ngân hàng; tiền mặt; Momo, ZaloPay là ví điện tử. Không nhắc thì null.
+walletId: chỉ chọn khi câu nhắc tới cách trả: nhắc đúng tên một ví trong danh sách thì chọn ví đó; thẻ, chuyển khoản là ví ngân hàng; tiền mặt; Momo, ZaloPay là ví điện tử. Không nhắc thì null, ứng dụng sẽ hỏi người dùng. Câu nhắc ví một lần cho cả câu (ví dụ cuối câu nói "tất cả bằng MoMo") thì áp cho mọi khoản.
 transcript: viết lại câu người dùng nói, đúng chính tả.
-Không có khoản thu chi nào thì trả mảng rỗng.
-${lists(ctx)}
+Không có khoản thu chi nào thì transactions là mảng rỗng.
+${actionRules()}
+Danh mục (id: tên, loại; dòng thụt vào là danh mục phụ):
+${categoryLines(ctx.categories)}
+Ví (id: tên, loại):
+${walletLines(ctx)}
+${actionLines(ctx)}
 ${ICON_RULE}`;
 }
 
@@ -88,8 +94,9 @@ export const VOICE_SCHEMA = {
         required: ["type", "amount", "note", "categoryId", "walletId", "date", "icon"],
       },
     },
+    ...ACTION_SCHEMA_PROPS,
   },
-  required: ["transcript", "transactions"],
+  required: ["transcript", "transactions", ...Object.keys(ACTION_SCHEMA_PROPS)],
 };
 
 export const RECEIPT_SCHEMA = {

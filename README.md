@@ -26,9 +26,22 @@ Những lần sau chỉ cần `npm run dev`. Bước 3 chạy lại nhiều lầ
 - Đăng nhập bằng email hoặc tên đăng nhập trong cùng một ô: có `@` là email. Người không có email bấm **Chưa có email? Đăng ký bằng tên đăng nhập** ở màn đăng ký. Tên đăng nhập gồm 3 đến 40 ký tự: chữ không dấu, số, dấu chấm, gạch dưới.
 - Admin chỉ nằm trong DB, không ghi ở `.env`. `npm run admin` nhận email hoặc tên đăng nhập, tạo admin mới hoặc biến tài khoản có sẵn thành admin và đặt mật khẩu mới. Quên mật khẩu admin thì cũng chạy lệnh này.
 
+## Hướng dẫn dùng app
+
+Nút **?** cạnh chuông ở Tổng quan mở lớp hướng dẫn: màn tối lại, chừa sáng từng chỗ một (tổng tiền, Nói, Chụp hóa đơn, Nhập tay, các ví, chuông, thanh dưới hoặc menu trái, trợ lý AI, nút ?), robot trợ lý cầm thẻ giải thích. Có Tiếp, Quay lại, Bỏ qua; máy tính dùng phím mũi tên và Esc. Chỗ nào không có trên màn thì bỏ bước đó.
+
+- Đăng ký xong, Tổng quan tự mở lời chào gọi tên kèm hướng dẫn một lần trên máy đó. Dấu "vừa đăng ký" nằm ở `localStorage`, không lưu trong DB, nên đăng nhập ở máy khác thì không tự hiện; vẫn bấm nút ? được.
+- Đang hướng dẫn thì lời mời bật Face ID và bong bóng của trợ lý chờ tới khi xong.
+
 ## Nói và chụp hóa đơn
 
 Hai nút đầu màn Tổng quan. **Nói để ghi** nghe câu nói ngay trên trang, ví dụ "cà phê 30 nghìn, đổ xăng 50 nghìn". **Chụp hóa đơn** đọc tổng tiền, ngày và nơi mua. Cả hai đều hiện bản nháp để người dùng sửa trước khi lưu, không tự lưu.
+
+- **Nói để điều khiển**: ngoài khoản thu chi, câu nói còn tạo được ví, chuyển hay nạp tiền giữa ví, tạo mục tiêu tiết kiệm, góp hoặc rút mục tiêu, ghi khoản nợ, lần trả nợ và sửa khoản đã ghi. Câu nghe được hiện ra để sửa, bấm **Chốt** thì AI đưa ra từng việc thành thẻ, bấm **Làm N việc** mới thật sự làm. Một bước lỗi thì hoàn lại các bước đã làm. Không xóa gì bằng giọng nói.
+- **AI hỏi lại**: AI chưa rõ (thường là muốn sửa mà chưa biết khoản nào) thì hỏi trong khung trò chuyện, có câu trả lời gợi ý để bấm, gõ hoặc nói câu trả lời. Hiểu rồi mới đưa ra việc.
+- **Hỏi ví, báo thiếu tiền**: câu nói hay hóa đơn không nhắc ví thì hỏi ví (chỉ có một ví thì lấy luôn). Ví không đủ tiền thì báo trên thẻ và hỏi lại trước khi lưu, ở cả nhập tay, chuyển ví, góp mục tiêu, cho vay, trả nợ.
+- **Chia tiền hóa đơn**: đọc xong hỏi bạn trả hết hay chia với người khác. Chia đều (làm tròn tới 1.000đ, phần lẻ tính vào bạn), theo món hoặc tự nhập. Phần của bạn là khoản chi, phần người khác thành khoản họ nợ bạn ở mục Khoản nợ, ghi chú là nơi mua và các món của người đó. Tất cả trả từ cùng một ví nên số dư trừ đủ cả hóa đơn.
+- **Lưu xong**: hiện lại các khoản, việc vừa làm và số dư ví trước, sau. Sửa hoặc xóa từng khoản ngay đó, hoặc hoàn tác cả lần.
 
 - **Gemini** hiểu câu nói và đọc ảnh. Admin nhập nhóm khóa chung ở **Quản trị → Khóa AI và ảnh**, và nếu muốn thì nhập nhóm khóa riêng cho từng tài khoản (xem phần Quản trị hệ thống). Lấy khóa miễn phí tại https://aistudio.google.com/apikey. Nhập nhiều khóa, mỗi khóa từ một tài khoản Google khác nhau, thì có thêm lượt dùng.
 - App dùng khóa trong nhóm theo thứ tự từ trên xuống. Khóa hết lượt thì tự nghỉ và chuyển sang khóa kế tiếp. Hết lượt trong ngày thì nghỉ tới khi Google làm mới, khoảng 14 đến 15 giờ chiều giờ Việt Nam. Hết lượt theo phút thì nghỉ theo thời gian Google báo. Khóa sai thì bị tắt, admin bấm thử lại sau khi sửa.
@@ -36,6 +49,17 @@ Hai nút đầu màn Tổng quan. **Nói để ghi** nghe câu nói ngay trên t
 - Trình duyệt nghe được tiếng Việt (Chrome, Edge, Safari) thì chữ hiện ngay khi nói. Trình duyệt khác thì ghi âm rồi gửi cho Gemini.
 - **Cloudinary** lưu ảnh hóa đơn, đã thu nhỏ còn cạnh dài 1600 px. Admin nhập Cloudinary chung ở cùng màn. Chưa có Cloudinary thì vẫn ghi giao dịch được, chỉ không kèm ảnh. Xóa giao dịch thì app xóa luôn ảnh.
 - Khóa Gemini, API secret của Cloudinary và link DB được mã hóa AES-256-GCM bằng khóa suy ra từ `JWT_SECRET` trước khi lưu.
+
+## Gói AI
+
+Mỗi lần AI làm được việc tính là một **lượt**: một lần Nói (cả câu trả lời khi AI hỏi lại), một lần đọc hóa đơn, một câu hỏi Trợ lý. AI lỗi hay ảnh không phải hóa đơn thì không trừ lượt. Nhập tay, chụp món không tốn lượt. Lượt được tính với mọi người, kể cả tài khoản có khóa AI riêng.
+
+- **Lượt miễn phí** làm mới ngày 1 hằng tháng theo múi giờ của người dùng, không cộng dồn. Mức chung mặc định 30 lượt, admin đổi ở **Quản trị → Gói AI**. Admin đặt riêng cho từng người ở **Người dùng → tab Gói AI**: theo mức chung, một số riêng, hoặc không giới hạn (vẫn đếm lượt để xem, không bao giờ chặn).
+- **Gói mua**: admin tạo gói (tên, số lượt, giá, số ngày dùng). Gói đã có người mua thì không xóa được, tắt Đang bán để ẩn. Trừ lượt miễn phí trước, hết mới trừ gói sắp hết hạn nhất. Gói hết hạn thì lượt còn lại mất.
+- **Mua bằng chuyển khoản**: người dùng chọn gói thì app tạo đơn có nội dung riêng dạng `AI 3KMP` và mã QR VietQR (đúng số tài khoản, số tiền, nội dung). Họ chuyển xong bấm **Tôi đã chuyển khoản**, đơn sang chờ xác nhận. Admin thấy tiền vào đúng nội dung thì bấm xác nhận, lượt được cộng ngay và chuông của người đó báo. Admin từ chối thì ghi lý do cho họ thấy. App không tự đối soát với ngân hàng.
+- Tài khoản nhận tiền (ngân hàng, số tài khoản, tên chủ tài khoản) admin nhập ở **Quản trị → Gói AI**. Chưa nhập thì người dùng chưa mua được gói. Nhập xong nên tự quét thử mã QR bằng app ngân hàng.
+- **Admin tặng lượt**: ở tab Gói AI của một người, nhập số lượt, số ngày dùng và lời nhắn. Lượt tặng là một gói giá 0đ.
+- Hết lượt thì Nói, Chụp hóa đơn và Trợ lý báo hết lượt trước khi gọi Gemini, kèm nút xem gói và nút nhập tay. Còn 5 lượt trở xuống thì chuông nhắc.
 
 ## Ảnh theo ngày
 
@@ -118,3 +142,4 @@ Thêm một khối trong `src/styles/themes.css` và một dòng trong `src/lib/
 - Cập nhật bảng bằng `npx prisma migrate deploy`. Kho riêng tự cập nhật bảng khi có người dùng nó lần đầu sau mỗi lần khởi động.
 - Migration `20261222180000_account_storage` đổi bảng gán kho từ theo email sang theo tài khoản. Kho đã gán cho email chưa đăng ký sẽ bị bỏ; kho của email đã có tài khoản được giữ.
 - Migration `20261222200000_pending_stores` thêm bảng `pending_stores` cho việc gán trước. Kho gán cho email chưa đăng ký đã bị bỏ ở migration trước thì admin nhập lại ở khối gán trước.
+- Migration `20261226120000_ai_plans` thêm hai cột lượt AI vào `users` và ba bảng `ai_plans`, `ai_orders`, `ai_usage`. Sau khi chạy, admin vào **Quản trị → Gói AI** nhập tài khoản nhận tiền và tạo gói.

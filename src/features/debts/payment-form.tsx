@@ -1,6 +1,7 @@
 "use client";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { ShortfallNote, useShortfallGuard } from "@/components/shortfall";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, MoneyInput } from "@/components/ui/field";
@@ -9,8 +10,10 @@ import { useToday } from "@/components/user-provider";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { findShortfalls } from "@/lib/shortfall";
 import type { DebtDto, DebtPaymentDto } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
+import { useWallets } from "../wallets/use-wallets";
 import { DebtStatus } from "./debt-card";
 import { DEBT_TEXT } from "./use-debts";
 import { WalletSelect } from "./wallet-select";
@@ -54,15 +57,21 @@ function PaymentForm({ debt }: { debt: DebtDto }) {
   const [walletId, setWallet] = useState(debt.wallet?.id ?? null);
   const send = useAction(() => api.post(`/debts/${debt.id}/payments`, { amount, date, walletId, note: "" }), { done: debt.direction === "borrowed" ? "Đã ghi lần trả" : "Đã ghi lần thu" });
   const tooMuch = amount > debt.remaining;
+  // Trả nợ vay thì tiền ra khỏi ví; thu nợ cho mượn thì tiền vào, không cần báo.
+  const { data: wallets } = useWallets();
+  const [short] = debt.direction === "borrowed" ? findShortfalls([{ walletId, amount }], wallets ?? []) : [];
+  const shortGuard = useShortfallGuard({ confirm: "Vẫn trả", verb: "Trả" });
   return (
-    <form noValidate data-plain className="grid gap-3 rounded-2xl bg-soft p-3.5" onSubmit={(e) => { e.preventDefault(); send.run(); }}>
+    <form noValidate data-plain className="grid gap-3 rounded-2xl bg-soft p-3.5" onSubmit={(e) => { e.preventDefault(); shortGuard.guard(short ? [short] : [], () => send.run()); }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <MoneyInput label="Số tiền" value={amount} onValue={setAmount} error={tooMuch ? `Tối đa ${formatMoney(debt.remaining)}` : send.errorOf("amount")} />
         <Input label="Ngày" type="date" value={date} min={debt.startDate} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} error={send.errorOf("date")} />
       </div>
       <WalletSelect label={text.payWallet} value={walletId} onChange={setWallet} error={send.errorOf("walletId")}
         hint={debt.direction === "borrowed" ? "Số dư ví này giảm đúng bằng số tiền trả." : "Số dư ví này tăng đúng bằng số tiền nhận."} />
+      {short && <ShortfallNote shortfall={short} />}
       <Button type="submit" disabled={send.pending || !amount || tooMuch}>{text.pay}</Button>
+      {shortGuard.dialog}
     </form>
   );
 }

@@ -1,3 +1,4 @@
+import type { Shortfall } from "@/lib/shortfall";
 import type { TransactionDto, WalletDto } from "@/lib/types";
 import type { Draft } from "./use-draft";
 
@@ -16,6 +17,13 @@ export function balanceChanges(draft: Draft, wallets: WalletDto[], original?: Tr
   return wallets
     .map((w) => ({ id: w.id, name: w.name, before: w.balance, after: w.balance - (old ? walletDelta(old, w.id) : 0) + walletDelta(draft, w.id) }))
     .filter((w) => w.id === draft.walletId || (draft.type === "transfer" && w.id === draft.toWalletId) || w.before !== w.after);
+}
+
+/** Ví bị âm thêm nếu lưu: dùng cho dòng báo và hộp hỏi lại. */
+export function shortfallsOf(draft: Draft, wallets: WalletDto[], original?: TransactionDto): Shortfall[] {
+  return balanceChanges(draft, wallets, original)
+    .filter((c) => c.after < 0 && c.after < c.before)
+    .map((c) => ({ walletId: c.id, name: c.name, balance: c.before, need: c.before - c.after, after: c.after }));
 }
 
 /** Phần chi thêm của một ngân sách danh mục trong tháng của giao dịch. memberIds: danh mục chính và các danh mục phụ của nó. */

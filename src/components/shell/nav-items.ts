@@ -1,4 +1,4 @@
-import { ChartColumn, Database, Gauge, Network, HandCoins, House, Images, KeyRound, LayoutDashboard, List, Menu, Palette, Settings, Target, Users, Wallet, type LucideIcon } from "lucide-react";
+import { ChartColumn, Database, Gauge, Network, HandCoins, House, Images, KeyRound, LayoutDashboard, List, Menu, Palette, Settings, Sparkles, Target, Users, Wallet, type LucideIcon } from "lucide-react";
 
 /** short: nhãn ngắn cho thanh hẹp ở tablet. */
 export type NavItem = { href: string; label: string; short?: string; icon: LucideIcon };
@@ -16,6 +16,8 @@ export const DAILY: NavItem[] = [
   { href: "/khoan-no", label: "Khoản nợ", short: "Nợ", icon: HandCoins },
   { href: "/bao-cao", label: "Báo cáo", icon: ChartColumn },
   PHOTOS,
+  /** Lượt AI còn lại và mua thêm gói. */
+  { href: "/goi-ai", label: "Gói AI", short: "AI", icon: Sparkles },
 ];
 export const SETTINGS: NavItem = { href: "/cai-dat", label: "Cài đặt", icon: Settings };
 export const ADMIN: NavItem = { href: "/quan-tri", label: "Màu giao diện", short: "Màu", icon: Palette };
@@ -31,6 +33,7 @@ export const ADMIN_ITEMS: NavItem[] = [
   { href: "/quan-tri/kho-db", label: "Kho DB", short: "DB", icon: Database },
   { href: "/quan-tri/kho-key", label: "Kho key", short: "Key", icon: KeyRound },
   { href: "/quan-tri/kho-anh", label: "Kho ảnh", short: "Ảnh", icon: Images },
+  { href: "/quan-tri/goi-ai", label: "Gói AI", short: "AI", icon: Sparkles },
   ADMIN,
   { href: "/quan-tri/cai-dat", label: "Cài đặt", short: "Cài đặt", icon: Settings },
 ];
@@ -44,6 +47,6 @@ export const TABS: NavItem[] = [
   { href: "/muc-khac", label: "Mục khác", icon: Menu },
 ];
 /** Những màn điện thoại mở từ Mục khác. */
-export const MORE_PATHS = ["/vi", "/muc-tieu", "/ngan-sach", "/khoan-no", "/bao-cao"];
+export const MORE_PATHS = ["/vi", "/muc-tieu", "/ngan-sach", "/khoan-no", "/bao-cao", "/goi-ai"];
 /** /quan-tri chỉ sáng khi đứng đúng trang đó, vì các trang quản trị khác nằm bên dưới nó. */
 export const isActive = (path: string, href: string) => path === href || (href !== ADMIN.href && path.startsWith(`${href}/`));

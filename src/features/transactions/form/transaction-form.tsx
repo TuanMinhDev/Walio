@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { IconChoice } from "@/components/icon-picker";
+import { useShortfallGuard } from "@/components/shortfall";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
@@ -10,6 +11,7 @@ import type { CategoryDto, TransactionDto, WalletDto } from "@/lib/types";
 import type { TransactionInput } from "@/server/modules/transactions/schema";
 import { AmountInput } from "./amount-input";
 import { CategoryPicker } from "./category-picker";
+import { shortfallsOf } from "./effect";
 import { EffectPanel } from "./effect-panel";
 import { toInput, useDraft, type Draft } from "./use-draft";
 
@@ -32,6 +34,8 @@ export function TransactionForm({ start, original, wallets, categories, pending,
   const [autoIcon, setAutoIcon] = useState(() => !start.icon || start.icon === suggestIcon(start.note));
   const options = (exclude?: number) => wallets.filter((w) => w.id !== exclude).map((w) => <option key={w.id} value={w.id}>{w.name}{w.isArchived ? " (đã cất)" : ""}</option>);
   const canTransfer = wallets.length > 1;
+  // Ví không đủ tiền thì hỏi lại một lần trước khi lưu, vẫn cho lưu.
+  const shortGuard = useShortfallGuard();
   return (
     <form
       noValidate
@@ -39,7 +43,7 @@ export function TransactionForm({ start, original, wallets, categories, pending,
       className="grid items-start gap-5 lg:gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit(toInput(draft));
+        shortGuard.guard(shortfallsOf(draft, wallets, original), () => onSubmit(toInput(draft)));
       }}
     >
       <div className="card grid min-w-0 gap-5">
@@ -64,6 +68,7 @@ export function TransactionForm({ start, original, wallets, categories, pending,
         <EffectPanel draft={draft} original={original} wallets={wallets} />
         <Button type="submit" disabled={pending || !draft.amount}>{pending ? "Đang lưu…" : original ? "Lưu thay đổi" : "Lưu giao dịch"}</Button>
       </aside>
+      {shortGuard.dialog}
     </form>
   );
 }

@@ -39,7 +39,7 @@ export function SideNav() {
   const user = useUser();
   const admin = user.role === "admin";
   return (
-    <aside className="fixed inset-y-0 left-0 z-20 hidden w-[88px] flex-col overflow-y-auto border-r border-line/60 bg-white/75 px-2.5 pt-5 pb-4 backdrop-blur-xl md:flex xl:w-64 xl:px-4 xl:pt-6">
+    <aside data-tour="nav" className="fixed inset-y-0 left-0 z-20 hidden w-[88px] flex-col overflow-y-auto border-r border-line/60 bg-white/75 px-2.5 pt-5 pb-4 backdrop-blur-xl md:flex xl:w-64 xl:px-4 xl:pt-6">
       <Link href={admin ? ADMIN_HOME : "/tong-quan"} aria-label="Quản Lý Chi Tiêu, về trang đầu" className="flex items-center justify-center gap-2.5 xl:justify-start xl:px-2">
         <span className="accent-bg grid size-10 shrink-0 place-items-center rounded-[14px] text-white shadow-[0_8px_18px_-8px_var(--primary)]"><Wallet aria-hidden className="size-5" /></span>
         <span className="hidden text-[18px] leading-tight font-semibold text-deep xl:block">Quản Lý Chi Tiêu</span>

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useTouring } from "@/features/tour/tour-store";
 import { Mascot } from "../mascot";
 import { ADD_PATH, ASSISTANT_PATH } from "./nav-items";
 
@@ -40,11 +41,12 @@ function lineFor(path: string) {
 
 /**
  * Nhân vật trợ lý ở góc phải dưới. Vào màn thì bật lên, lát sau hiện bong bóng hỏi một câu kèm hai nút trả lời nhanh.
- * Bấm vào nhân vật là mở trợ lý AI. Ẩn khi đang ở màn trợ lý hoặc đang nhập giao dịch.
+ * Bấm vào nhân vật là mở trợ lý AI. Ẩn khi đang ở màn trợ lý hoặc đang nhập giao dịch. Đang hướng dẫn thì không hiện bong bóng.
  */
 export function AssistantFab() {
   const path = usePathname();
   const [bubble, setBubble] = useState<{ path: string; text: string } | null>(null);
+  const touring = useTouring();
   const hidden = path === ASSISTANT_PATH || path.startsWith(ADD_PATH) || /\/sua$/.test(path);
   useEffect(() => {
     if (hidden) return;
@@ -62,7 +64,7 @@ export function AssistantFab() {
   }, [path, hidden]);
   if (hidden) return null;
   // Bong bóng của màn trước không hiện sang màn mới.
-  const line = bubble?.path === path ? bubble.text : null;
+  const line = !touring && bubble?.path === path ? bubble.text : null;
   return (
     <div className="pointer-events-none fixed right-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-20 flex flex-col items-end gap-2 md:right-7 md:bottom-7">
       <AnimatePresence>
@@ -81,7 +83,7 @@ export function AssistantFab() {
       </AnimatePresence>
       <motion.div key={path} initial={{ opacity: 0, scale: 0.3, y: 40, rotate: -30 }} animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }} transition={{ delay: 0.35, type: "spring", stiffness: 300, damping: 16 }}
         whileHover={{ scale: 1.1, rotate: -6 }} whileTap={{ scale: 0.88 }} className="pointer-events-auto">
-        <Link href={ASSISTANT_PATH} aria-label="Hỏi trợ lý AI" className="relative grid size-[62px] place-items-center rounded-full bg-white shadow-[0_16px_34px_-12px_var(--primary)] ring-1 ring-line/60 md:size-[68px]">
+        <Link href={ASSISTANT_PATH} aria-label="Hỏi trợ lý AI" data-tour="fab" className="relative grid size-[62px] place-items-center rounded-full bg-white shadow-[0_16px_34px_-12px_var(--primary)] ring-1 ring-line/60 md:size-[68px]">
           <span aria-hidden className="animate-ping-soft absolute inset-0 rounded-full bg-primary/20" />
           {/* Nhân vật nhún nhảy nhẹ, có lời thoại thì lắc đầu như đang nói.
               Đổi kiểu thì dựng lại phần tử: bỏ rotate khỏi vòng lặp đang chạy làm motion tính ra thời lượng âm và báo lỗi. */}

@@ -43,13 +43,13 @@ export function QuickCapture() {
     <>
       <div className="flex gap-2 sm:gap-2.5">
         <Lift i={0}>
-          <button type="button" onClick={() => setOpen({ kind: "voice" })} className={cn(PILL, "bg-white text-strong shadow-[0_12px_24px_-14px_#0a1430]")}><Mic aria-hidden className="size-[18px] shrink-0" />Nói</button>
+          <button type="button" data-tour="say" onClick={() => setOpen({ kind: "voice" })} className={cn(PILL, "bg-white text-strong shadow-[0_12px_24px_-14px_#0a1430]")}><Mic aria-hidden className="size-[18px] shrink-0" />Nói</button>
         </Lift>
         <Lift i={1}>
-          <button type="button" onClick={() => setChoosing(true)} className={cn(PILL, GLASS)}><Camera aria-hidden className="size-[18px] shrink-0" />Chụp hóa đơn</button>
+          <button type="button" data-tour="snap" onClick={() => setChoosing(true)} className={cn(PILL, GLASS)}><Camera aria-hidden className="size-[18px] shrink-0" />Chụp hóa đơn</button>
         </Lift>
         <Lift i={2}>
-          <Link href="/giao-dich/them" className={cn(PILL, GLASS)}><Keyboard aria-hidden className="size-[18px] shrink-0" />Nhập tay</Link>
+          <Link href="/giao-dich/them" data-tour="type" className={cn(PILL, GLASS)}><Keyboard aria-hidden className="size-[18px] shrink-0" />Nhập tay</Link>
         </Lift>
       </div>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />

@@ -21,7 +21,8 @@ export function TabBar() {
     const active = path !== ADD_PATH && current(href);
     return (
       <Link key={href} href={href} aria-current={active ? "page" : undefined} className={ITEM}>
-        <span className="relative grid h-8 w-14 place-items-center">
+        {/* Admin có nhiều mục hơn nên viên nền hẹp hơn, cho vừa một hàng trên điện thoại nhỏ. */}
+        <span className={`relative grid h-8 place-items-center ${admin ? "w-10" : "w-14"}`}>
           {active && <motion.span layoutId="tab-bar-active" transition={{ type: "spring", stiffness: 460, damping: 34 }} className="absolute inset-0 rounded-full bg-nav" />}
           <Icon aria-hidden className="relative size-[22px]" />
         </span>
@@ -37,7 +38,7 @@ export function TabBar() {
     </Link>
   );
   return (
-    <nav aria-label="Các màn chính" className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-20 mx-auto grid h-[66px] max-w-[460px] rounded-[26px] bg-white/90 px-1 shadow-[0_14px_36px_-14px_#0f172a59] ring-1 ring-line/60 backdrop-blur-xl md:hidden"
+    <nav aria-label="Các màn chính" data-tour="nav" className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-20 mx-auto grid h-[66px] max-w-[460px] rounded-[26px] bg-white/90 px-1 shadow-[0_14px_36px_-14px_#0f172a59] ring-1 ring-line/60 backdrop-blur-xl md:hidden"
       style={{ gridTemplateColumns: `repeat(${admin ? tabs.length : 5}, minmax(0, 1fr))` }}>
       {admin ? tabs : [...tabs.slice(0, 2), add, ...tabs.slice(2)]}
     </nav>
