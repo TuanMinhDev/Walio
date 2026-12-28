@@ -69,6 +69,18 @@ App bán **gói thành viên theo tính năng**, không có gói miễn phí. M�
 - Tài khoản nhận tiền admin nhập ở **Quản trị → Gói**. Chưa nhập thì người dùng chưa mua được gói.
 - **Admin tặng**: ở tab Gói của một người, tặng một gói (hạng và số ngày, bật ngay như khi mua) hoặc lượt AI lẻ dùng trong số ngày chọn.
 
+## Thông báo trên điện thoại
+
+Thông báo đẩy theo chuẩn Web Push của trình duyệt, không cần Firebase hay đưa app lên chợ ứng dụng. Bật ở **Cài đặt → Thông báo**.
+
+- Android (Chrome) và máy tính nhận được cả khi đã tắt app.
+- iPhone chỉ nhận khi đã thêm app vào Màn hình chính (iOS 16.4 trở lên) rồi bật từ trong app đó. Mở bằng Safari thì mục Thông báo hiện hướng dẫn thêm vào Màn hình chính; mở trong Zalo, Facebook thì nhắc mở bằng trình duyệt.
+- Loại thông báo: nhắc ghi sổ lúc khoảng 20 giờ nếu hôm đó chưa ghi khoản nào, ngân sách chạm 80% và khi vượt (báo ngay lúc lưu), khoản nợ đến hạn ngày mai và hôm nay, đơn mua gói được duyệt hay bị từ chối, được admin tặng gói hoặc lượt AI, gói còn 3 ngày và còn 1 ngày. Gói đã hết hạn thì không nhắc ghi sổ. Admin nhận báo khi có đơn mới chờ xác nhận. Mỗi người tự tắt từng loại.
+- Mỗi việc chỉ báo một lần (bảng `push_sent`). Thông báo hiện trên màn hình khóa nên không ghi số dư hay số tiền trong sổ.
+- Khóa VAPID app tự tạo lần đầu và cất trong `app_settings` (khóa riêng được mã hóa), không cần thêm vào `.env`.
+- Lịch tối chạy bằng Vercel Cron (`vercel.json`, 13:00 giờ UTC là 20 giờ Việt Nam; gói Vercel miễn phí có thể lệch trong vòng một giờ). Nhắc ghi sổ, nợ, gói sắp hết hạn đều đi qua lịch này.
+- Máy đã gỡ app hoặc hủy quyền thì nhà mạng trả lỗi và app tự bỏ máy đó. Đăng xuất thì máy đó thôi nhận thông báo của tài khoản.
+
 ## Ảnh theo ngày
 
 Trang **Ảnh** (`/anh`) là lịch tháng: ô ngày có ảnh thì hiện ảnh mới nhất của ngày đó, nhiều ảnh thì có số ở góc. Bấm một ngày để xem ảnh lớn, vuốt trái phải (hoặc phím ← →) để qua ảnh khác. Hết ảnh của ngày thì sang ngày kế. Ở Tổng quan có dải **Ảnh gần đây**.
@@ -152,3 +164,5 @@ Thêm một khối trong `src/styles/themes.css` và một dòng trong `src/lib/
 - Migration `20261222200000_pending_stores` thêm bảng `pending_stores` cho việc gán trước. Kho gán cho email chưa đăng ký đã bị bỏ ở migration trước thì admin nhập lại ở khối gán trước.
 - Migration `20261226120000_ai_plans` thêm hai cột lượt AI vào `users` và ba bảng `ai_plans`, `ai_orders`, `ai_usage`. Sau khi chạy, admin vào **Quản trị → Gói** nhập tài khoản nhận tiền và tạo gói.
 - Migration `20261228160000_member_plans` thêm gói thành viên: cột `plan_tier`, `plan_until`, `plan_ai_monthly`, `plan_trial` trong `users`, cột `tier` trong `ai_plans` và `ai_orders`. Người dùng đang có được tặng 30 ngày gói Pro (500 lượt AI mỗi tháng); gói lượt AI cũ bị tắt bán, lượt đã mua hay được tặng vẫn dùng tới hết hạn.
+- Migration `20261228180000_push_notifications` thêm cột `push_off` vào `users` và hai bảng `push_devices`, `push_sent` cho thông báo đẩy.
+- Địa chỉ `/api/cron/daily` không cần đăng nhập để Vercel Cron gọi được. Chưa đặt `CRON_SECRET` thì nó chỉ chạy buổi tối (19–23 giờ Việt Nam) và mỗi ngày một lần, ai gọi thử cũng không gửi lặp. Muốn chặn hẳn thì thêm biến `CRON_SECRET` trong cài đặt dự án trên Vercel (Vercel tự gửi kèm khi gọi lịch).

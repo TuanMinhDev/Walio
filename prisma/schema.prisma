@@ -80,6 +80,8 @@ model User {
   planAiMonthly Int       @default(0) @map("plan_ai_monthly")
   /// Đang dùng thử (người mới đăng ký), chưa mua gói nào.
   planTrial     Boolean   @default(false) @map("plan_trial")
+  /// Loại thông báo đẩy người này đã tắt, cách nhau dấu phẩy (daily, budget, debt, plan, orders). Rỗng là bật hết.
+  pushOff       String    @default("") @map("push_off") @db.VarChar(120)
 
   wallets       Wallet[]
   categories    Category[]
@@ -104,6 +106,8 @@ model User {
   aiOrders      AiOrder[]      @relation("aiBuyer")
   aiDecisions   AiOrder[]      @relation("aiDecider")
   aiUsage       AiUsage[]
+  pushDevices   PushDevice[]
+  pushSent      PushSent[]
 
   @@map("users")
 }
@@ -555,4 +559,35 @@ model AiUsage {
   @@id([userId, month])
   @@index([month])
   @@map("ai_usage")
+}
+
+/// Một trình duyệt hoặc app đã ghim trên màn hình chính đã bật thông báo đẩy (Web Push). Nhà mạng trả 404/410 thì xóa.
+model PushDevice {
+  id           Int       @id @default(autoincrement())
+  userId       Int       @map("user_id")
+  endpoint     String    @db.Text
+  /// SHA-256 của endpoint, để mỗi máy chỉ có một dòng dù bật lại nhiều lần.
+  endpointHash String    @unique @map("endpoint_hash") @db.Char(64)
+  p256dh       String    @db.VarChar(255)
+  auth         String    @db.VarChar(255)
+  /// Tên máy cho người dùng nhận ra: iPhone, Android, Máy tính.
+  label        String    @db.VarChar(60)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastSentAt   DateTime? @map("last_sent_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
+}
+
+/// Thông báo đã gửi theo khóa (ví dụ daily:2026-12-28, budget:2026-12:all:80) để mỗi việc chỉ báo một lần.
+model PushSent {
+  id     Int      @id @default(autoincrement())
+  userId Int      @map("user_id")
+  key    String   @db.VarChar(120)
+  sentAt DateTime @default(now()) @map("sent_at")
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@map("push_sent")
 }

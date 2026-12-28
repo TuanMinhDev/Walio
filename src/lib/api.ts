@@ -50,7 +50,7 @@ export const api = {
   upload: <T = unknown>(path: string, form: FormData) => request<T>("POST", path, form),
   put: <T = unknown>(path: string, body: unknown) => request<T>("PUT", path, body),
   patch: <T = unknown>(path: string, body: unknown) => request<T>("PATCH", path, body),
-  delete: <T = unknown>(path: string) => request<T>("DELETE", path),
+  delete: <T = unknown>(path: string, body?: unknown) => request<T>("DELETE", path, body),
 };
 
 /** Ghép query string, bỏ giá trị rỗng. */

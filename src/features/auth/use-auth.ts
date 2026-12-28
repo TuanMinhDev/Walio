@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef } from "react";
 import { api, ApiError } from "@/lib/api";
 import { reloadTo } from "@/lib/reload-to";
+import { disablePush } from "../push/push-client";
 import { markNewUser } from "../tour/tour-store";
 
 /**
@@ -36,6 +37,8 @@ export function useAuth(path: "/auth/login" | "/auth/register") {
 }
 
 export async function logout() {
+  // Máy này thôi nhận thông báo của tài khoản vừa đăng xuất, để người dùng chung trình duyệt không thấy.
+  await disablePush().catch(() => undefined);
   await api.post("/auth/logout");
   reloadTo("/dang-nhap");
 }

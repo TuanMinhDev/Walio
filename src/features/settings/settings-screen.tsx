@@ -4,6 +4,7 @@ import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/components/user-provider";
 import { logout } from "../auth/use-auth";
+import { PushSection } from "../push/push-section";
 import { CategoryManager } from "./category-manager";
 import { DownloadLink } from "./download-link";
 import { FaceIdSection } from "./face-id-section";
@@ -19,6 +20,7 @@ export function SettingsScreen() {
           <ProfileForm />
           <PasswordForm />
           <FaceIdSection />
+          <PushSection />
           <section>
             <h2>Dữ liệu</h2>
             <p className="mt-1 text-[14.5px] text-mut">Tệp CSV mở được bằng Excel. Bản sao lưu gồm ví, danh mục, giao dịch và ngân sách.</p>

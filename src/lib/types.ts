@@ -1,4 +1,5 @@
 import type { BudgetStatus } from "./budget-status";
+import type { PushKind } from "./push";
 import type { ThemeKey } from "./themes";
 
 /** Dữ liệu trao đổi giữa BE và FE. */
@@ -354,3 +355,11 @@ export type KeyNode = StoreNode & { hint: string; state: AiKeyDto["state"]; useC
 /** Một tài khoản trên sơ đồ. pending: admin gán trước, người đó chưa đăng ký. db, images là id của kho đang dùng; ai là id các khóa đang dùng. */
 export type StoreMapAccount = { id: string; userId: number | null; name: string; handle: string; pending: boolean; db: string; images: string; ai: string[] };
 export type StoreMap = { accounts: StoreMapAccount[]; databases: StoreNode[]; images: StoreNode[]; keys: KeyNode[] };
+
+/** Thông báo đẩy của một tài khoản: khóa công khai để trình duyệt đăng ký, loại đang bật, các máy đã bật. */
+export type PushDeviceDto = { id: number; label: string; endpointHash: string; createdAt: string; lastSentAt: string | null };
+export type PushStatus = {
+  publicKey: string;
+  kinds: { kind: PushKind; on: boolean }[];
+  devices: PushDeviceDto[];
+};

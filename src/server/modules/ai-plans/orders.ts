@@ -1,11 +1,13 @@
 import { randomInt } from "node:crypto";
 import { Prisma, type AiOrder, type AiPlan } from "@/generated/prisma/client";
-import { planTitle } from "@/lib/ai-plans";
+import { dayOf, planTitle } from "@/lib/ai-plans";
 import { bankName } from "@/lib/banks";
+import { formatMoney, formatNumber } from "@/lib/money";
 import { renewedUntil, TIER_AI, TIER_NAMES } from "@/lib/plans";
 import type { AiBank, AiPayment, CurrentUser, MyAiPlan, PlanTier } from "@/lib/types";
 import { db } from "@/server/db";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
+import { later, pushTo, pushToAdmins } from "../push/send";
 import { creditOf } from "./credit";
 import { toOrderDto, toPlanDto } from "./dto";
 import type { GiftInput } from "./schema";
@@ -121,6 +123,7 @@ export async function markSent(owner: Owner, id: number) {
   const { count } = await db.aiOrder.updateMany({ where: { id, userId: owner.id, status: "open" }, data: { status: "pending", sentAt: new Date() } });
   const order = await ownOrder(owner, id);
   if (!count && order.status !== "pending") throw conflict("Đơn này đã được xử lý rồi");
+  if (count) later(() => notifyAdmins(order));
   return toOrderDto(order);
 }
 
@@ -177,19 +180,33 @@ export async function decideOrder(adminId: number, id: number, input: { action: 
   };
   if (input.action === "reject") {
     taken((await db.aiOrder.updateMany({ where, data: { status: "rejected", note: input.reason, ...decided } })).count);
+    notifyBuyer(order, `Đơn ${order.name} chưa được duyệt`, input.reason || "Mở app để xem lại đơn.");
     return;
   }
   const { tier } = order;
   if (!tier) {
     const data = { status: "paid" as const, remaining: order.credits, expiresAt: new Date(now.getTime() + order.days * DAY_MS), ...decided };
     taken((await db.aiOrder.updateMany({ where, data })).count);
+    notifyBuyer(order, `Đã cộng ${formatNumber(order.credits)} lượt AI`, `Admin đã xác nhận đơn ${order.name}. Dùng tới ${dayOf(data.expiresAt.toISOString())}.`);
     return;
   }
-  await db.$transaction(async (tx) => {
+  const until = await db.$transaction(async (tx) => {
     taken((await tx.aiOrder.updateMany({ where, data: { status: "paid", remaining: 0, ...decided } })).count);
-    const until = await activate(tx, order.userId, { tier, days: order.days, credits: order.credits }, now);
-    await tx.aiOrder.update({ where: { id }, data: { expiresAt: until } });
+    const end = await activate(tx, order.userId, { tier, days: order.days, credits: order.credits }, now);
+    await tx.aiOrder.update({ where: { id }, data: { expiresAt: end } });
+    return end;
   });
+  notifyBuyer(order, `Gói ${TIER_NAMES[tier]} đã bật`, `Admin đã xác nhận đơn ${order.name}. Dùng tới ${dayOf(until.toISOString())}.`);
+}
+
+/** Báo người mua kết quả đơn của họ. */
+const notifyBuyer = (order: AiOrder, title: string, body: string) => later(() => pushTo(order.userId, "plan", { title, body, url: "/goi-ai", tag: `order-${order.id}` }));
+
+/** Người dùng vừa báo đã chuyển khoản: báo cho admin đi kiểm tiền. */
+async function notifyAdmins(order: AiOrder) {
+  const buyer = await db.user.findUnique({ where: { id: order.userId }, select: { name: true } });
+  const body = `${buyer?.name ?? "Một người dùng"} báo đã chuyển ${formatMoney(order.price)} cho ${order.name}, nội dung ${order.code}.`;
+  await pushToAdmins("orders", { title: "Có đơn mới chờ xác nhận", body, url: "/quan-tri/goi-ai", tag: `order-${order.id}` }, `order:${order.id}:sent`);
 }
 
 /**
@@ -204,13 +221,16 @@ export async function giftAccount(adminId: number, userId: number, input: GiftIn
   if (input.kind === "plan") {
     const { tier, days } = input;
     const credits = (await sample(db, tier))?.credits ?? TIER_AI[tier];
-    await db.$transaction(async (tx) => {
-      const until = await activate(tx, userId, { tier, days, credits }, now);
-      await tx.aiOrder.create({ data: { ...base, name: `Gói ${TIER_NAMES[tier]}`, tier, credits, remaining: 0, expiresAt: until } });
+    const until = await db.$transaction(async (tx) => {
+      const end = await activate(tx, userId, { tier, days, credits }, now);
+      await tx.aiOrder.create({ data: { ...base, name: `Gói ${TIER_NAMES[tier]}`, tier, credits, remaining: 0, expiresAt: end } });
+      return end;
     });
+    later(() => pushTo(userId, "plan", { title: `Admin tặng bạn gói ${TIER_NAMES[tier]}`, body: input.note || `Dùng tới ${dayOf(until.toISOString())}.`, url: "/goi-ai" }));
     return;
   }
   await db.aiOrder.create({
     data: { ...base, name: "Admin tặng", credits: input.credits, remaining: input.credits, expiresAt: new Date(now.getTime() + input.days * DAY_MS) },
   });
+  later(() => pushTo(userId, "plan", { title: `Admin tặng bạn ${formatNumber(input.credits)} lượt AI`, body: input.note || `Dùng trong ${input.days} ngày.`, url: "/goi-ai" }));
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PushSync } from "@/features/push/push-sync";
 import type { CurrentUser } from "@/lib/types";
 import { PatternDefs } from "../rosette";
 import { PreviewBar } from "../theme/preview-bar";
@@ -31,6 +32,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
         </>
       )}
       {user.role === "admin" && <PreviewBar />}
+      {!borrowed && <PushSync />}
     </UserProvider>
   );
 }

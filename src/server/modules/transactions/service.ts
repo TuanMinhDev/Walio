@@ -6,6 +6,7 @@ import { walletRepo } from "../wallets/repo";
 import { ledger } from "@/server/ledger/context";
 import { removeReceipt } from "../cloudinary/service";
 import { entryKind } from "../goals/tally";
+import { checkBudgets } from "../push/budget-alert";
 import { transactionRepo, type TransactionOrigin, type TransactionRow } from "./repo";
 import type { TransactionInput, TransactionQuery } from "./schema";
 
@@ -52,9 +53,17 @@ export async function assertTransactionValid(owner: Owner, input: TransactionInp
   if (!category || category.type !== input.type) throw badRequest("Danh mục không hợp lệ", "categoryId");
 }
 
+/** Khoản chi mới hoặc vừa sửa: xem ngân sách tháng này có chạm mức cần báo không. */
+const afterSpend = (owner: Owner, inputs: TransactionInput[]) => {
+  const dates = inputs.filter((i) => i.type === "expense").map((i) => i.date);
+  return dates.length ? checkBudgets(owner, dates) : undefined;
+};
+
 export async function createTransaction(owner: Owner, input: TransactionInput) {
   await assertTransactionValid(owner, input);
-  return transactionRepo.create(owner.id, input);
+  const created = await transactionRepo.create(owner.id, input);
+  await afterSpend(owner, [input]);
+  return created;
 }
 
 /**
@@ -64,7 +73,9 @@ export async function createTransaction(owner: Owner, input: TransactionInput) {
 export async function createTransactions(owner: Owner, inputs: TransactionInput[], origin: TransactionOrigin | (() => Promise<TransactionOrigin>)) {
   for (const input of inputs) await assertTransactionValid(owner, input);
   const extra = typeof origin === "function" ? await origin() : origin;
-  return ledger().$transaction(inputs.map((input) => transactionRepo.create(owner.id, input, extra)));
+  const created = await ledger().$transaction(inputs.map((input) => transactionRepo.create(owner.id, input, extra)));
+  await afterSpend(owner, inputs);
+  return created;
 }
 
 export async function updateTransaction(owner: Owner, id: number, input: TransactionInput) {
@@ -74,6 +85,7 @@ export async function updateTransaction(owner: Owner, id: number, input: Transac
   // Sửa thành giao dịch không còn đi qua ví giữ tiền (hoặc không còn là khoản chi lúc mua) thì thôi gắn mục tiêu.
   const keepGoal = !row.goal || entryKind(row.goal.walletId, { type: input.type, walletId: input.walletId, toWalletId: input.type === "transfer" ? input.toWalletId : null }) !== null;
   await transactionRepo.update(owner.id, id, input, keepGoal);
+  await afterSpend(owner, [input]);
 }
 
 export async function removeTransaction(userId: number, id: number) {
