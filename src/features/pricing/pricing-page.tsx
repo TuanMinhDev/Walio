@@ -1,0 +1,299 @@
+import { Check, MessageCircle, Minus } from "lucide-react";
+import Link from "next/link";
+import { Fragment, type ReactNode } from "react";
+import { Mascot } from "@/components/mascot";
+import { Sticker } from "@/components/sticker";
+import { ButtonLink, TextLink } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
+import { SUPPORT_ZALO_LINK, SUPPORT_ZALO_TEXT } from "@/lib/support";
+import { COMPARE, FEATURES, LONG_TERM, PLAN_NOTES, PRICE_MONTH, QUICK, TIERS } from "./pricing-data";
+
+/** Trang Bảng giá: ai cũng mở được, không cần đăng nhập. */
+export function PricingPage() {
+  return (
+    <div className="pb-16">
+      <header className="page-x flex items-center justify-between gap-3 pt-5">
+        <Link href="/bang-gia" className="flex items-center gap-2.5 text-[17px] font-semibold">
+          <span aria-hidden className="grid size-10 place-items-center rounded-2xl bg-tint"><Sticker name="ui-wallet" size={26} /></span>
+          Quản Lý Chi Tiêu
+        </Link>
+        <TextLink href="/dang-nhap">Đăng nhập</TextLink>
+      </header>
+      <main className="page-x mt-4 grid grid-cols-[minmax(0,1fr)] gap-5">
+        <Hero />
+        <Compare />
+        <Plans />
+        <Quick />
+        <Contact />
+        <footer className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-1 text-[14px] leading-relaxed text-mut">
+          <p><b className="text-ink">1 lượt AI</b> = 1 lần nói, 1 hóa đơn hoặc 1 câu hỏi Trợ lý. Lượt AI làm mới ngày 1 hằng tháng, lượt ảnh làm mới mỗi ngày.</p>
+          <p>Bảng giá tháng {PRICE_MONTH}</p>
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+function ZaloButton({ variant = "primary", className }: { variant?: "primary" | "light"; className?: string }) {
+  return (
+    <ButtonLink href={SUPPORT_ZALO_LINK} target="_blank" rel="noopener noreferrer" variant={variant} className={className}>
+      <MessageCircle aria-hidden />Nhắn Zalo {SUPPORT_ZALO_TEXT}
+    </ButtonLink>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="hero-bg relative isolate overflow-hidden rounded-[30px] px-5 pt-7 pb-8 text-hero-ink sm:px-8 lg:px-12 lg:py-11">
+      <div className="relative max-w-[640px]">
+        <p className="text-[15px] font-semibold text-hero-mut">Bảng giá bán app</p>
+        <h1 className="mt-2 text-[32px] leading-[1.15] md:text-[44px]">Sổ thu chi có AI</h1>
+        <p className="mt-3 text-[17px] leading-relaxed text-hero-mut md:text-[19px]">Nói một câu là ghi xong, chụp hóa đơn là có khoản chi, hỏi là biết tiền đi đâu.</p>
+        <ul className="mt-5 flex flex-wrap gap-2">
+          {[["ui-mic", "Nói để ghi"], ["ui-camera", "Chụp hóa đơn"], ["ui-handshake", "Chia tiền"], ["mascot", "Trợ lý hỏi đáp"]].map(([sticker, text]) => (
+            <li key={text} className="flex items-center gap-2 rounded-full bg-white/14 py-1.5 pr-3.5 pl-1.5 text-[14.5px] font-medium ring-1 ring-white/25">
+              {sticker === "mascot" ? <span className="grid size-7 place-items-center rounded-full bg-tint"><Mascot size={22} /></span> : <Sticker name={sticker} size={26} />}
+              {text}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          <ZaloButton variant="light" />
+          <a href="#hai-cach-mua" className="inline-flex min-h-12 items-center rounded-xl bg-white/14 px-5 font-semibold ring-1 ring-white/30 transition-colors hover:bg-white/22">Xem giá</a>
+        </div>
+      </div>
+      <Mascot wave size={190} className="absolute right-10 bottom-8 hidden drop-shadow-[0_24px_30px_#0d1f5c66] lg:block" />
+    </section>
+  );
+}
+
+/** Câu nói mẫu trong “ ” được tô đậm. */
+function Said({ text }: { text: string }) {
+  return text.split(/(“[^”]+”)/).map((part, i) => (part.startsWith("“") ? <b key={i} className="text-deep">{part}</b> : part));
+}
+
+function RowIcon({ name, size }: { name: string; size: number }) {
+  return name === "mascot" ? <Mascot size={size} /> : <Sticker name={name} size={size} />;
+}
+
+function SectionTitle({ n, children, lead, className }: { n: number; children: ReactNode; lead?: string; className?: string }) {
+  return (
+    <div>
+      <h2 className={cn("flex items-center gap-3 text-[22px] md:text-[26px]", className)}><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint text-[17px] text-deep">{n}</span>{children}</h2>
+      {lead && <p className="mt-1.5 text-[15.5px] text-mut">{lead}</p>}
+    </div>
+  );
+}
+
+function Compare() {
+  return (
+    <section className="card">
+      <SectionTitle n={1} lead="Cùng là sổ thu chi, nhưng phần việc mất thời gian nhất thì AI làm thay.">App thường và app có AI khác nhau ở đâu</SectionTitle>
+      <div className="mt-5 overflow-hidden rounded-[22px] ring-1 ring-line">
+        <div className="hidden grid-cols-[230px_1fr_1.2fr] text-[15px] font-semibold md:grid">
+          <span />
+          <span className="bg-soft px-5 py-3.5 text-mut">App sổ thu chi thường</span>
+          <span className="accent-bg flex items-center gap-2 px-5 py-3.5 text-white"><span className="grid size-7 place-items-center rounded-full bg-white"><Mascot size={22} /></span>Quản Lý Chi Tiêu có AI</span>
+        </div>
+        {COMPARE.map((group) => (
+          <Fragment key={group.title}>
+            <p className="border-t border-line px-4 pt-3 pb-2 text-[13.5px] font-semibold tracking-wide text-deep uppercase first-of-type:border-t-0 md:px-5 md:first-of-type:border-t">{group.title}</p>
+            {group.rows.map((row) => (
+              <div key={row.task} className="grid border-t border-line md:grid-cols-[230px_1fr_1.2fr]">
+                <p className="flex items-center gap-3 px-4 pt-3.5 font-semibold md:px-5 md:py-3.5"><RowIcon name={row.sticker} size={34} />{row.task}</p>
+                <p className="px-4 pt-2 text-[15px] leading-relaxed text-mut md:flex md:items-center md:bg-soft md:px-5 md:py-3.5">
+                  <span className="font-semibold md:hidden">App thường: </span>{row.old}
+                </p>
+                <p className="m-3 mt-2 rounded-2xl bg-tint px-3.5 py-2.5 text-[15px] leading-relaxed font-medium md:m-0 md:flex md:items-center md:rounded-none md:px-5 md:py-3.5">
+                  <span><Said text={row.ai} /></span>
+                </p>
+              </div>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+      <p className="mt-4 flex items-start gap-2.5 rounded-2xl bg-good-bg px-4 py-3 text-[15px] leading-relaxed font-medium text-good">
+        <Check aria-hidden className="mt-0.5 size-5 shrink-0" />AI chỉ làm bản nháp: bạn xem lại rồi mới lưu. AI lỗi hay đọc không ra thì không trừ lượt.
+      </p>
+    </section>
+  );
+}
+
+function Perk({ ok = true, children }: { ok?: boolean; children: ReactNode }) {
+  return (
+    <li className={cn("flex items-start gap-2.5 text-[15.5px] leading-relaxed", !ok && "text-mut")}>
+      {ok ? <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-good" /> : <Minus aria-hidden className="mt-0.5 size-5 shrink-0 text-mut/60" />}
+      <span>{children}</span>
+    </li>
+  );
+}
+
+function DarkPrice({ label, price }: { label: string; price: string }) {
+  return (
+    <p className="flex items-baseline justify-between gap-3 rounded-[20px] bg-ink px-5 py-4 text-white">
+      <span className="text-[15px] font-medium text-white/75">{label}</span>
+      <b className="text-[24px] tabular">{price}</b>
+    </p>
+  );
+}
+
+function Bar({ tone, className, children }: { tone: "good" | "goodSoft" | "main" | "mainSoft"; className?: string; children: ReactNode }) {
+  const tones = { good: "bg-good text-white", goodSoft: "bg-good-bg text-good", main: "accent-bg text-white", mainSoft: "bg-tint text-deep" };
+  return <span className={cn("grid min-h-11 place-items-center rounded-xl px-2 py-1 text-center text-[13px] leading-tight font-semibold sm:text-[14px]", tones[tone], className)}>{children}</span>;
+}
+
+function Plans() {
+  return (
+    <section id="hai-cach-mua" className="card scroll-mt-4">
+      <SectionTitle n={2}>Hai cách mua</SectionTitle>
+
+      <article className="mt-5 grid gap-6 rounded-[24px] bg-gradient-to-b from-tint/60 to-white p-4 ring-2 ring-primary sm:p-5 md:p-6 lg:grid-cols-2 lg:gap-8">
+        <div className="grid content-start gap-4">
+          <div className="flex items-start gap-3">
+            <Sticker name="ui-key" size={46} />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[22px] leading-tight font-semibold">Mua dài hạn</h3>
+              <p className="mt-0.5 text-[15px] text-mut">Trả một lần, dùng lâu dài</p>
+            </div>
+            <span className="accent-bg hidden shrink-0 rounded-lg px-2.5 py-1 text-[13px] font-semibold text-white sm:inline-block">Trả một lần</span>
+          </div>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-[20px] border-2 border-dashed border-track bg-white px-5 py-4">
+            <span className="text-[15px] font-medium text-mut">Giá một lần</span>
+            <b className="text-[30px] text-strong tabular">{LONG_TERM.price}</b>
+          </p>
+          <ul className="grid gap-2">{LONG_TERM.perks.map((perk) => <Perk key={perk}>{perk}</Perk>)}</ul>
+          <DarkPrice label="Tính năng mới, từ tháng 3" price={LONG_TERM.feature} />
+        </div>
+        <div className="grid content-start gap-4">
+          <div className="grid grid-cols-[76px_1fr_92px] gap-x-1.5 gap-y-2 sm:grid-cols-[88px_1fr_104px]">
+            <p className="col-span-3 text-[14px] font-semibold text-mut">Chỉnh sửa, thêm tính năng theo ý bạn</p>
+            <Bar tone="good">Miễn phí</Bar>
+            <Bar tone="goodSoft" className="col-span-2">Sau đó {LONG_TERM.feature} / tính năng</Bar>
+            <p className="col-span-3 mt-1 text-[14px] font-semibold text-mut">Phí AI</p>
+            <Bar tone="main" className="col-span-2">Miễn phí 1,5 năm (18 tháng)</Bar>
+            <Bar tone="mainSoft">Giảm 50%</Bar>
+            <span className="text-[12.5px] font-medium text-mut">Tháng 1</span>
+            <span className="text-[12.5px] font-medium text-mut">Tháng 3</span>
+            <span className="text-[12.5px] font-medium text-mut">Tháng 19</span>
+          </div>
+          <div>
+            <p className="text-[14.5px] font-semibold">Lượt AI mỗi tháng từ tháng 19</p>
+            <ul className="mt-2.5 grid grid-cols-3 gap-2">
+              {LONG_TERM.half.map((item) => (
+                <li key={item.credits} className="rounded-2xl bg-white px-2 py-3 text-center ring-1 ring-line">
+                  <span className="block text-[13px] font-medium text-mut">{item.credits}</span>
+                  <s className="block text-[13px] text-mut/80">{item.was}</s>
+                  <b className="block text-[16px] text-strong tabular sm:text-[18px]">{item.now}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <article className="mt-7 grid gap-5 sm:mt-5 sm:rounded-[24px] sm:p-5 sm:ring-1 sm:ring-line md:p-6">
+        <div className="flex items-start gap-3">
+          <Sticker name="ui-calendar" size={46} />
+          <div>
+            <h3 className="text-[22px] leading-tight font-semibold">Mua theo gói</h3>
+            <p className="mt-0.5 text-[15px] text-mut">Dùng ngay, trả theo tháng hoặc năm. Gói nào cũng đã gồm máy chủ, lưu ảnh và AI.</p>
+          </div>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-3">
+          {TIERS.map((tier) => {
+            const pro = Boolean(tier.badge);
+            return (
+              <li key={tier.name} className={cn("grid content-start gap-3 rounded-[22px] p-5", pro ? "accent-bg text-white shadow-[0_16px_30px_-16px_var(--primary)]" : "bg-soft")}>
+                <p className="flex items-center justify-between gap-2">
+                  <b className={cn("text-[22px]", !pro && "text-primary")}>{tier.name}</b>
+                  {tier.badge && <span className="rounded-lg bg-white/20 px-2 py-0.5 text-[12.5px] font-semibold">{tier.badge}</span>}
+                </p>
+                <div>
+                  <p><b className="text-[26px] tabular">{tier.month}</b><span className={cn("text-[14px]", pro ? "text-white/80" : "text-mut")}> / tháng</span></p>
+                  <p className={cn("text-[14px]", pro ? "text-white/80" : "text-mut")}>{tier.year} / năm (đủ 12 tháng)</p>
+                </div>
+                <dl className={cn("grid gap-1.5 border-t pt-3 text-[14.5px]", pro ? "border-white/25" : "border-line")}>
+                  <div className="flex justify-between gap-2"><dt className={pro ? "text-white/80" : "text-mut"}>Lượt AI mỗi tháng</dt><dd className="font-semibold">{tier.ai}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className={pro ? "text-white/80" : "text-mut"}>Lưu ảnh mỗi ngày</dt><dd className="font-semibold">{tier.photos}</dd></div>
+                </dl>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="overflow-hidden rounded-[20px] ring-1 ring-line">
+          <table className="w-full border-collapse text-left text-[15px]">
+            <caption className="sr-only">Tính năng của từng gói</caption>
+            <thead>
+              <tr className="bg-soft">
+                <th scope="col" className="px-3 py-3 text-[14px] font-semibold text-mut sm:px-4 md:px-5">Tính năng</th>
+                {TIERS.map((tier) => (
+                  <th key={tier.name} scope="col" className={cn("w-[46px] py-3 text-center text-[14px] font-semibold sm:w-[120px] sm:text-[15px]", tier.badge ? "accent-bg text-white" : "text-primary")}>{tier.name}</th>
+                ))}
+              </tr>
+            </thead>
+            {FEATURES.map((group) => (
+              <tbody key={group.title}>
+                <tr><th colSpan={4} scope="colgroup" className="border-t border-line px-3 pt-3 pb-2 sm:px-4 text-[13.5px] font-semibold tracking-wide text-deep uppercase md:px-5">{group.title}</th></tr>
+                {group.rows.map(([name, has]) => (
+                  <tr key={name} className="border-t border-line">
+                    <th scope="row" className="px-3 py-3 text-[14.5px] font-normal leading-snug sm:px-4 sm:text-[15px] md:px-5">{name}</th>
+                    {has.map((yes, i) => (
+                      <td key={TIERS[i].name} className={cn("text-center", TIERS[i].badge && "bg-tint/50")}>
+                        {yes ? <Check aria-label="Có" className="mx-auto size-5 text-good" /> : <Minus aria-label="Không" className="mx-auto size-5 text-mut/50" />}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+        <div className="grid items-center gap-4 lg:grid-cols-[1fr_420px]">
+          <ul className="grid gap-2">
+            {PLAN_NOTES.yes.map((note) => <Perk key={note}>{note}</Perk>)}
+            <Perk ok={false}>{PLAN_NOTES.no}</Perk>
+          </ul>
+          <DarkPrice label="Tính năng mới theo yêu cầu" price={PLAN_NOTES.feature} />
+        </div>
+      </article>
+    </section>
+  );
+}
+
+function Quick() {
+  return (
+    <section className="card">
+      <SectionTitle n={3}>So nhanh hai cách</SectionTitle>
+      <div className="mt-5 overflow-hidden rounded-[22px] ring-1 ring-line">
+        <div className="hidden grid-cols-[240px_1fr_1fr] text-[15px] font-semibold md:grid">
+          <span />
+          <span className="accent-bg px-5 py-3.5 text-white">Mua dài hạn</span>
+          <span className="bg-tint px-5 py-3.5 text-deep">Mua theo gói</span>
+        </div>
+        {QUICK.map((row) => (
+          <dl key={row.label} className="grid gap-1 border-t border-line px-4 py-3.5 first-of-type:border-t-0 md:grid-cols-[240px_1fr_1fr] md:gap-0 md:p-0 md:first-of-type:border-t">
+            <dt className="font-semibold text-mut md:bg-soft md:px-5 md:py-3.5">{row.label}</dt>
+            <dd className={cn("text-[15px] md:px-5 md:py-3.5", row.strong && "font-semibold text-strong")}><span className="font-semibold text-ink md:hidden">Mua dài hạn: </span>{row.long}</dd>
+            <dd className={cn("text-[15px] md:px-5 md:py-3.5", row.strong && "font-semibold text-strong")}><span className="font-semibold text-ink md:hidden">Mua theo gói: </span>{row.plan}</dd>
+          </dl>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Contact() {
+  return (
+    <section id="lien-he" className="card scroll-mt-4">
+      <div className="flex flex-col items-center gap-5 text-center md:flex-row md:text-left">
+        <span aria-hidden className="grid size-24 shrink-0 place-items-center rounded-full bg-tint"><Mascot wave size={68} /></span>
+        <div className="min-w-0 flex-1">
+          <SectionTitle n={4} className="justify-center md:justify-start">Liên hệ mua</SectionTitle>
+          <p className="mt-2 text-[16px] leading-relaxed text-mut">Nhắn Zalo để được tư vấn, chọn cách mua hợp với bạn và mở gói ngay.</p>
+          <p className="mt-1 text-[16px]">Zalo: <b className="text-[19px] text-strong tabular">{SUPPORT_ZALO_TEXT}</b></p>
+        </div>
+        <ZaloButton className="w-full md:w-auto" />
+      </div>
+    </section>
+  );
+}
