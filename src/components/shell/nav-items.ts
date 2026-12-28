@@ -16,8 +16,8 @@ export const DAILY: NavItem[] = [
   { href: "/khoan-no", label: "Khoản nợ", short: "Nợ", icon: HandCoins },
   { href: "/bao-cao", label: "Báo cáo", icon: ChartColumn },
   PHOTOS,
-  /** Lượt AI còn lại và mua thêm gói. */
-  { href: "/goi-ai", label: "Gói AI", short: "AI", icon: Sparkles },
+  /** Gói đang dùng, lượt AI tháng này, mua hoặc gia hạn gói. */
+  { href: "/goi-ai", label: "Gói", short: "Gói", icon: Sparkles },
 ];
 export const SETTINGS: NavItem = { href: "/cai-dat", label: "Cài đặt", icon: Settings };
 export const ADMIN: NavItem = { href: "/quan-tri", label: "Màu giao diện", short: "Màu", icon: Palette };
@@ -33,7 +33,7 @@ export const ADMIN_ITEMS: NavItem[] = [
   { href: "/quan-tri/kho-db", label: "Kho DB", short: "DB", icon: Database },
   { href: "/quan-tri/kho-key", label: "Kho key", short: "Key", icon: KeyRound },
   { href: "/quan-tri/kho-anh", label: "Kho ảnh", short: "Ảnh", icon: Images },
-  { href: "/quan-tri/goi-ai", label: "Gói AI", short: "AI", icon: Sparkles },
+  { href: "/quan-tri/goi-ai", label: "Gói", short: "Gói", icon: Sparkles },
   ADMIN,
   { href: "/quan-tri/cai-dat", label: "Cài đặt", short: "Cài đặt", icon: Settings },
 ];

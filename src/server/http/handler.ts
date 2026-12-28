@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { z, type ZodType } from "zod";
+import { EXPIRED_MESSAGE } from "@/lib/plans";
 import type { CurrentUser } from "@/lib/types";
 import { getCurrentUser } from "../auth/session";
 import { withLedger } from "../ledger/context";
@@ -8,7 +9,8 @@ import { assertWritable } from "../ledger/lock";
 import { ledgerFor } from "../ledger/resolve";
 import { AppError, badRequest, forbidden, unauthorized } from "./errors";
 
-type Schemas<B, Q> = { body?: ZodType<B>; query?: ZodType<Q> };
+/** anyPlan: lệnh ghi vẫn chạy khi gói đã hết hạn, như mua gói để gia hạn. */
+type Schemas<B, Q> = { body?: ZodType<B>; query?: ZodType<Q>; anyPlan?: true };
 type Context<U, B, Q> = { req: NextRequest; user: U; body: B; query: Q; params: Record<string, string> };
 type RouteArgs = { params: Promise<Record<string, string | string[] | undefined>> };
 /** public: ai cũng gọi được. account: mọi tài khoản đã đăng nhập (hồ sơ, mật khẩu). user: người có sổ thu chi, admin không có. admin: quản trị. */
@@ -74,6 +76,8 @@ function build<U, B, Q>(access: Access, schemas: Schemas<B, Q>, run: (ctx: Conte
       if (access !== "public" && !user) throw unauthorized();
       if (access === "admin" && user?.role !== "admin") throw forbidden();
       if (access === "user" && user?.role === "admin") throw new AppError(403, "Tài khoản quản trị chỉ quản lý hệ thống, không có sổ thu chi");
+      // Hết gói thì sổ chỉ xem và xuất được: chặn mọi lệnh ghi trừ những lệnh mở riêng để gia hạn.
+      if (access === "user" && user && !user.plan.active && !schemas.anyPlan && req.method !== "GET" && req.method !== "HEAD") throw new AppError(403, EXPIRED_MESSAGE);
 
       const query = schemas.query ? parse(schemas.query, Object.fromEntries(req.nextUrl.searchParams)) : undefined;
       const body = schemas.body ? parse(schemas.body, await readJson(req)) : undefined;

@@ -1,15 +1,18 @@
 import { randomInt } from "node:crypto";
 import { Prisma, type AiOrder, type AiPlan } from "@/generated/prisma/client";
+import { planTitle } from "@/lib/ai-plans";
 import { bankName } from "@/lib/banks";
-import type { AiBank, AiPayment, CurrentUser, MyAiPlan } from "@/lib/types";
+import { renewedUntil, TIER_AI, TIER_NAMES } from "@/lib/plans";
+import type { AiBank, AiPayment, CurrentUser, MyAiPlan, PlanTier } from "@/lib/types";
 import { db } from "@/server/db";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
 import { creditOf } from "./credit";
 import { toOrderDto, toPlanDto } from "./dto";
+import type { GiftInput } from "./schema";
 import { payBank } from "./settings";
 import { vietQrImage } from "./vietqr";
 
-type Owner = Pick<CurrentUser, "id" | "timezone">;
+type Owner = Pick<CurrentUser, "id" | "timezone" | "plan">;
 
 /** Nội dung chuyển khoản "AI" kèm bốn ký tự, bỏ các chữ dễ nhầm (0 O 1 I L). */
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -30,18 +33,18 @@ export async function plansWithPopular(where: Prisma.AiPlanWhereInput = {}) {
   return plans.map((p) => toPlanDto(p, p.id === popular));
 }
 
-/** Màn Gói AI: lượt còn lại, các gói đang bán, lịch sử mua và được tặng. Đơn chỉ mở mã QR mà chưa báo chuyển thì không hiện. */
+/** Màn Gói: gói đang dùng, lượt AI tháng này, các gói đang bán, lịch sử mua và được tặng. Đơn chỉ mở mã QR mà chưa báo chuyển thì không hiện. */
 export async function myAiPlan(owner: Owner): Promise<MyAiPlan> {
   const [credit, plans, bank, history] = await Promise.all([
     creditOf(owner),
-    plansWithPopular({ isActive: true }),
+    plansWithPopular({ isActive: true, tier: { not: null } }),
     payBank(),
     db.aiOrder.findMany({ where: { userId: owner.id, status: { in: ["pending", "paid", "rejected"] } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20 }),
   ]);
-  return { credit, plans, canBuy: bank !== null, history: history.map(toOrderDto) };
+  return { plan: owner.plan, credit, plans, canBuy: bank !== null, history: history.map(toOrderDto) };
 }
 
-const snapshot = (plan: AiPlan) => ({ planId: plan.id, name: plan.name, credits: plan.credits, price: plan.price, days: plan.days });
+const snapshot = (plan: AiPlan) => ({ planId: plan.id, name: planTitle(plan.name, plan.days), tier: plan.tier, credits: plan.credits, price: plan.price, days: plan.days });
 
 /** Mã chuyển khoản không được trùng: trùng (rất hiếm) thì sinh mã khác. */
 async function createOrder(data: Omit<Prisma.AiOrderUncheckedCreateInput, "code">) {
@@ -73,7 +76,7 @@ async function bankOrFail() {
 export async function startOrder(owner: Owner, planId: number): Promise<AiPayment> {
   const [plan, bank] = await Promise.all([db.aiPlan.findUnique({ where: { id: planId } }), bankOrFail()]);
   if (!plan) throw notFound("gói");
-  if (!plan.isActive) throw badRequest("Gói này đã ngừng bán, bạn chọn gói khác nhé");
+  if (!plan.isActive || !plan.tier) throw badRequest("Gói này đã ngừng bán, bạn chọn gói khác nhé");
   const since = new Date(Date.now() - REUSE_DAYS * DAY_MS);
   const existing = await db.aiOrder.findFirst({
     where: { userId: owner.id, planId, status: { in: ["open", "pending"] }, createdAt: { gte: since } },
@@ -128,31 +131,86 @@ export async function cancelOrder(owner: Owner, id: number) {
   if (!count) throw conflict("Đơn này admin đã xử lý nên không hủy được nữa");
 }
 
+type Tx = Prisma.TransactionClient;
+const isMonthPlan = (p: AiPlan) => p.days >= 28 && p.days <= 31;
+
+/** Gói tháng đang bán của một hạng, không có thì gói bất kỳ cùng hạng. */
+async function sample(client: Tx, tier: PlanTier) {
+  const plans = await client.aiPlan.findMany({ where: { tier, isActive: true }, orderBy: { days: "asc" } });
+  return plans.find(isMonthPlan) ?? plans[0] ?? null;
+}
+
 /**
- * Admin xác nhận đã nhận tiền (cộng lượt ngay, hạn dùng tính từ lúc này) hoặc từ chối kèm lý do.
+ * Bật một gói cho một người: đổi hạng, hạn mới, lượt AI mỗi tháng, thôi dùng thử. Trả hạn mới.
+ * Khóa dòng tài khoản trước, để hai lần kích hoạt cùng lúc không đè hạn của nhau.
+ */
+async function activate(tx: Tx, userId: number, next: { tier: PlanTier; days: number; credits: number }, now: Date) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { planTier: true, planUntil: true, planTrial: true } });
+  let ratio = 1;
+  if (user.planTier && user.planTier !== next.tier) {
+    // Đổi hạng: ngày còn lại quy theo giá ngày của gói tháng mỗi hạng. Thiếu giá thì giữ nguyên số ngày.
+    const from = await sample(tx, user.planTier);
+    const to = await sample(tx, next.tier);
+    if (from && to) ratio = from.price / from.days / (to.price / to.days);
+  }
+  const until = renewedUntil(user, next, ratio, now);
+  await tx.user.update({ where: { id: userId }, data: { planTier: next.tier, planUntil: until, planTrial: false, planAiMonthly: next.credits } });
+  return until;
+}
+
+const OPEN_STATUSES: AiOrder["status"][] = ["open", "pending"];
+
+/**
+ * Admin xác nhận đã nhận tiền hoặc từ chối kèm lý do. Gói thành viên: bật gói ngay, hạn nối tiếp gói đang dùng.
+ * Gói lượt AI cũ: cộng lượt, hạn dùng tính từ lúc này.
  * Chỉ đổi được đơn còn mở hoặc đang chờ, nên hai admin bấm cùng lúc không cộng hai lần.
  */
 export async function decideOrder(adminId: number, id: number, input: { action: "confirm" } | { action: "reject"; reason: string }) {
   const order = await db.aiOrder.findUnique({ where: { id } });
   if (!order || order.gift) throw notFound("đơn");
   const now = new Date();
-  const data: Prisma.AiOrderUncheckedUpdateManyInput =
-    input.action === "confirm"
-      ? { status: "paid", remaining: order.credits, expiresAt: new Date(now.getTime() + order.days * DAY_MS), decidedById: adminId, decidedAt: now }
-      : { status: "rejected", note: input.reason, decidedById: adminId, decidedAt: now };
-  const { count } = await db.aiOrder.updateMany({ where: { id, status: { in: ["open", "pending"] } }, data });
-  if (!count) throw conflict(order.status === "cancelled" ? "Người dùng đã hủy đơn này" : "Đơn này đã được xử lý rồi");
+  const where = { id, status: { in: OPEN_STATUSES } };
+  const decided = { decidedById: adminId, decidedAt: now };
+  const taken = (count: number) => {
+    if (!count) throw conflict(order.status === "cancelled" ? "Người dùng đã hủy đơn này" : "Đơn này đã được xử lý rồi");
+  };
+  if (input.action === "reject") {
+    taken((await db.aiOrder.updateMany({ where, data: { status: "rejected", note: input.reason, ...decided } })).count);
+    return;
+  }
+  const { tier } = order;
+  if (!tier) {
+    const data = { status: "paid" as const, remaining: order.credits, expiresAt: new Date(now.getTime() + order.days * DAY_MS), ...decided };
+    taken((await db.aiOrder.updateMany({ where, data })).count);
+    return;
+  }
+  await db.$transaction(async (tx) => {
+    taken((await tx.aiOrder.updateMany({ where, data: { status: "paid", remaining: 0, ...decided } })).count);
+    const until = await activate(tx, order.userId, { tier, days: order.days, credits: order.credits }, now);
+    await tx.aiOrder.update({ where: { id }, data: { expiresAt: until } });
+  });
 }
 
-/** Admin tặng lượt: không tính tiền, cộng ngay, hiện trong lịch sử của người đó là Admin tặng. */
-export async function giftCredits(adminId: number, userId: number, input: { credits: number; days: number; note: string }) {
+/**
+ * Admin tặng một gói (bật ngay, như khi mua) hoặc lượt AI lẻ. Không tính tiền, hiện trong lịch sử của người đó là Admin tặng.
+ * Lượt AI mỗi tháng của gói tặng lấy theo gói tháng cùng hạng đang bán.
+ */
+export async function giftAccount(adminId: number, userId: number, input: GiftInput) {
   const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
   if (!user || user.role !== "user") throw notFound("tài khoản");
   const now = new Date();
+  const base = { userId, gift: true, price: 0, days: input.days, status: "paid" as const, note: input.note, decidedById: adminId, decidedAt: now };
+  if (input.kind === "plan") {
+    const { tier, days } = input;
+    const credits = (await sample(db, tier))?.credits ?? TIER_AI[tier];
+    await db.$transaction(async (tx) => {
+      const until = await activate(tx, userId, { tier, days, credits }, now);
+      await tx.aiOrder.create({ data: { ...base, name: `Gói ${TIER_NAMES[tier]}`, tier, credits, remaining: 0, expiresAt: until } });
+    });
+    return;
+  }
   await db.aiOrder.create({
-    data: {
-      userId, gift: true, name: "Admin tặng", credits: input.credits, price: 0, days: input.days, status: "paid", remaining: input.credits,
-      expiresAt: new Date(now.getTime() + input.days * DAY_MS), note: input.note, decidedById: adminId, decidedAt: now,
-    },
+    data: { ...base, name: "Admin tặng", credits: input.credits, remaining: input.credits, expiresAt: new Date(now.getTime() + input.days * DAY_MS) },
   });
 }

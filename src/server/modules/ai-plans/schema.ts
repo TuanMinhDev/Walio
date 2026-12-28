@@ -6,10 +6,12 @@ const whole = (what: string, min: number, max: number) =>
 
 const credits = whole("số lượt", 1, 100_000);
 const days = whole("số ngày", 1, 3650);
+const tier = z.enum(["plus", "pro", "max"], "Chọn hạng gói");
 
-/** Một gói admin bán. Giá từ 1.000đ, vì mã QR cần số tiền. */
+/** Một gói admin bán: hạng Plus, Pro hay Max, lượt AI mỗi tháng, giá, số ngày. Giá từ 1.000đ, vì mã QR cần số tiền. */
 export const planSchema = z.object({
   name: z.string("Nhập tên gói").trim().min(1, "Nhập tên gói").max(60, "Tên gói tối đa 60 ký tự"),
+  tier,
   credits,
   price: whole("giá", 1000, 100_000_000),
   days,
@@ -34,11 +36,8 @@ export const bankSchema = z.object({
     .pipe(z.string().min(2, "Nhập tên chủ tài khoản").max(50, "Tên chủ tài khoản quá dài").regex(/^[A-Z ]+$/, "Tên chủ tài khoản chỉ gồm chữ cái")),
 });
 
-/** Admin đổi mức miễn phí chung hoặc tài khoản nhận tiền. */
-export const billingSchema = z.union([
-  z.object({ freeMonthly: whole("số lượt", 0, 10_000) }),
-  z.object({ bank: bankSchema }),
-]);
+/** Admin đổi tài khoản nhận tiền mua gói. */
+export const billingSchema = z.object({ bank: bankSchema });
 
 export const startOrderSchema = z.object({ planId: z.number("Chọn gói").int().positive("Chọn gói") });
 /** Người dùng bấm Tôi đã chuyển khoản. */
@@ -49,7 +48,7 @@ export const decideSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reject"), reason: z.string().trim().max(255, "Lý do tối đa 255 ký tự").default("") }),
 ]);
 
-/** Lượt miễn phí riêng của một người: theo mức chung, một số khác (0 là chỉ dùng lượt đã mua), hoặc không giới hạn. */
+/** Lượt AI mỗi tháng của một người: theo gói, một số khác (0 là chỉ dùng lượt được tặng), hoặc không giới hạn. */
 export const accountAiSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("default") }),
   z.object({ mode: z.literal("unlimited") }),
@@ -57,5 +56,10 @@ export const accountAiSchema = z.discriminatedUnion("mode", [
 ]);
 export type AccountAiInput = z.infer<typeof accountAiSchema>;
 
-export const giftSchema = z.object({ credits, days, note: z.string().trim().max(255, "Ghi chú tối đa 255 ký tự").default("") });
+const note = z.string().trim().max(255, "Ghi chú tối đa 255 ký tự").default("");
+/** Admin tặng một gói (hạng và số ngày), hoặc lượt AI lẻ dùng trong số ngày đó. */
+export const giftSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("plan"), tier, days, note }),
+  z.object({ kind: z.literal("credits"), credits, days, note }),
+]);
 export type GiftInput = z.infer<typeof giftSchema>;

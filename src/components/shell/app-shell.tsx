@@ -7,6 +7,7 @@ import { AssistantFab } from "./assistant-fab";
 import { BirthdayParty } from "./birthday-party";
 import { FaceIdPrompt } from "./face-id-prompt";
 import { ImpersonationBanner } from "./impersonation-banner";
+import { PlanBanner } from "./plan-banner";
 import { SideNav } from "./side-nav";
 import { TabBar } from "./tab-bar";
 
@@ -19,6 +20,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       <SideNav />
       <main className="flex min-h-dvh flex-col md:ml-[88px] xl:ml-64">
         {borrowed && <ImpersonationBanner userName={user.name} adminName={user.impersonator!.name} />}
+        <PlanBanner />
         {children}
       </main>
       <TabBar />

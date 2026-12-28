@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import type { CurrentUser } from "@/lib/types";
 import { fromDbDate } from "@/lib/dates";
+import { planOf } from "@/lib/plans";
 import { db } from "../db";
 import { ACCESS_COOKIE, cookieOptions, REFRESH_COOKIE } from "./cookies";
 import { revokeSession, sessionIdOf, startSession, type Issued } from "./sessions";
@@ -36,7 +37,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!claim) return null;
   const user = await db.user.findUnique({
     where: { id: claim.id },
-    select: { id: true, email: true, username: true, phone: true, name: true, birthday: true, gender: true, avatar: true, role: true, currency: true, timezone: true, tokenVersion: true },
+    select: { id: true, email: true, username: true, phone: true, name: true, birthday: true, gender: true, avatar: true, role: true, currency: true, timezone: true, tokenVersion: true, planTier: true, planUntil: true, planTrial: true },
   });
   if (!user || user.tokenVersion !== claim.tokenVersion) return null;
   // Admin đang xem app như người dùng: kèm tên admin để hiện thanh báo. Admin đó bị xóa thì coi như phiên thường.
@@ -44,5 +45,5 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     ? await db.user.findFirst({ where: { id: claim.imp, role: "admin" }, select: { id: true, name: true } })
     : null;
   const { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday } = user;
-  return { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday: birthday ? fromDbDate(birthday) : null, impersonator };
+  return { id, email, username, phone, name, gender, avatar, role, currency, timezone, birthday: birthday ? fromDbDate(birthday) : null, impersonator, plan: planOf(user) };
 });

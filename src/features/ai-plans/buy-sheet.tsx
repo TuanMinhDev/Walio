@@ -6,10 +6,11 @@ import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
 import { LoadError, Loading } from "@/components/ui/empty";
 import { useToast } from "@/components/ui/toast";
-import { timeOf } from "@/lib/ai-plans";
+import { isYearly, timeOf } from "@/lib/ai-plans";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
+import { TIER_NAMES } from "@/lib/plans";
 import type { AiPayment } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 
@@ -55,7 +56,7 @@ export function BuySheet({ start, onClose }: { start: Start; onClose: () => void
   const p = pay.data;
   const sent = useAction(() => api.patch(`/ai/orders/${p!.order.id}`, { sent: true }), {
     onDone: () => {
-      toast("Đã báo admin. Admin thấy tiền vào sẽ cộng lượt và chuông báo bạn.", "success");
+      toast(`Đã báo admin. Admin thấy tiền vào sẽ ${p?.order.tier ? "bật gói" : "cộng lượt"} và chuông báo bạn.`, "success");
       onClose();
     },
   });
@@ -78,22 +79,24 @@ export function BuySheet({ start, onClose }: { start: Start; onClose: () => void
     </div>
   );
   return (
-    <ActionSheet title={p ? `Mua ${p.order.name}` : "Mua gói AI"} onClose={onClose} footer={footer}>
+    <ActionSheet title={p ? `Mua ${p.order.name}` : "Mua gói"} onClose={onClose} footer={footer}>
       {!p ? (
         pay.error ? <LoadError error={pay.error} onRetry={() => mutate()} /> : <Loading rows={5} />
       ) : (
         <div className="grid gap-4">
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-tint px-4 py-3">
             <span className="min-w-0">
-              <b className="block text-[18px]">{p.order.credits.toLocaleString("vi-VN")} lượt</b>
-              <small className="block text-[13.5px] text-mut">Dùng trong {p.order.days} ngày kể từ lúc cộng</small>
+              <b className="block text-[18px]">{p.order.tier ? `Gói ${TIER_NAMES[p.order.tier]} ${isYearly(p.order.days) ? "1 năm" : `${p.order.days} ngày`}` : `${p.order.credits.toLocaleString("vi-VN")} lượt`}</b>
+              <small className="block text-[13.5px] text-mut">
+                {p.order.tier ? `${p.order.credits.toLocaleString("vi-VN")} lượt AI mỗi tháng · bật khi admin xác nhận` : `Dùng trong ${p.order.days} ngày kể từ lúc cộng`}
+              </small>
             </span>
             <b className="tabular shrink-0 text-[22px] text-strong">{formatMoney(p.order.price)}</b>
           </div>
           {pending && (
             <p className="flex items-start gap-2 rounded-2xl bg-warn-bg px-3.5 py-2.5 text-[14.5px] text-warn">
               <Hourglass aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span>Bạn đã báo chuyển khoản lúc {timeOf(p.order.sentAt!)}. Admin thấy tiền vào sẽ cộng lượt và chuông báo bạn.</span>
+              <span>Bạn đã báo chuyển khoản lúc {timeOf(p.order.sentAt!)}. Admin thấy tiền vào sẽ {p.order.tier ? "bật gói" : "cộng lượt"} và chuông báo bạn.</span>
             </p>
           )}
           <div className="grid justify-items-center gap-2 text-center">

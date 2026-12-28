@@ -1,12 +1,14 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
 import { Keyboard, Lock, Mic, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useShortfallGuard } from "@/components/shortfall";
 import { Sticker } from "@/components/sticker";
 import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button, ButtonLink, TextButton } from "@/components/ui/button";
-import { useToday } from "@/components/user-provider";
+import { useToday, useUser } from "@/components/user-provider";
+import { AI_PLAN_PATH } from "@/lib/ai-plans";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import { findShortfalls } from "@/lib/shortfall";
@@ -25,7 +27,8 @@ import { PersonAvatar } from "./split-bill";
 import { useListen, type Heard } from "./use-listen";
 import { useSmartStatus } from "./use-smart-status";
 import { OutOfCredit } from "../ai-plans/out-of-credit";
-import { isOutOfCredit } from "../ai-plans/use-ai-plan";
+import { isOutOfCredit, isPlanBlocked } from "../ai-plans/use-ai-plan";
+import { PlanLock } from "../ai-plans/plan-lock";
 import { actionKeys, actionOutflows, actionProblem, prepare, runVoice, type Book, type DoneStep, type EditAction } from "./voice-actions";
 import { Bubble, VoiceChat } from "./voice-chat";
 import { WalletAsk } from "./wallet-ask";
@@ -171,6 +174,8 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
     return "text" in heard ? edit(heard.text, true) : parse.mutate({ heard });
   });
   const aiOff = status.data?.ai === false;
+  /** Gói hết hạn: không ghi được gì, không bật micro. */
+  const expired = !useUser().plan.active;
   /** Hết lượt AI: không bật micro, hiện thẻ Hết lượt. Gửi câu mà máy chủ báo hết lượt (402) cũng vậy. */
   const noCredit = status.data?.credit?.out === true;
   const outNow = noCredit || isOutOfCredit(parse.error);
@@ -178,7 +183,7 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
 
   // Mở tấm là bật micro luôn, một lần. AI chưa sẵn sàng hay hết lượt thì tắt micro và mời nhập tay.
   useEffect(() => {
-    if (aiOff || noCredit) {
+    if (aiOff || noCredit || expired) {
       listen.cancel();
       return;
     }
@@ -189,7 +194,7 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
       started.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiOff, noCredit]);
+  }, [aiOff, noCredit, expired]);
 
   const restart = () => {
     setDrafts(null);
@@ -268,7 +273,9 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
 
   const transcript = parse.data?.transcript || listen.text;
   let body;
-  if (aiOff) {
+  if (expired) {
+    body = <PlanLock onClose={onClose} />;
+  } else if (aiOff) {
     body = (
       <div className="grid gap-4 py-2">
         <p className="rounded-2xl bg-warn-bg px-4 py-3 text-warn">{status.data?.aiMessage}. Trong lúc chờ, bạn nhập tay nhé.</p>
@@ -316,6 +323,7 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
         <span className="grid size-16 place-items-center rounded-full bg-warn-bg text-warn"><Mic className="size-7" /></span>
         <p className="max-w-[28em]">{listen.error ?? parse.error?.message}</p>
         <div className="flex flex-wrap justify-center gap-2.5">
+          {isPlanBlocked(parse.error) && <ButtonLink href={AI_PLAN_PATH} onClick={onClose}><Sparkles aria-hidden />Xem các gói</ButtonLink>}
           <Button onClick={restart}><RotateCcw aria-hidden />Nói lại</Button>
           <Button variant="ghost" onClick={typeInstead}><Keyboard aria-hidden />Gõ câu</Button>
         </div>
@@ -342,6 +350,12 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
           </div>
           {askKeys.length > 0 && usable.length > 1 && <WalletNudge wallets={usable} />}
         </div>
+        {parse.data?.notice && (
+          <p className="flex flex-wrap items-baseline gap-x-2 rounded-2xl bg-warn-bg px-4 py-3 text-[14.5px] text-warn">
+            <span>{parse.data.notice}</span>
+            <Link href={AI_PLAN_PATH} onClick={onClose} className="font-semibold underline">Xem các gói</Link>
+          </p>
+        )}
         {count ? (
           <>
             <WalletAsk asked={asked} total={drafts.length} wallets={usable} picked={usable.find((w) => w.id === askWallet) ?? null} open={askOpen}

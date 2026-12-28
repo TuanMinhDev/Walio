@@ -50,16 +50,24 @@ Hai nút đầu màn Tổng quan. **Nói để ghi** nghe câu nói ngay trên t
 - **Cloudinary** lưu ảnh hóa đơn, đã thu nhỏ còn cạnh dài 1600 px. Admin nhập Cloudinary chung ở cùng màn. Chưa có Cloudinary thì vẫn ghi giao dịch được, chỉ không kèm ảnh. Xóa giao dịch thì app xóa luôn ảnh.
 - Khóa Gemini, API secret của Cloudinary và link DB được mã hóa AES-256-GCM bằng khóa suy ra từ `JWT_SECRET` trước khi lưu.
 
-## Gói AI
+## Gói
 
-Mỗi lần AI làm được việc tính là một **lượt**: một lần Nói (cả câu trả lời khi AI hỏi lại), một lần đọc hóa đơn, một câu hỏi Trợ lý. AI lỗi hay ảnh không phải hóa đơn thì không trừ lượt. Nhập tay, chụp món không tốn lượt. Lượt được tính với mọi người, kể cả tài khoản có khóa AI riêng.
+App bán **gói thành viên theo tính năng**, không có gói miễn phí. Mỗi gói bán theo tháng (30 ngày) hoặc theo năm (365 ngày, giá bằng 10 tháng):
 
-- **Lượt miễn phí** làm mới ngày 1 hằng tháng theo múi giờ của người dùng, không cộng dồn. Mức chung mặc định 30 lượt, admin đổi ở **Quản trị → Gói AI**. Admin đặt riêng cho từng người ở **Người dùng → tab Gói AI**: theo mức chung, một số riêng, hoặc không giới hạn (vẫn đếm lượt để xem, không bao giờ chặn).
-- **Gói mua**: admin tạo gói (tên, số lượt, giá, số ngày dùng). Gói đã có người mua thì không xóa được, tắt Đang bán để ẩn. Trừ lượt miễn phí trước, hết mới trừ gói sắp hết hạn nhất. Gói hết hạn thì lượt còn lại mất.
-- **Mua bằng chuyển khoản**: người dùng chọn gói thì app tạo đơn có nội dung riêng dạng `AI 3KMP` và mã QR VietQR (đúng số tài khoản, số tiền, nội dung). Họ chuyển xong bấm **Tôi đã chuyển khoản**, đơn sang chờ xác nhận. Admin thấy tiền vào đúng nội dung thì bấm xác nhận, lượt được cộng ngay và chuông của người đó báo. Admin từ chối thì ghi lý do cho họ thấy. App không tự đối soát với ngân hàng.
-- Tài khoản nhận tiền (ngân hàng, số tài khoản, tên chủ tài khoản) admin nhập ở **Quản trị → Gói AI**. Chưa nhập thì người dùng chưa mua được gói. Nhập xong nên tự quét thử mã QR bằng app ngân hàng.
-- **Admin tặng lượt**: ở tab Gói AI của một người, nhập số lượt, số ngày dùng và lời nhắn. Lượt tặng là một gói giá 0đ.
-- Hết lượt thì Nói, Chụp hóa đơn và Trợ lý báo hết lượt trước khi gọi Gemini, kèm nút xem gói và nút nhập tay. Còn 5 lượt trở xuống thì chuông nhắc.
+| Gói | Có gì | Lượt AI mỗi tháng |
+|---|---|---|
+| Plus | Ghi sổ đủ (ví, ngân sách, mục tiêu, khoản nợ, báo cáo), lưu ảnh, Nói để ghi thu chi | 200 |
+| Pro | Như Plus, thêm Chụp hóa đơn bằng AI, chia tiền, Nói để điều khiển (tạo ví, chuyển tiền, góp mục tiêu, sửa khoản đã ghi), Trợ lý | 500 |
+| Max | Như Pro | 1.200 |
+
+- **Người mới** được dùng thử Pro 7 ngày với 30 lượt AI. Hạng gói quyết định tính năng (luật nằm ở `src/lib/plans.ts`); giá, số ngày và lượt AI admin sửa ở **Quản trị → Gói**.
+- **Hết hạn** thì sổ chỉ xem và xuất được: máy chủ chặn mọi lệnh ghi của người đó (trừ mua gói), trên cùng app có thanh nhắc. Còn từ 3 ngày trở xuống thì thanh nhắc gia hạn.
+- **Gia hạn** cùng gói thì nối tiếp hạn cũ (kể cả đang dùng thử). **Đổi gói** khi gói đã trả tiền còn hạn thì ngày còn lại quy theo giá một ngày của gói tháng mỗi hạng, rồi cộng số ngày vừa mua. Đang dùng thử mà chọn hạng khác, hay đã hết hạn, thì tính từ lúc admin xác nhận.
+- **Lượt AI**: mỗi lần AI làm được việc tính một lượt (một lần Nói, kể cả câu trả lời khi AI hỏi lại; một lần đọc hóa đơn; một câu hỏi Trợ lý). AI lỗi hay ảnh không phải hóa đơn thì không trừ. Lượt của gói làm mới ngày 1 hằng tháng theo múi giờ của người dùng, kể cả gói năm, không cộng dồn. Admin đặt riêng cho từng người ở **Người dùng → tab Gói**: theo gói, một số riêng, hoặc không giới hạn.
+- Gói Plus nói câu có lệnh điều khiển thì app chỉ giữ phần ghi thu chi và báo; câu chỉ có lệnh điều khiển thì báo nâng gói và không trừ lượt.
+- **Mua bằng chuyển khoản**: người dùng chọn gói thì app tạo đơn có nội dung riêng dạng `AI 3KMP` và mã QR VietQR. Họ chuyển xong bấm **Tôi đã chuyển khoản**. Admin thấy tiền vào đúng nội dung thì bấm xác nhận, gói bật ngay và chuông của người đó báo. App không tự đối soát với ngân hàng.
+- Tài khoản nhận tiền admin nhập ở **Quản trị → Gói**. Chưa nhập thì người dùng chưa mua được gói.
+- **Admin tặng**: ở tab Gói của một người, tặng một gói (hạng và số ngày, bật ngay như khi mua) hoặc lượt AI lẻ dùng trong số ngày chọn.
 
 ## Ảnh theo ngày
 
@@ -142,4 +150,5 @@ Thêm một khối trong `src/styles/themes.css` và một dòng trong `src/lib/
 - Cập nhật bảng bằng `npx prisma migrate deploy`. Kho riêng tự cập nhật bảng khi có người dùng nó lần đầu sau mỗi lần khởi động.
 - Migration `20261222180000_account_storage` đổi bảng gán kho từ theo email sang theo tài khoản. Kho đã gán cho email chưa đăng ký sẽ bị bỏ; kho của email đã có tài khoản được giữ.
 - Migration `20261222200000_pending_stores` thêm bảng `pending_stores` cho việc gán trước. Kho gán cho email chưa đăng ký đã bị bỏ ở migration trước thì admin nhập lại ở khối gán trước.
-- Migration `20261226120000_ai_plans` thêm hai cột lượt AI vào `users` và ba bảng `ai_plans`, `ai_orders`, `ai_usage`. Sau khi chạy, admin vào **Quản trị → Gói AI** nhập tài khoản nhận tiền và tạo gói.
+- Migration `20261226120000_ai_plans` thêm hai cột lượt AI vào `users` và ba bảng `ai_plans`, `ai_orders`, `ai_usage`. Sau khi chạy, admin vào **Quản trị → Gói** nhập tài khoản nhận tiền và tạo gói.
+- Migration `20261228160000_member_plans` thêm gói thành viên: cột `plan_tier`, `plan_until`, `plan_ai_monthly`, `plan_trial` trong `users`, cột `tier` trong `ai_plans` và `ai_orders`. Người dùng đang có được tặng 30 ngày gói Pro (500 lượt AI mỗi tháng); gói lượt AI cũ bị tắt bán, lượt đã mua hay được tặng vẫn dùng tới hết hạn.

@@ -73,6 +73,13 @@ model User {
   aiFreeMonthly Int?      @map("ai_free_monthly")
   /// Admin cho dùng AI không giới hạn: vẫn đếm lượt để xem, không trừ, không chặn.
   aiUnlimited   Boolean   @default(false) @map("ai_unlimited")
+  /// Gói thành viên đang có và hạn dùng. Chưa có hoặc đã hết hạn thì sổ chỉ xem và tải về, không ghi được.
+  planTier      PlanTier? @map("plan_tier")
+  planUntil     DateTime? @map("plan_until")
+  /// Lượt AI mỗi tháng của gói đang có, chép từ gói lúc admin xác nhận đơn hoặc đặt gói.
+  planAiMonthly Int       @default(0) @map("plan_ai_monthly")
+  /// Đang dùng thử (người mới đăng ký), chưa mua gói nào.
+  planTrial     Boolean   @default(false) @map("plan_trial")
 
   wallets       Wallet[]
   categories    Category[]
@@ -459,17 +466,28 @@ model Passkey {
 model AiPlan {
   id        Int       @id @default(autoincrement())
   name      String    @db.VarChar(60)
+  /// Gói thành viên: lượt AI mỗi tháng. Gói lượt cũ: số lượt mua.
   credits   Int
   /// Giá, số nguyên đồng.
   price     Int
-  /// Số ngày được dùng lượt, tính từ lúc admin cộng.
+  /// Số ngày dùng được (30 là gói tháng, 365 là gói năm), tính từ lúc admin xác nhận.
   days      Int
   isActive  Boolean   @default(true) @map("is_active")
+  /// Gói thành viên của gói bán này. Rỗng là gói lượt AI cũ, không bán nữa.
+  tier      PlanTier?
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   orders    AiOrder[]
 
   @@map("ai_plans")
+}
+
+/// Gói thành viên. Plus: ghi sổ đủ, lưu ảnh, Nói để ghi. Pro và Max: thêm đọc hóa đơn, chia tiền, nói để điều khiển, Trợ lý.
+/// Các gói khác nhau thêm ở số lượt AI mỗi tháng.
+enum PlanTier {
+  plus
+  pro
+  max
 }
 
 enum AiOrderStatus {
@@ -491,6 +509,8 @@ model AiOrder {
   planId      Int?          @map("plan_id")
   /// Admin tặng: không có gói, không có giá, không có mã chuyển khoản.
   gift        Boolean       @default(false)
+  /// Đơn mua gói thành viên: xác nhận thì mở hoặc gia hạn gói này. Rỗng là đơn lượt AI (cũ) hoặc admin tặng lượt.
+  tier        PlanTier?
   name        String        @db.VarChar(60)
   credits     Int
   price       Int           @default(0)

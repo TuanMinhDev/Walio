@@ -25,7 +25,16 @@ export type CurrentUser = {
   timezone: string;
   /** Có giá trị khi một admin đang "xem app như người dùng" này: tên admin đó, để hiện thanh báo và nút Thoát. */
   impersonator?: { id: number; name: string } | null;
+  /** Gói thành viên. Admin không có gói (tier rỗng), vì admin không có sổ. */
+  plan: UserPlan;
 };
+/** Gói thành viên, từ rẻ tới đắt. */
+export type PlanTier = "plus" | "pro" | "max";
+/**
+ * Gói của một người. until: hết hạn lúc nào. active: còn hạn, tính lúc đọc. trial: đang dùng thử khi mới đăng ký.
+ * Hết hạn (active false) thì sổ chỉ xem và xuất được, không ghi thêm.
+ */
+export type UserPlan = { tier: PlanTier | null; until: string | null; trial: boolean; active: boolean };
 export type WalletDto = { id: number; name: string; type: WalletType; openingBalance: number; balance: number; isArchived: boolean };
 /** parentId rỗng là danh mục chính, có giá trị là danh mục phụ của danh mục đó. */
 export type CategoryDto = { id: number; name: string; type: CategoryType; icon: string; parentId: number | null; isSystem: boolean };
@@ -184,7 +193,8 @@ export type VoiceAction =
   | { kind: "edit"; transactionId: number; before: SmartDraft; after: SmartDraft };
 export type VoiceTurn = { role: "user" | "ai"; text: string };
 /** ask: AI chưa hiểu rõ, hỏi lại người dùng (kèm vài câu trả lời gợi ý) trước khi đưa ra việc. */
-export type VoiceResult = { transcript: string; drafts: SmartDraft[]; actions: VoiceAction[]; ask: { question: string; options: string[] } | null };
+/** notice: lời báo thêm, ví dụ câu nói có lệnh điều khiển mà gói Plus chưa có nên chỉ giữ phần ghi thu chi. */
+export type VoiceResult = { transcript: string; drafts: SmartDraft[]; actions: VoiceAction[]; ask: { question: string; options: string[] } | null; notice?: string | null };
 export type ReceiptItem = { name: string; amount: number | null };
 export type ReceiptResult = { draft: SmartDraft; merchant: string; items: ReceiptItem[]; warnings: string[] };
 /** ai: có khóa Gemini dùng được. images: lưu được ảnh hóa đơn lên Cloudinary. credit: lượt AI còn lại, rỗng ở chỗ không cần (admin). */
@@ -213,10 +223,14 @@ export type AiCredit = {
 };
 /** open: đã mở mã QR, chưa báo chuyển. pending: đã báo chuyển, chờ admin. paid: đã cộng lượt (mua hoặc tặng). */
 export type AiOrderStatus = "open" | "pending" | "paid" | "rejected" | "cancelled";
-/** Một lần mua gói hoặc được tặng. code: nội dung chuyển khoản. note: lời nhắn khi tặng, lý do khi từ chối. */
+/**
+ * Một lần mua gói hoặc được tặng. code: nội dung chuyển khoản. note: lời nhắn khi tặng, lý do khi từ chối.
+ * tier: gói thành viên (credits là lượt AI mỗi tháng của gói, expiresAt là hạn gói sau khi kích hoạt). Rỗng là gói lượt AI cũ.
+ */
 export type AiOrderDto = {
   id: number;
   name: string;
+  tier: PlanTier | null;
   gift: boolean;
   credits: number;
   price: number;
@@ -230,8 +244,8 @@ export type AiOrderDto = {
   sentAt: string | null;
   decidedAt: string | null;
 };
-/** popular: gói được mua nhiều nhất (từ 3 đơn), hiện nhãn Nhiều người chọn. */
-export type AiPlanDto = { id: number; name: string; credits: number; price: number; days: number; isActive: boolean; popular: boolean };
+/** popular: gói được mua nhiều nhất (từ 3 đơn), hiện nhãn Nhiều người chọn. tier rỗng là gói lượt AI cũ, không bán nữa. */
+export type AiPlanDto = { id: number; name: string; tier: PlanTier | null; credits: number; price: number; days: number; isActive: boolean; popular: boolean };
 /** Lượt AI gọn cho thẻ Hết lượt và chuông: out là hết lượt; pending: đơn đang chờ admin; news: đơn vừa cộng hoặc bị từ chối mấy ngày gần đây. */
 export type AiCreditBrief = {
   out: boolean;
@@ -243,17 +257,17 @@ export type AiCreditBrief = {
   pending: { name: string; credits: number } | null;
   news: AiOrderDto[];
 };
-/** Màn Gói AI của người dùng. canBuy: admin đã nhập tài khoản nhận tiền. */
-export type MyAiPlan = { credit: AiCredit; plans: AiPlanDto[]; canBuy: boolean; history: AiOrderDto[] };
+/** Màn Gói của người dùng: gói đang dùng, lượt AI tháng này, các gói đang bán. canBuy: admin đã nhập tài khoản nhận tiền. */
+export type MyAiPlan = { plan: UserPlan; credit: AiCredit; plans: AiPlanDto[]; canBuy: boolean; history: AiOrderDto[] };
 /** Tài khoản nhận tiền mua gói. bin: mã ngân hàng trong VietQR. */
 export type AiBank = { bin: string; account: string; holder: string };
 /** Tấm chuyển khoản của một đơn: qr là ảnh PNG (data URL) chuẩn VietQR, đã có số tiền và nội dung. */
 export type AiPayment = { order: AiOrderDto; bank: AiBank & { name: string }; qr: string };
 export type AdminAiOrder = AiOrderDto & { user: { id: number; name: string; handle: string } };
-/** Người được admin đặt lượt miễn phí riêng: free null là không đặt số (chỉ bật không giới hạn). */
+/** Người được admin đặt lượt AI riêng (thay cho lượt theo gói): free null là không đặt số (chỉ bật không giới hạn). */
 export type AiCustomQuota = { id: number; name: string; unlimited: boolean; free: number | null };
 /**
- * Trang Gói AI của admin. stats: trong tháng này, số đơn đã cộng (không tính tặng), tiền đã nhận, lượt AI mọi người đã dùng.
+ * Trang Gói của admin. stats: trong tháng này, số đơn đã cộng (không tính tặng), tiền đã nhận, lượt AI mọi người đã dùng.
  * open: đơn mở mã QR mấy ngày gần đây mà chưa bấm Tôi đã chuyển khoản, phòng khi người dùng chuyển rồi quên bấm.
  */
 export type AdminAiOverview = {
@@ -263,12 +277,16 @@ export type AdminAiOverview = {
   open: AdminAiOrder[];
   recent: AdminAiOrder[];
   plans: AiPlanDto[];
-  freeDefault: number;
+  /** Số người theo từng gói đang còn hạn, và số người đã hết hạn. */
+  members: Record<PlanTier, number> & { trial: number; expired: number };
   custom: AiCustomQuota[];
   bank: AiBank | null;
 };
-/** Tab Gói AI trong modal Người dùng. mode: theo mức chung, đặt riêng (custom), hay không giới hạn. orders: các gói đã cộng, mới nhất trước. */
-export type AccountAi = { credit: AiCredit; freeDefault: number; mode: "default" | "custom" | "unlimited"; custom: number | null; orders: AiOrderDto[] };
+/**
+ * Tab Gói trong modal Người dùng. plan: gói đang dùng. mode: lượt AI theo gói, đặt riêng (custom), hay không giới hạn.
+ * planAi: lượt AI mỗi tháng của gói đang dùng. orders: các gói đã kích hoạt hoặc được tặng, mới nhất trước.
+ */
+export type AccountAi = { plan: UserPlan; planAi: number; credit: AiCredit; mode: "default" | "custom" | "unlimited"; custom: number | null; orders: AiOrderDto[] };
 
 /** Một máy đã bật đăng nhập bằng khuôn mặt hoặc vân tay. */
 export type PasskeyDto = { id: string; deviceName: string; createdAt: string; lastUsedAt: string | null };

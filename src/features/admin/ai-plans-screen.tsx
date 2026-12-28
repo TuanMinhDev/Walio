@@ -5,14 +5,14 @@ import { useState } from "react";
 import { Columns, Page, SectionHead } from "@/components/page";
 import { Button, TextButton } from "@/components/ui/button";
 import { LoadError, Loading } from "@/components/ui/empty";
-import { Input } from "@/components/ui/field";
 import { Tag } from "@/components/ui/tag";
+import { planTitle } from "@/lib/ai-plans";
 import { api } from "@/lib/api";
 import { bankName } from "@/lib/banks";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber } from "@/lib/money";
-import type { AdminAiOrder, AdminAiOverview, AiPlanDto } from "@/lib/types";
-import { useAction } from "@/lib/use-action";
+import { TIER_NAMES, TIERS } from "@/lib/plans";
+import type { AdminAiOrder, AdminAiOverview, AiOrderDto, AiPlanDto } from "@/lib/types";
 import { AccountModal } from "./account-detail";
 import { BankDialog, OrderSheet, PlanDialog } from "./ai-plan-dialogs";
 
@@ -26,6 +26,9 @@ function ago(iso: string, now = Date.now()) {
   if (minutes < 48 * 60) return `${Math.round(minutes / 60)} giờ trước`;
   return `${Math.round(minutes / 1440)} ngày trước`;
 }
+
+/** Gói thành viên ghi lượt AI mỗi tháng; gói lượt AI cũ ghi số lượt mua. */
+const orderWhat = (o: Pick<AiOrderDto, "name" | "tier" | "credits">) => (o.tier ? o.name : `${o.name} · ${formatNumber(o.credits)} lượt`);
 
 function Avatar({ name }: { name: string }) {
   return <span aria-hidden className="accent-bg grid size-10 shrink-0 place-items-center rounded-full text-[16px] font-bold text-white">{name.trim().charAt(0).toUpperCase() || "?"}</span>;
@@ -42,7 +45,7 @@ function OrderRow({ order, onOpen }: { order: AdminAiOrder; onOpen: () => void }
             <b className="min-w-0 truncate">{order.user.name}</b>
             <small className="hidden truncate text-[13.5px] text-mut sm:inline">{order.user.handle}</small>
           </span>
-          <small className="block truncate text-[13.5px] text-mut">{order.name} · {formatNumber(order.credits)} lượt · {formatMoney(order.price)} · {ago(order.sentAt ?? order.createdAt)}</small>
+          <small className="block truncate text-[13.5px] text-mut">{orderWhat(order)} · {formatMoney(order.price)} · {ago(order.sentAt ?? order.createdAt)}</small>
         </span>
         <span className="shrink-0 rounded-lg bg-warn-bg px-2 py-1 text-[13.5px] font-semibold whitespace-nowrap text-warn">{order.code}</span>
         <span className="accent-bg hidden shrink-0 rounded-xl px-3.5 py-2 text-[14.5px] font-semibold text-white sm:inline">Xác nhận</span>
@@ -77,25 +80,24 @@ function Waiting({ data, onOpen }: { data: AdminAiOverview; onOpen: (o: AdminAiO
   );
 }
 
-function FreeDefault({ value }: { value: number }) {
-  const [text, setText] = useState(String(value));
-  const n = text.trim() === "" ? NaN : Number(text);
-  const save = useAction(() => api.put("/admin/ai-billing", { freeMonthly: n }), { done: "Đã lưu lượt miễn phí mỗi tháng" });
-  return (
-    <form noValidate data-plain className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5" onSubmit={(e) => { e.preventDefault(); save.run(); }}>
-      <Input label="Mọi người (lượt mỗi tháng)" hint="Người mới đăng ký cũng theo mức này." type="number" inputMode="numeric" min={0} max={10000} value={text} onChange={(e) => setText(e.target.value)} error={save.errorOf("freeMonthly")} />
-      <Button type="submit" variant="ghost" className="mt-7" disabled={save.pending || n === value}>Lưu</Button>
-    </form>
-  );
-}
-
-function FreeSection({ data, onOpenUser }: { data: AdminAiOverview; onOpenUser: (id: number) => void }) {
+/** Số người theo từng gói đang còn hạn, và người đặt lượt AI riêng. */
+function MembersSection({ data, onOpenUser }: { data: AdminAiOverview; onOpenUser: (id: number) => void }) {
+  const m = data.members;
+  const cells = [...TIERS.map((t) => [TIER_NAMES[t], m[t]] as const), ["Hết hạn", m.expired] as const];
   return (
     <section className="grid gap-3">
-      <h2>Lượt miễn phí mỗi tháng</h2>
-      <FreeDefault key={data.freeDefault} value={data.freeDefault} />
+      <h2>Người dùng theo gói</h2>
+      <ul className="grid grid-cols-4 gap-2">
+        {cells.map(([label, n]) => (
+          <li key={label} className="grid justify-items-center rounded-2xl bg-soft px-2 py-3">
+            <b className="tabular text-[22px] leading-tight text-strong">{formatNumber(n)}</b>
+            <small className="text-[13px] text-mut">{label}</small>
+          </li>
+        ))}
+      </ul>
+      {m.trial > 0 && <p className="text-[14px] text-mut">Trong số đó {formatNumber(m.trial)} người đang dùng thử Pro.</p>}
       <div>
-        <p className="text-[14px] font-semibold text-mut">{data.custom.length ? `Đặt riêng (${data.custom.length} người)` : "Chưa đặt riêng cho ai"}</p>
+        <p className="text-[14px] font-semibold text-mut">{data.custom.length ? `Đặt lượt AI riêng (${data.custom.length} người)` : "Chưa đặt lượt AI riêng cho ai"}</p>
         {data.custom.length > 0 && (
           <ul className="mt-1 divide-y divide-line">
             {data.custom.map((u) => (
@@ -112,7 +114,7 @@ function FreeSection({ data, onOpenUser }: { data: AdminAiOverview; onOpenUser: 
       </div>
       <p className="flex items-start gap-2 rounded-2xl bg-soft px-3.5 py-2.5 text-[14px] text-mut">
         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <span>Đặt riêng cho ai thì mở người đó ở mục Người dùng, tab Gói AI. Lượt miễn phí làm mới ngày 1 hằng tháng, không cộng dồn.</span>
+        <span>Tặng gói hay đặt lượt AI riêng cho ai thì mở người đó ở mục Người dùng, tab Gói. Lượt AI của gói làm mới ngày 1 hằng tháng, không cộng dồn.</span>
       </p>
     </section>
   );
@@ -150,17 +152,19 @@ function PlansSection({ plans, onEdit }: { plans: AiPlanDto[]; onEdit: (plan: Ai
             <li key={p.id}>
               <button type="button" onClick={() => onEdit(p)} className={ROW}>
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate">{p.name}{p.popular && <span className="ml-2 text-[13px] font-normal text-primary">Nhiều người chọn</span>}</b>
-                  <small className="block text-[13.5px] text-mut">{formatNumber(p.credits)} lượt · {formatMoney(p.price)} · {p.days} ngày</small>
+                  <b className="block truncate">{planTitle(p.name, p.days)}{p.popular && <span className="ml-2 text-[13px] font-normal text-primary">Nhiều người chọn</span>}</b>
+                  <small className="block text-[13.5px] text-mut">
+                    {p.tier ? `${TIER_NAMES[p.tier]} · ${formatNumber(p.credits)} lượt AI mỗi tháng` : `Gói lượt AI cũ · ${formatNumber(p.credits)} lượt`} · {formatMoney(p.price)} · {p.days} ngày
+                  </small>
                 </span>
-                {p.isActive ? <Tag tone="good">Đang bán</Tag> : <Tag tone="mut">Đã ẩn</Tag>}
+                {p.isActive && p.tier ? <Tag tone="good">Đang bán</Tag> : <Tag tone="mut">{p.tier ? "Đã ẩn" : "Không bán nữa"}</Tag>}
                 <ChevronRight aria-hidden className="size-5 shrink-0 text-mut" />
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-mut">Chưa có gói nào. Bấm Thêm gói, ví dụ 100 lượt 19.000đ dùng trong 30 ngày.</p>
+        <p className="mt-2 text-mut">Chưa có gói nào. Bấm Thêm gói, ví dụ Plus 70.000đ dùng 30 ngày.</p>
       )}
     </section>
   );
@@ -178,11 +182,11 @@ function Recent({ orders }: { orders: AdminAiOrder[] }) {
             <span className="min-w-0 flex-1">
               <b className="block truncate">{o.user.name}</b>
               <small className="block truncate text-[13.5px] text-mut">
-                {o.gift ? `Tặng ${formatNumber(o.credits)} lượt${o.note ? ` · “${o.note}”` : ""}` : `${o.name} · ${formatMoney(o.price)} · ${o.code}`}{o.status === "rejected" && o.note ? ` · ${o.note}` : ""}
+                {o.gift ? `Tặng ${o.tier ? `gói ${TIER_NAMES[o.tier]} ${o.days} ngày` : `${formatNumber(o.credits)} lượt`}${o.note ? ` · “${o.note}”` : ""}` : `${o.name} · ${formatMoney(o.price)} · ${o.code}`}{o.status === "rejected" && o.note ? ` · ${o.note}` : ""}
               </small>
             </span>
             <small className="hidden shrink-0 text-[13px] text-mut sm:block">{o.decidedAt && ago(o.decidedAt)}</small>
-            {o.status === "rejected" ? <Tag tone="danger">Từ chối</Tag> : <Tag tone="good">{o.gift ? "Đã tặng" : "Đã cộng"}</Tag>}
+            {o.status === "rejected" ? <Tag tone="danger">Từ chối</Tag> : <Tag tone="good">{o.gift ? "Đã tặng" : o.tier ? "Đã kích hoạt" : "Đã cộng"}</Tag>}
           </li>
         ))}
       </ul>
@@ -191,8 +195,8 @@ function Recent({ orders }: { orders: AdminAiOrder[] }) {
 }
 
 /**
- * Trang Gói AI của admin: đơn chờ xác nhận, lượt miễn phí mỗi tháng (mức chung và người đặt riêng), tài khoản nhận tiền, các gói.
- * Mọi thao tác mở modal; lượt riêng của một người đặt trong modal Người dùng, tab Gói AI.
+ * Trang Gói của admin: đơn chờ xác nhận, số người theo gói (và người đặt lượt AI riêng), tài khoản nhận tiền, các gói đang bán.
+ * Mọi thao tác mở modal; tặng gói hay lượt AI riêng của một người làm trong modal Người dùng, tab Gói.
  */
 export function AiPlansScreen() {
   const overview = useQuery({ queryKey: ["admin-ai"], queryFn: () => api.get<AdminAiOverview>("/admin/ai-plans") });
@@ -204,14 +208,14 @@ export function AiPlansScreen() {
   const month = d ? Number(d.month.slice(5)) : 0;
   const subtitle = d ? `Tháng ${month}: ${d.stats.orders} đơn đã xác nhận, ${formatMoney(d.stats.revenue)} · ${formatNumber(d.stats.used)} lượt AI đã dùng` : "Đang tải";
   return (
-    <Page title="Gói AI" subtitle={subtitle}>
+    <Page title="Gói" subtitle={subtitle}>
       {!d ? (
         overview.error ? <LoadError error={overview.error} onRetry={overview.refetch} /> : <Loading rows={6} />
       ) : (
         <>
           <Waiting data={d} onOpen={setOrder} />
           <Columns className="xl:grid-cols-2">
-            <FreeSection data={d} onOpenUser={setUserId} />
+            <MembersSection data={d} onOpenUser={setUserId} />
             <BankSection data={d} onEdit={() => setBankOpen(true)} />
           </Columns>
           <PlansSection plans={d.plans} onEdit={setPlan} />

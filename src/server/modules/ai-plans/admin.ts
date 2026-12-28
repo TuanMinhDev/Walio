@@ -1,3 +1,4 @@
+import { planOf, TIERS } from "@/lib/plans";
 import type { AccountAi, AdminAiOrder, AdminAiOverview } from "@/lib/types";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
@@ -6,7 +7,7 @@ import { creditOf, monthIn } from "./credit";
 import { toOrderDto } from "./dto";
 import { plansWithPopular } from "./orders";
 import type { AccountAiInput, PlanInput } from "./schema";
-import { freeDefault, payBank, saveFreeDefault, savePayBank } from "./settings";
+import { payBank, savePayBank } from "./settings";
 
 /** Số liệu tháng của trang admin tính theo giờ Việt Nam (không có giờ mùa hè, lệch cố định +7). */
 const APP_TZ = "Asia/Ho_Chi_Minh";
@@ -24,18 +25,23 @@ const toAdminOrder = ({ user, ...o }: OrderWithUser): AdminAiOrder => ({
 export async function adminAiOverview(now = new Date()): Promise<AdminAiOverview> {
   const month = monthIn(APP_TZ, now);
   const start = new Date(`${month}-01T00:00:00+07:00`);
-  const [sold, used, pending, open, recent, plans, free, custom, bank] = await Promise.all([
+  const [sold, used, pending, open, recent, plans, tiers, trial, everyone, custom, bank] = await Promise.all([
     db.aiOrder.aggregate({ where: { status: "paid", gift: false, decidedAt: { gte: start } }, _count: { _all: true }, _sum: { price: true } }),
     db.aiUsage.aggregate({ where: { month }, _sum: { voice: true, receipt: true, assistant: true } }),
     db.aiOrder.findMany({ where: { status: "pending" }, include: withUser, orderBy: { sentAt: "desc" } }),
     db.aiOrder.findMany({ where: { status: "open", createdAt: { gte: new Date(now.getTime() - OPEN_DAYS * DAY_MS) } }, include: withUser, orderBy: { createdAt: "desc" }, take: 20 }),
     db.aiOrder.findMany({ where: { status: { in: ["paid", "rejected"] }, decidedAt: { gte: new Date(now.getTime() - 30 * DAY_MS) } }, include: withUser, orderBy: { decidedAt: "desc" }, take: 20 }),
     plansWithPopular(),
-    freeDefault(),
+    db.user.groupBy({ by: ["planTier"], where: { role: "user", planUntil: { gt: now } }, _count: { _all: true } }),
+    db.user.count({ where: { role: "user", planTrial: true, planUntil: { gt: now } } }),
+    db.user.count({ where: { role: "user" } }),
     db.user.findMany({ where: { role: "user", OR: [{ aiUnlimited: true }, { aiFreeMonthly: { not: null } }] }, select: { id: true, name: true, aiUnlimited: true, aiFreeMonthly: true }, orderBy: { name: "asc" } }),
     payBank(),
   ]);
   const sum = used._sum;
+  // Đang còn hạn theo từng hạng (kể cả dùng thử); còn lại là đã hết hạn.
+  const active = Object.fromEntries(TIERS.map((t) => [t, tiers.find((r) => r.planTier === t)?._count._all ?? 0])) as Record<(typeof TIERS)[number], number>;
+  const members = { ...active, trial, expired: everyone - TIERS.reduce((n, t) => n + active[t], 0) };
   return {
     month,
     stats: { orders: sold._count._all, revenue: sold._sum.price ?? 0, used: (sum.voice ?? 0) + (sum.receipt ?? 0) + (sum.assistant ?? 0) },
@@ -43,7 +49,7 @@ export async function adminAiOverview(now = new Date()): Promise<AdminAiOverview
     open: open.map(toAdminOrder),
     recent: recent.map(toAdminOrder),
     plans,
-    freeDefault: free,
+    members,
     custom: custom.map((u) => ({ id: u.id, name: u.name, unlimited: u.aiUnlimited, free: u.aiFreeMonthly })),
     bank,
   };
@@ -65,30 +71,31 @@ export async function deletePlan(id: number) {
   if (!count) throw notFound("gói");
 }
 
-export async function saveBilling(adminId: number, input: { freeMonthly: number } | { bank: { bin: string; account: string; holder: string } }) {
-  if ("freeMonthly" in input) await saveFreeDefault(adminId, input.freeMonthly);
-  else await savePayBank(adminId, input.bank);
+export async function saveBilling(adminId: number, input: { bank: { bin: string; account: string; holder: string } }) {
+  await savePayBank(adminId, input.bank);
 }
 
 async function member(id: number) {
-  const user = await db.user.findUnique({ where: { id }, select: { id: true, role: true, timezone: true, aiFreeMonthly: true, aiUnlimited: true } });
+  const user = await db.user.findUnique({
+    where: { id },
+    select: { id: true, role: true, timezone: true, aiFreeMonthly: true, aiUnlimited: true, planTier: true, planUntil: true, planTrial: true, planAiMonthly: true },
+  });
   if (!user || user.role !== "user") throw notFound("tài khoản");
   return user;
 }
 
-/** Tab Gói AI của một người: lượt tháng này, mức miễn phí đang áp, các gói đã cộng. */
+/** Tab Gói của một người: gói đang dùng, lượt AI tháng này, các gói đã kích hoạt hoặc được tặng. */
 export async function accountAi(id: number): Promise<AccountAi> {
   const user = await member(id);
-  const [credit, free, orders] = await Promise.all([
+  const [credit, orders] = await Promise.all([
     creditOf(user),
-    freeDefault(),
     db.aiOrder.findMany({ where: { userId: id, status: "paid" }, orderBy: [{ decidedAt: "desc" }, { id: "desc" }], take: 20 }),
   ]);
   const mode = user.aiUnlimited ? "unlimited" : user.aiFreeMonthly === null ? "default" : "custom";
-  return { credit, freeDefault: free, mode, custom: user.aiFreeMonthly, orders: orders.map(toOrderDto) };
+  return { plan: planOf(user), planAi: user.planAiMonthly, credit, mode, custom: user.aiFreeMonthly, orders: orders.map(toOrderDto) };
 }
 
-/** Đặt lượt miễn phí riêng. Đổi giữa tháng thì tính luôn cho tháng này (lượt đã dùng giữ nguyên). */
+/** Đặt lượt AI mỗi tháng riêng, thay cho lượt theo gói. Đổi giữa tháng thì tính luôn cho tháng này (lượt đã dùng giữ nguyên). */
 export async function setAccountAi(id: number, input: AccountAiInput) {
   await member(id);
   const data =

@@ -2,15 +2,20 @@ import { todayIn } from "@/lib/dates";
 import type { CurrentUser } from "@/lib/types";
 import { askGemini } from "../ai/generate";
 import { takeAiTurn } from "../ai/limit";
+import { assertCan } from "../ai-plans/access";
 import { withCredit } from "../ai-plans/credit";
 import { getMonthReport, getOverview } from "../reports/service";
 import { conversationText, ledgerSummary, systemPrompt } from "./prompt";
 import { REPLY_SCHEMA, replySchema, type ChatMessage } from "./schema";
 
-type Owner = Pick<CurrentUser, "id" | "timezone">;
+type Owner = Pick<CurrentUser, "id" | "timezone" | "plan">;
 
-/** Trả lời câu hỏi về tiền bạc dựa trên sổ của chính người hỏi. Không ghi gì vào sổ, không lưu cuộc trò chuyện. Mỗi câu hỏi tính một lượt AI. */
+/**
+ * Trả lời câu hỏi về tiền bạc dựa trên sổ của chính người hỏi. Không ghi gì vào sổ, không lưu cuộc trò chuyện.
+ * Mỗi câu hỏi tính một lượt AI. Chỉ gói Pro và Max có Trợ lý.
+ */
 export async function chat(owner: Owner, messages: ChatMessage[]) {
+  assertCan(owner.plan, "assistant");
   takeAiTurn(owner.id);
   return withCredit(owner, "assistant", () => answer(owner, messages));
 }

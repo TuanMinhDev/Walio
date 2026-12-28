@@ -1,20 +1,22 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { Camera, ImageUp, ScanLine, TriangleAlert } from "lucide-react";
+import { Camera, ImageUp, Keyboard, ScanLine, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useShortfallGuard } from "@/components/shortfall";
 import { ActionSheet } from "@/components/ui/action-sheet";
 import { Button } from "@/components/ui/button";
-import { useToday } from "@/components/user-provider";
+import { useToday, useUser } from "@/components/user-provider";
 import { api } from "@/lib/api";
 import { formatDate, formatDayMonth } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { canUse } from "@/lib/plans";
 import { findShortfalls } from "@/lib/shortfall";
 import { planSplit, shareNote, type SplitItem } from "@/lib/split";
 import type { ReceiptResult, SmartDraft } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { OutOfCredit } from "../ai-plans/out-of-credit";
 import { isOutOfCredit } from "../ai-plans/use-ai-plan";
+import { PlanLock } from "../ai-plans/plan-lock";
 import { useDebts } from "../debts/use-debts";
 import { useCategories } from "../settings/use-categories";
 import { useWallets } from "../wallets/use-wallets";
@@ -51,9 +53,14 @@ function Preview({ url, scanning }: { url: string; scanning: boolean }) {
  * Đọc xong hỏi bạn trả hết hay chia tiền: chia thì phần của bạn là khoản chi, phần người khác là khoản họ nợ bạn,
  * tất cả trả từ cùng một ví nên số dư ví trừ đủ cả hóa đơn.
  * Lưu xong hiện lại khoản vừa lưu để sửa hoặc hoàn tác.
+ * Gói Plus không đọc bằng AI và không chia tiền: mời nâng gói, hoặc tự nhập số tiền mà vẫn giữ ảnh. Gói hết hạn thì không ghi được.
  */
 export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
   const today = useToday();
+  /** Gói của người dùng, khác với plan bên dưới là cách chia hóa đơn. */
+  const member = useUser().plan;
+  const locked = !canUse(member, "receipt");
+  const canSplit = canUse(member, "split");
   const status = useSmartStatus();
   const wallets = useWallets();
   const categories = useCategories();
@@ -89,14 +96,14 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
     void shrinkImage(file).then((blob) => {
       url = URL.createObjectURL(blob);
       setImage({ blob, url });
-      // Ảnh mới thì hỏi lại từ đầu.
-      setPay(null);
+      // Ảnh mới thì hỏi lại từ đầu. Không chia tiền được thì coi như trả hết, không hỏi.
+      setPay(canSplit ? null : "all");
       setPayOpen(true);
       setSplit(EMPTY_SPLIT);
       setAskPicked(null);
       setAskOpen(true);
-      setManual(false);
-      read.mutate(blob);
+      setManual((was) => locked && was);
+      if (!locked) read.mutate(blob);
     });
     return () => {
       if (url) URL.revokeObjectURL(url);
@@ -107,7 +114,7 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
   const canKeep = status.data?.images === true;
   const active = wallets.data?.filter((w) => !w.isArchived) ?? [];
   // AI không đọc được (lỗi, hay chưa có khóa): vẫn giữ ảnh, người dùng tự gõ số tiền rồi lưu, ảnh vẫn vào Lưu trữ.
-  const failed = status.data?.ai === false || read.isError;
+  const failed = status.data?.ai === false || read.isError || (locked && manual);
   const blank: SmartDraft | null = categories.data && wallets.data
     ? { type: "expense", amount: 0, note: "", date: today, categoryId: fallbackCategory(categories.data, "expense"), walletId: active.length === 1 ? active[0].id : null, icon: null }
     : null;
@@ -176,7 +183,7 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
     setChecked(true);
     if (current && !draftProblem(current) && !(splitting && plan.problem)) shortGuard.guard(shortfalls, () => save.run());
   };
-  const payAsk = current ? (
+  const payAsk = current && canSplit ? (
     <PayAsk value={pay} open={payOpen} total={current.amount} onReopen={() => setPayOpen(true)}
       onPick={(v) => { setPay(v); setPayOpen(false); setChecked(false); }} />
   ) : null;
@@ -211,10 +218,14 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
   );
   const noCredit = isOutOfCredit(read.error) && !manual;
   let body;
-  if (noCredit) {
+  if (!member.active) {
+    body = <PlanLock onClose={onClose} />;
+  } else if (locked && !manual) {
+    body = <PlanLock feature="receipt" onClose={onClose}><Button variant="ghost" onClick={() => setManual(true)}><Keyboard aria-hidden />Tự nhập số tiền, vẫn giữ ảnh</Button></PlanLock>;
+  } else if (noCredit) {
     body = <OutOfCredit onClose={onClose} onManual={() => setManual(true)} />;
   } else if (failed) {
-    const why = read.error?.message ?? status.data?.aiMessage ?? "AI chưa đọc được hóa đơn";
+    const why = locked ? "Gói Plus chưa có đọc hóa đơn bằng AI" : read.error?.message ?? status.data?.aiMessage ?? "AI chưa đọc được hóa đơn";
     body = (
       <div className="grid grid-cols-1 gap-4 pt-1">
         {image && <Preview url={image.url} scanning={false} />}
@@ -282,7 +293,7 @@ export function ReceiptSheet({ file, onClose, onRetake, onPickOther }: Props) {
     const owe = `${plan.others.length || split.others.length} người nợ bạn`;
     label = plan.problem ? "Lưu hóa đơn chia tiền" : plan.mine > 0 ? `Lưu: chi ${formatMoney(plan.mine)}, ${owe}` : `Lưu: ${owe}`;
   } else label = current.amount ? `Lưu khoản ${current.type === "income" ? "thu" : "chi"} ${formatMoney(current.amount)}` : "Lưu khoản chi";
-  const footer = current && (result || failed) && !noCredit ? (
+  const footer = current && (result || failed) && !noCredit && member.active && !(locked && !manual) ? (
     <Button className="w-full" onClick={trySave} disabled={save.pending || !wallets.data || !pay || !current.walletId}>{label}</Button>
   ) : undefined;
 

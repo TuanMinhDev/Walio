@@ -15,8 +15,8 @@ export const TOUR_STEPS: TourStep[] = [
   {
     key: "nav",
     title: "Đi tới các màn khác",
-    text: "Giao dịch, Lưu trữ ảnh hóa đơn. Mục khác có Ví, Mục tiêu, Ngân sách, Khoản nợ, Báo cáo, Gói AI, Cài đặt.",
-    wide: "Menu bên trái có Giao dịch, Ví, Mục tiêu, Ngân sách, Khoản nợ, Báo cáo, Lưu trữ ảnh hóa đơn, Gói AI và Cài đặt. Nút Thêm giao dịch ở trên cùng.",
+    text: "Giao dịch, Lưu trữ ảnh hóa đơn. Mục khác có Ví, Mục tiêu, Ngân sách, Khoản nợ, Báo cáo, Gói, Cài đặt.",
+    wide: "Menu bên trái có Giao dịch, Ví, Mục tiêu, Ngân sách, Khoản nợ, Báo cáo, Lưu trữ ảnh hóa đơn, Gói và Cài đặt. Nút Thêm giao dịch ở trên cùng.",
   },
   { key: "fab", title: "Hỏi mình bất cứ gì", text: "Bấm vào mình để hỏi: “tháng này ăn uống hết bao nhiêu?”, “nên để dành thế nào?”." },
   { key: "help", title: "Quên thì bấm đây", text: "Bấm nút này lúc nào cũng được, mình dẫn lại từ đầu." },

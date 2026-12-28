@@ -252,10 +252,10 @@ const useAccount = (id: number) => useQuery({ queryKey: ["account", id], queryFn
 const subtitleOf = (a: AccountDetail) => `${accountHandle(a)} · đăng ký ${formatDate(a.createdAt.slice(0, 10))}`;
 
 export type AccountTab = "stores" | "keys" | "ai" | "profile";
-const TABS = [["stores", "Kho lưu"], ["keys", "Khóa AI"], ["ai", "Gói AI"], ["profile", "Hồ sơ"]] as const;
+const TABS = [["stores", "Kho lưu"], ["keys", "Khóa AI"], ["ai", "Gói"], ["profile", "Hồ sơ"]] as const;
 
 /**
- * Modal một người dùng, mở từ danh sách Người dùng, từ modal một kho, hoặc từ trang Gói AI (tab: mở sẵn tab Gói AI). Bốn tab cho đỡ dài.
+ * Modal một người dùng, mở từ danh sách Người dùng, từ modal một kho, hoặc từ trang Gói (tab: mở sẵn tab Gói). Bốn tab cho đỡ dài.
  * Bước xác nhận chuyển kho hiện ngay trong modal (StepHost), không bật hộp thứ hai.
  */
 export function AccountModal({ id, onClose, tab: firstTab = "stores" }: { id: number; onClose: () => void; tab?: AccountTab }) {

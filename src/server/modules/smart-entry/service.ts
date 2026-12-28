@@ -4,6 +4,8 @@ import { AppError, badRequest } from "@/server/http/errors";
 import { currentLedger, ledger } from "@/server/ledger/context";
 import { aiUnavailableReason, askGemini } from "../ai/generate";
 import { takeAiTurn } from "../ai/limit";
+import { canUse, lockMessage } from "@/lib/plans";
+import { assertCan, NEEDS_PRO } from "../ai-plans/access";
 import { creditBrief, withCredit } from "../ai-plans/credit";
 import { categoryRepo } from "../categories/repo";
 import { cloudForCurrent, uploadReceipt } from "../cloudinary/service";
@@ -20,7 +22,7 @@ import { normalizeDraft, type DraftContext } from "./normalize";
 import { RECEIPT_SCHEMA, receiptPrompt, VOICE_SCHEMA, voicePrompt } from "./prompts";
 import { receiptAiSchema, voiceAiSchema, type SaveSmartInput } from "./schema";
 
-type Owner = Pick<CurrentUser, "id" | "timezone">;
+type Owner = Pick<CurrentUser, "id" | "timezone" | "plan">;
 
 export async function smartStatus(owner: Owner): Promise<SmartStatus & { ownStore: boolean }> {
   const [reason, cloud, credit] = await Promise.all([aiUnavailableReason(), cloudForCurrent(), creditBrief(owner)]);
@@ -60,6 +62,7 @@ async function actionContext(owner: Owner): Promise<ActionContext> {
  * Câu nói (chữ do trình duyệt nghe ra, hoặc đoạn ghi âm) thành các bản nháp giao dịch và các việc khác (tạo ví, chuyển tiền,
  * mục tiêu, khoản nợ, sửa khoản đã ghi). Chưa làm gì: người dùng xem lại rồi bấm Làm. AI chưa rõ thì trả câu hỏi lại (ask),
  * lượt sau gửi kèm history để AI hiểu câu trả lời. Mỗi lần gửi (kể cả câu trả lời khi AI hỏi lại) tính một lượt AI.
+ * Gói Plus chỉ nói để ghi thu chi: lệnh điều khiển bị bỏ ra kèm lời báo, câu chỉ có lệnh điều khiển thì báo nâng gói và không trừ lượt.
  */
 export async function readVoice(owner: Owner, input: ({ text: string } | { audio: Blob }) & { history?: VoiceTurn[] }): Promise<VoiceResult> {
   takeAiTurn(owner.id);
@@ -79,11 +82,17 @@ async function understand(owner: Owner, input: ({ text: string } | { audio: Blob
   const transcript = "text" in input ? input.text : result.transcript.trim();
   if (ask) return { transcript, drafts: [], actions: [], ask };
   const drafts = result.transactions.map((raw) => normalizeDraft(raw, ctx).draft).filter((d) => d.amount > 0 || d.note);
-  return { transcript, drafts, actions: normalizeActions(result, ctx), ask: null };
+  const actions = normalizeActions(result, ctx);
+  if (actions.length && !canUse(owner.plan, "voiceActions")) {
+    if (!drafts.length) throw new AppError(NEEDS_PRO, lockMessage("voiceActions"));
+    return { transcript, drafts, actions: [], ask: null, notice: `Chỉ ghi phần thu chi. ${lockMessage("voiceActions")}` };
+  }
+  return { transcript, drafts, actions, ask: null };
 }
 
 /** Ảnh hóa đơn thành một bản nháp khoản chi, kèm các dòng hàng và những chỗ cần người dùng kiểm lại. Ảnh không phải hóa đơn thì không trừ lượt. */
 export async function readReceipt(owner: Owner, image: Blob): Promise<ReceiptResult> {
+  assertCan(owner.plan, "receipt");
   takeAiTurn(owner.id);
   return withCredit(owner, "receipt", () => readImage(owner, image));
 }
@@ -121,6 +130,7 @@ export async function saveSmart(owner: Owner, input: Omit<SaveSmartInput, "split
   for (const t of input.transactions) await assertTransactionValid(owner, t);
   const { split } = input;
   if (split) {
+    assertCan(owner.plan, "split");
     const wallet = await walletRepo.find(owner.id, split.walletId);
     if (!wallet || wallet.isArchived) throw badRequest("Chọn ví bạn đã trả hóa đơn", "walletId");
     if (split.date > todayIn(owner.timezone)) throw badRequest("Ngày trên hóa đơn sau hôm nay, bạn sửa lại ngày", "date");

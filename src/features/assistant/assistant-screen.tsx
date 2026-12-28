@@ -8,8 +8,10 @@ import { Mascot } from "@/components/mascot";
 import { Sticker } from "@/components/sticker";
 import { useUser } from "@/components/user-provider";
 import { cn } from "@/lib/cn";
+import { canUse } from "@/lib/plans";
 import { useSmartStatus } from "../smart-entry/use-smart-status";
 import { OutOfCredit } from "../ai-plans/out-of-credit";
+import { PlanLock } from "../ai-plans/plan-lock";
 import { useChat, type ChatItem } from "./use-chat";
 
 const STARTERS = [
@@ -78,8 +80,10 @@ export function AssistantScreen() {
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const out = status.data?.credit?.out === true;
-  // Chưa có khóa AI hoặc hết lượt thì khóa ô hỏi.
-  const off = status.data ? !status.data.ai || out : false;
+  /** Gói Plus hay gói đã hết hạn: chưa có Trợ lý. */
+  const locked = !canUse(user.plan, "assistant");
+  // Chưa có khóa AI, hết lượt hay gói chưa có Trợ lý thì khóa ô hỏi.
+  const off = locked || (status.data ? !status.data.ai || out : false);
   useEffect(() => {
     if (items.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [items.length, pending]);
@@ -104,8 +108,9 @@ export function AssistantScreen() {
         )}
       </header>
 
-      {out && status.data?.ai && <div className="card mx-auto mt-4 w-full max-w-[820px]"><OutOfCredit manual={false} /></div>}
-      {off && !out && (
+      {locked && <div className="card mx-auto mt-4 w-full max-w-[820px]"><PlanLock feature="assistant" /></div>}
+      {!locked && out && status.data?.ai && <div className="card mx-auto mt-4 w-full max-w-[820px]"><OutOfCredit manual={false} /></div>}
+      {!locked && off && !out && (
         <p role="status" className="mt-4 flex items-start gap-3 rounded-[20px] bg-warn-bg p-4 text-[15px] text-warn">
           <Sticker name="ui-warning" size={24} />
           <span>
@@ -116,7 +121,7 @@ export function AssistantScreen() {
       )}
 
       <div className="flex flex-1 flex-col pt-4 pb-3">
-        {items.length === 0 ? (out ? null : <Welcome name={user.name} onPick={submit} disabled={off || pending} />) : (
+        {items.length === 0 ? (out || locked ? null : <Welcome name={user.name} onPick={submit} disabled={off || pending} />) : (
           <ul aria-live="polite" className="mx-auto grid w-full max-w-[820px] content-start gap-3.5">
             {items.map((item, i) => <Bubble key={i} item={item} />)}
             <AnimatePresence>{pending && <Typing />}</AnimatePresence>
@@ -137,7 +142,7 @@ export function AssistantScreen() {
           </ul>
         )}
         <form onSubmit={(e) => { e.preventDefault(); submit(draft); }} className="flex items-end gap-2 rounded-[26px] bg-white/95 p-2 pl-4 shadow-[0_18px_40px_-18px_#0f172a59] ring-1 ring-line/70 backdrop-blur-xl">
-          <textarea aria-label="Câu hỏi cho trợ lý" rows={1} value={draft} maxLength={2000} disabled={off} placeholder={out ? "Hết lượt AI tháng này" : off ? "Trợ lý chưa sẵn sàng" : "Hỏi về tiền của bạn…"}
+          <textarea aria-label="Câu hỏi cho trợ lý" rows={1} value={draft} maxLength={2000} disabled={off} placeholder={locked ? "Trợ lý có trong gói Pro và Max" : out ? "Hết lượt AI tháng này" : off ? "Trợ lý chưa sẵn sàng" : "Hỏi về tiền của bạn…"}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(draft); } }}
             className="field-sizing-content max-h-36 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-[16px] outline-none placeholder:text-mut" />

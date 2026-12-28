@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll } from "vitest";
+import type { PlanTier } from "@/generated/prisma/client";
+import { planOf } from "@/lib/plans";
 import { registerSchema } from "@/server/auth/schema";
 import { db } from "@/server/db";
 import { createCategory } from "@/server/modules/categories/service";
@@ -15,11 +17,21 @@ export const signUp = (fields: Record<string, string> = {}) =>
   registerSchema.parse({ name: "Test", phone: randomPhone(), birthday: "1995-05-20", gender: "male", password: "mat-khau-dai", confirmPassword: "mat-khau-dai", ...fields });
 const created: number[] = [];
 
-/** Mỗi test một người dùng riêng nên các file chạy song song không ảnh hưởng nhau. */
-export async function newUser(role: "user" | "admin" = "user") {
-  const user = await db.user.create({ data: { email: `${randomUUID()}@test.local`, name: "Test", passwordHash: "x", role } });
+/** Lượt AI mỗi tháng của gói người dùng thử có sẵn. */
+export const TEST_AI = 30;
+type TestPlan = { tier: PlanTier; days: number; trial?: boolean; ai?: number } | null;
+
+/**
+ * Mỗi test một người dùng riêng nên các file chạy song song không ảnh hưởng nhau.
+ * Người dùng có sẵn gói Pro còn 30 ngày (như người đã mua gói); plan null là chưa có gói, days âm là gói đã hết hạn.
+ */
+export async function newUser(role: "user" | "admin" = "user", plan: TestPlan = { tier: "pro", days: 30 }) {
+  const planned = role === "user" && plan
+    ? { planTier: plan.tier, planUntil: new Date(Date.now() + plan.days * 86_400_000), planTrial: plan.trial ?? false, planAiMonthly: plan.ai ?? TEST_AI }
+    : {};
+  const user = await db.user.create({ data: { email: `${randomUUID()}@test.local`, name: "Test", passwordHash: "x", role, ...planned } });
   created.push(user.id);
-  return { id: user.id, timezone: TZ };
+  return { id: user.id, timezone: TZ, plan: planOf(user) };
 }
 
 export async function newLedger() {
