@@ -48,7 +48,7 @@ function BudgetEffect({ draft, original }: Omit<Props, "wallets">) {
     <div>
       <div className="mb-2 flex justify-between gap-3"><b>Ngân sách {item.name.toLowerCase()}</b><span className="text-[14.5px] text-mut">{formatPercent((spent / limit) * 100)}</span></div>
       <Meter spent={spent} limit={limit} status={budgetStatus(spent, limit)} label={`Ngân sách ${item.name.toLowerCase()} sau khi lưu`} />
-      <small className="mt-1.5 block text-[13.5px] text-mut">{spent > limit ? `Vượt ${formatMoney(spent - limit)}` : `Còn ${formatMoney(limit - spent)}`} trên {formatMoney(limit)}</small>
+      <small className="mt-1.5 block text-[13.5px] text-mut">{spent > limit ? `Vượt ${formatMoney(spent - limit)}` : `Còn ${formatMoney(limit - spent)}`} / {formatMoney(limit)}</small>
     </div>
   );
 }

@@ -17,7 +17,7 @@ export function BudgetView({ budget }: { budget: BudgetMonth }) {
       <section className="grid items-center gap-x-10 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
         <div>
           <p className="bg-[linear-gradient(135deg,var(--primary),var(--accent-2))] bg-clip-text text-[44px] leading-tight font-semibold tracking-tight text-transparent lg:text-[52px]">{formatPercent((spent / limit) * 100)}</p>
-          <p>Đã chi <b>{formatMoney(spent)}</b> trên {formatMoney(limit)}</p>
+          <p>Đã chi <b>{formatMoney(spent)}</b> / {formatMoney(limit)}</p>
         </div>
         <div className="relative pb-8 lg:mt-8">
           <Meter spent={spent} limit={limit} status={status!} label="Đã dùng ngân sách cả tháng" big />
@@ -52,7 +52,7 @@ function ItemRow({ item, href }: { item: LimitedItem; href: string }) {
       <span className="min-w-0 flex-1">
         <span className="mb-2 flex min-h-[26px] items-center justify-between gap-2.5"><b>{item.name}</b><BudgetTag {...item} /></span>
         <Meter {...item} label={`Đã dùng ngân sách ${item.name.toLowerCase()}`} />
-        <small className="tabular mt-1.5 flex justify-between text-[13.5px] text-mut"><span>{formatMoney(item.spent)} trên {formatMoney(item.limit)}</span><span>{formatPercent((item.spent / item.limit) * 100)}</span></small>
+        <small className="tabular mt-1.5 flex justify-between text-[13.5px] text-mut"><span>{formatMoney(item.spent)} / {formatMoney(item.limit)}</span><span>{formatPercent((item.spent / item.limit) * 100)}</span></small>
       </span>
     </Link>
   );

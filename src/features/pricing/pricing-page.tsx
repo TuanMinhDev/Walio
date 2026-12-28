@@ -6,7 +6,7 @@ import { Sticker } from "@/components/sticker";
 import { ButtonLink, TextLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { SUPPORT_ZALO_LINK, SUPPORT_ZALO_TEXT } from "@/lib/support";
-import { COMPARE, FEATURES, LONG_TERM, PLAN_NOTES, PRICE_MONTH, QUICK, TIERS } from "./pricing-data";
+import { COMPARE, FEATURES, LONG_TERM, PLAN_NOTES, PRICE_MONTH, QUICK, REFERRAL, TIERS } from "./pricing-data";
 
 /** Trang Bảng giá: ai cũng mở được, không cần đăng nhập. */
 export function PricingPage() {
@@ -201,13 +201,10 @@ function Plans() {
         </div>
         <ul className="grid gap-3 sm:grid-cols-3">
           {TIERS.map((tier) => {
-            const pro = Boolean(tier.badge);
+            const pro = Boolean(tier.highlight);
             return (
               <li key={tier.name} className={cn("grid content-start gap-3 rounded-[22px] p-5", pro ? "accent-bg text-white shadow-[0_16px_30px_-16px_var(--primary)]" : "bg-soft")}>
-                <p className="flex items-center justify-between gap-2">
-                  <b className={cn("text-[22px]", !pro && "text-primary")}>{tier.name}</b>
-                  {tier.badge && <span className="rounded-lg bg-white/20 px-2 py-0.5 text-[12.5px] font-semibold">{tier.badge}</span>}
-                </p>
+                <b className={cn("text-[22px]", !pro && "text-primary")}>{tier.name}</b>
                 <div>
                   <p><b className="text-[26px] tabular">{tier.month}</b><span className={cn("text-[14px]", pro ? "text-white/80" : "text-mut")}> / tháng</span></p>
                   <p className={cn("text-[14px]", pro ? "text-white/80" : "text-mut")}>{tier.year} / năm (đủ 12 tháng)</p>
@@ -227,7 +224,7 @@ function Plans() {
               <tr className="bg-soft">
                 <th scope="col" className="px-3 py-3 text-[14px] font-semibold text-mut sm:px-4 md:px-5">Tính năng</th>
                 {TIERS.map((tier) => (
-                  <th key={tier.name} scope="col" className={cn("w-[46px] py-3 text-center text-[14px] font-semibold sm:w-[120px] sm:text-[15px]", tier.badge ? "accent-bg text-white" : "text-primary")}>{tier.name}</th>
+                  <th key={tier.name} scope="col" className={cn("w-[46px] py-3 text-center text-[14px] font-semibold sm:w-[120px] sm:text-[15px]", tier.highlight ? "accent-bg text-white" : "text-primary")}>{tier.name}</th>
                 ))}
               </tr>
             </thead>
@@ -238,7 +235,7 @@ function Plans() {
                   <tr key={name} className="border-t border-line">
                     <th scope="row" className="px-3 py-3 text-[14.5px] font-normal leading-snug sm:px-4 sm:text-[15px] md:px-5">{name}</th>
                     {has.map((yes, i) => (
-                      <td key={TIERS[i].name} className={cn("text-center", TIERS[i].badge && "bg-tint/50")}>
+                      <td key={TIERS[i].name} className={cn("text-center", TIERS[i].highlight && "bg-tint/50")}>
                         {yes ? <Check aria-label="Có" className="mx-auto size-5 text-good" /> : <Minus aria-label="Không" className="mx-auto size-5 text-mut/50" />}
                       </td>
                     ))}
@@ -294,6 +291,10 @@ function Contact() {
         </div>
         <ZaloButton className="w-full md:w-auto" />
       </div>
+      <p className="mt-5 flex items-center gap-3 rounded-2xl bg-good-bg px-4 py-3 text-[15.5px] leading-relaxed text-good">
+        <Sticker name="gift" size={32} />
+        <span>{REFERRAL.text} <b className="text-[17px]">{REFERRAL.rate}</b> chi phí.</span>
+      </p>
     </section>
   );
 }

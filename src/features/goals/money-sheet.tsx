@@ -67,7 +67,7 @@ function EntryForm({ goal, kind, onClose, onReached }: { goal: GoalDto; kind: Go
         {kind === "purchase" ? `Ghi đã mua ${formatMoney(amount)}` : `${text.verb} ${formatMoney(amount)}`}
       </Button>}>
       <form id="goal-money" noValidate data-plain className="grid gap-4" onSubmit={(e) => { e.preventDefault(); shortGuard.guard(short ? [short] : [], () => send.run()); }}>
-        <p className="tabular text-[15px] text-mut">Đang có <b className="text-ink">{formatMoney(goal.saved)}</b> trên {formatMoney(goal.target)}</p>
+        <p className="tabular text-[15px] text-mut">Đang có <b className="text-ink">{formatMoney(goal.saved)}</b> / {formatMoney(goal.target)}</p>
         <div>
           <MoneyInput label={kind === "purchase" ? "Giá mua" : "Số tiền"} value={amount} onValue={setAmount}
             error={tooMuch ? `Mục tiêu chỉ đang có ${formatMoney(goal.saved)}` : send.errorOf("amount")} />

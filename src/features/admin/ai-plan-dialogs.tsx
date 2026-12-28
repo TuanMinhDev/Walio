@@ -12,7 +12,7 @@ import { dayOf, timeOf } from "@/lib/ai-plans";
 import { api } from "@/lib/api";
 import { BANKS } from "@/lib/banks";
 import { formatMoney, formatNumber } from "@/lib/money";
-import { planName, TIER_NAMES, TIERS } from "@/lib/plans";
+import { planName, TIER_AI, TIER_NAMES, TIERS } from "@/lib/plans";
 import type { AccountAi, AdminAiOrder, AiBank, AiPlanDto, PlanTier } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 
@@ -41,7 +41,7 @@ export function OrderSheet({ order, onClose }: { order: AdminAiOrder; onClose: (
   const reject = useAction(() => api.post(`/admin/ai-orders/${order.id}`, { action: "reject", reason }), { done: "Đã từ chối đơn", onDone: onClose });
   const credit = ai.data?.credit;
   const now = ai.data?.plan;
-  const confirmText = tier ? `Đã nhận tiền, bật gói ${TIER_NAMES[tier]}` : `Đã nhận tiền, cộng ${formatNumber(order.credits)} lượt`;
+  const confirmText = order.upgrade && tier ? `Đã nhận tiền, nâng lên ${TIER_NAMES[tier]}` : tier ? `Đã nhận tiền, bật gói ${TIER_NAMES[tier]}` : `Đã nhận tiền, cộng ${formatNumber(order.credits)} lượt`;
   const footer = rejecting ? (
     <div className="flex flex-wrap gap-2.5">
       <Button variant="danger" className="flex-1" disabled={reject.pending} onClick={() => reject.run()}>Từ chối đơn</Button>
@@ -60,7 +60,7 @@ export function OrderSheet({ order, onClose }: { order: AdminAiOrder; onClose: (
           <Sticker name="ui-sparkles" size={36} />
           <span className="min-w-0 flex-1">
             <b className="block">{tier ? `${order.name} · ${formatNumber(order.credits)} lượt AI mỗi tháng` : `${order.name} · ${formatNumber(order.credits)} lượt`}</b>
-            <small className="block text-[13.5px] text-mut">{tier ? `${order.days} ngày, cộng thêm phần còn lại của gói đang dùng` : `Dùng trong ${order.days} ngày kể từ lúc xác nhận`}</small>
+            <small className="block text-[13.5px] text-mut">{order.upgrade ? `Chỉ đổi hạng, giữ nguyên hạn${order.expiresAt ? ` tới ${dayOf(order.expiresAt)}` : ""}` : tier ? `${order.days} ngày, cộng thêm phần còn lại của gói đang dùng` : `Dùng trong ${order.days} ngày kể từ lúc xác nhận`}</small>
           </span>
           <b className="tabular shrink-0 text-[20px] text-strong">{formatMoney(order.price)}</b>
         </div>
@@ -87,7 +87,7 @@ export function OrderSheet({ order, onClose }: { order: AdminAiOrder; onClose: (
 
 const toNumber = (text: string) => (text.trim() === "" ? NaN : Number(text));
 
-const TIER_DEFAULTS: Record<PlanTier, { credits: number; price: number }> = { plus: { credits: 200, price: 70_000 }, pro: { credits: 500, price: 129_000 }, max: { credits: 1200, price: 249_000 } };
+const TIER_DEFAULTS: Record<PlanTier, { credits: number; price: number }> = { plus: { credits: TIER_AI.plus, price: 70_000 }, pro: { credits: TIER_AI.pro, price: 129_000 }, max: { credits: TIER_AI.max, price: 249_000 } };
 
 /**
  * Thêm hoặc sửa một gói: hạng (Plus, Pro, Max quyết định tính năng), lượt AI mỗi tháng, giá, số ngày.

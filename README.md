@@ -52,17 +52,18 @@ Hai nút đầu màn Tổng quan. **Nói để ghi** nghe câu nói ngay trên t
 
 ## Gói
 
-App bán **gói thành viên theo tính năng**, không có gói miễn phí. Mỗi gói bán theo tháng (30 ngày) hoặc theo năm (365 ngày, giá bằng 10 tháng):
+App bán **gói thành viên theo tính năng**, không có gói miễn phí, không có dùng thử. Mỗi gói bán theo tháng (30 ngày) hoặc theo năm (365 ngày, giá bằng 12 tháng). Giá và tính năng khớp trang công khai **/bang-gia** (nội dung ở `src/features/pricing/pricing-data.ts`):
 
-| Gói | Có gì | Lượt AI mỗi tháng |
-|---|---|---|
-| Plus | Ghi sổ đủ (ví, ngân sách, mục tiêu, khoản nợ, báo cáo), lưu ảnh, Nói để ghi thu chi | 200 |
-| Pro | Như Plus, thêm Chụp hóa đơn bằng AI, chia tiền, Nói để điều khiển (tạo ví, chuyển tiền, góp mục tiêu, sửa khoản đã ghi), Trợ lý | 500 |
-| Max | Như Pro | 1.200 |
+| Gói | Có gì | Giá tháng / năm | Lượt AI mỗi tháng | Ảnh mỗi ngày |
+|---|---|---|---|---|
+| Plus | Ghi sổ đủ (ví, ngân sách, mục tiêu, khoản nợ, báo cáo), lưu ảnh, Nói để ghi thu chi | 70.000đ / 840.000đ | 100 | 5 |
+| Pro | Như Plus, thêm Chụp hóa đơn bằng AI, chia tiền, Nói để điều khiển (tạo ví, chuyển tiền, góp mục tiêu, sửa khoản đã ghi), Trợ lý | 129.000đ / 1.548.000đ | 250 | 10 |
+| Max | Như Pro | 249.000đ / 2.988.000đ | 450 | 20 |
 
-- **Người mới** được dùng thử Pro 7 ngày với 30 lượt AI. Hạng gói quyết định tính năng (luật nằm ở `src/lib/plans.ts`); giá, số ngày và lượt AI admin sửa ở **Quản trị → Gói**.
+- **Người mới** đăng ký xong chưa có gói: xem được app nhưng chưa ghi được, mua gói rồi mới ghi. Hạng gói quyết định tính năng và số ảnh mỗi ngày (luật nằm ở `src/lib/plans.ts`); giá, số ngày và lượt AI admin sửa ở **Quản trị → Gói**.
+- **Ảnh mỗi ngày**: đếm ảnh hóa đơn và ảnh kèm khoản chi lưu trong ngày (theo múi giờ người dùng); một ảnh hóa đơn gắn vào nhiều khoản vẫn là một ảnh. Đủ số thì máy chủ chặn trước khi tải ảnh lên.
 - **Hết hạn** thì sổ chỉ xem và xuất được: máy chủ chặn mọi lệnh ghi của người đó (trừ mua gói), trên cùng app có thanh nhắc. Còn từ 3 ngày trở xuống thì thanh nhắc gia hạn.
-- **Gia hạn** cùng gói thì nối tiếp hạn cũ (kể cả đang dùng thử). **Đổi gói** khi gói đã trả tiền còn hạn thì ngày còn lại quy theo giá một ngày của gói tháng mỗi hạng, rồi cộng số ngày vừa mua. Đang dùng thử mà chọn hạng khác, hay đã hết hạn, thì tính từ lúc admin xác nhận.
+- **Gia hạn** cùng gói thì nối tiếp hạn cũ. **Nâng cấp** giữa chừng lên hạng cao hơn: chỉ trả phần chênh lệch giá một ngày (theo gói tháng mỗi hạng) nhân số ngày còn lại, làm tròn lên nghìn đồng; admin xác nhận thì đổi hạng và lượt AI, hạn giữ nguyên. Đơn nâng cấp là đơn có hạng và `days = 0`. **Mua gói khác hạng** (tháng hoặc năm) khi gói đã trả tiền còn hạn thì ngày còn lại quy theo giá một ngày của gói tháng mỗi hạng, rồi cộng số ngày vừa mua. Đã hết hạn (hay tài khoản cũ đang dùng thử) thì tính từ lúc admin xác nhận.
 - **Lượt AI**: mỗi lần AI làm được việc tính một lượt (một lần Nói, kể cả câu trả lời khi AI hỏi lại; một lần đọc hóa đơn; một câu hỏi Trợ lý). AI lỗi hay ảnh không phải hóa đơn thì không trừ. Lượt của gói làm mới ngày 1 hằng tháng theo múi giờ của người dùng, kể cả gói năm, không cộng dồn. Admin đặt riêng cho từng người ở **Người dùng → tab Gói**: theo gói, một số riêng, hoặc không giới hạn.
 - Gói Plus nói câu có lệnh điều khiển thì app chỉ giữ phần ghi thu chi và báo; câu chỉ có lệnh điều khiển thì báo nâng gói và không trừ lượt.
 - **Mua bằng chuyển khoản**: người dùng chọn gói thì app tạo đơn có nội dung riêng dạng `AI 3KMP` và mã QR VietQR. Họ chuyển xong bấm **Tôi đã chuyển khoản**. Admin thấy tiền vào đúng nội dung thì bấm xác nhận, gói bật ngay và chuông của người đó báo. App không tự đối soát với ngân hàng.

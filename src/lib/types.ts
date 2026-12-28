@@ -32,7 +32,7 @@ export type CurrentUser = {
 /** Gói thành viên, từ rẻ tới đắt. */
 export type PlanTier = "plus" | "pro" | "max";
 /**
- * Gói của một người. until: hết hạn lúc nào. active: còn hạn, tính lúc đọc. trial: đang dùng thử khi mới đăng ký.
+ * Gói của một người. until: hết hạn lúc nào. active: còn hạn, tính lúc đọc. trial: tài khoản cũ đang dùng thử (người mới không có dùng thử nữa).
  * Hết hạn (active false) thì sổ chỉ xem và xuất được, không ghi thêm.
  */
 export type UserPlan = { tier: PlanTier | null; until: string | null; trial: boolean; active: boolean };
@@ -227,11 +227,13 @@ export type AiOrderStatus = "open" | "pending" | "paid" | "rejected" | "cancelle
 /**
  * Một lần mua gói hoặc được tặng. code: nội dung chuyển khoản. note: lời nhắn khi tặng, lý do khi từ chối.
  * tier: gói thành viên (credits là lượt AI mỗi tháng của gói, expiresAt là hạn gói sau khi kích hoạt). Rỗng là gói lượt AI cũ.
+ * upgrade: đơn nâng cấp giữa chừng, chỉ đổi hạng, giữ nguyên hạn (days là 0, expiresAt là hạn được giữ).
  */
 export type AiOrderDto = {
   id: number;
   name: string;
   tier: PlanTier | null;
+  upgrade: boolean;
   gift: boolean;
   credits: number;
   price: number;
@@ -259,7 +261,9 @@ export type AiCreditBrief = {
   news: AiOrderDto[];
 };
 /** Màn Gói của người dùng: gói đang dùng, lượt AI tháng này, các gói đang bán. canBuy: admin đã nhập tài khoản nhận tiền. */
-export type MyAiPlan = { plan: UserPlan; credit: AiCredit; plans: AiPlanDto[]; canBuy: boolean; history: AiOrderDto[] };
+export type MyAiPlan = { plan: UserPlan; credit: AiCredit; plans: AiPlanDto[]; canBuy: boolean; history: AiOrderDto[]; upgrades: UpgradeQuote[] };
+/** Giá nâng lên một hạng cao hơn ngay lúc này: trả price cho daysLeft ngày còn lại, hạn vẫn tới until. */
+export type UpgradeQuote = { tier: PlanTier; price: number; daysLeft: number; until: string; credits: number };
 /** Tài khoản nhận tiền mua gói. bin: mã ngân hàng trong VietQR. */
 export type AiBank = { bin: string; account: string; holder: string };
 /** Tấm chuyển khoản của một đơn: qr là ảnh PNG (data URL) chuẩn VietQR, đã có số tiền và nội dung. */

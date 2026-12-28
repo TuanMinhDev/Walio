@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { isYearly, perCredit, planTitle, shortDate, usageText, yearlySaving } from "@/lib/ai-plans";
-import { canUse, planOf, renewedUntil, TIER_AI, TRIAL_AI, TRIAL_DAYS } from "@/lib/plans";
+import { canUse, isHigherTier, planOf, renewedUntil, TIER_AI, upgradePrice } from "@/lib/plans";
 import { register } from "@/server/auth/service";
 import { db } from "@/server/db";
 import { AppError } from "@/server/http/errors";
 import { accountAi, adminAiOverview, createPlan, deletePlan, setAccountAi } from "@/server/modules/ai-plans/admin";
 import { NEEDS_PRO } from "@/server/modules/ai-plans/access";
 import { creditBrief, creditOf, OUT_OF_CREDIT, summarize, withCredit } from "@/server/modules/ai-plans/credit";
-import { cancelOrder, decideOrder, giftAccount, markSent, myAiPlan, newCode, startOrder } from "@/server/modules/ai-plans/orders";
+import { cancelOrder, decideOrder, giftAccount, markSent, myAiPlan, newCode, startOrder, startUpgrade } from "@/server/modules/ai-plans/orders";
 import { bankSchema, holderName } from "@/server/modules/ai-plans/schema";
 import { savePayBank } from "@/server/modules/ai-plans/settings";
 import { crc16, vietQrPayload } from "@/server/modules/ai-plans/vietqr";
@@ -96,6 +96,17 @@ describe("gói thành viên", () => {
     expect(renewedUntil({ ...pro10, planTrial: true }, { tier: "plus", days: 30 }, 2, now)).toEqual(at(30));
     expect(renewedUntil({ ...pro10, planUntil: at(-3) }, { tier: "max", days: 365 }, 0.5, now)).toEqual(at(365));
   });
+  it("nâng cấp: chỉ lên hạng cao hơn, trả chênh lệch giá ngày nhân số ngày còn lại, làm tròn lên nghìn", () => {
+    expect([isHigherTier("pro", "plus"), isHigherTier("max", "pro"), isHigherTier("plus", "pro"), isHigherTier("pro", "pro")]).toEqual([true, true, false, false]);
+    const plus = { price: 70000, days: 30 }, pro = { price: 129000, days: 30 }, max = { price: 249000, days: 30 };
+    // (129.000 - 70.000) / 30 * 20 = 39.333đ, làm tròn lên 40.000đ.
+    expect(upgradePrice(plus, pro, 20)).toBe(40000);
+    expect(upgradePrice(pro, max, 30)).toBe(120000);
+    expect(upgradePrice(plus, pro, 0)).toBeNull();
+    expect(upgradePrice(pro, plus, 10)).toBeNull();
+    // Còn ít ngày thì vẫn ít nhất 1.000đ, vì mã QR cần số tiền.
+    expect(upgradePrice({ price: 30000, days: 30 }, { price: 30300, days: 30 }, 1)).toBe(1000);
+  });
 });
 
 describe("gói với DB", () => {
@@ -128,14 +139,14 @@ describe("gói với DB", () => {
     expect((await creditOf(ended)).freeQuota).toBe(7);
   });
 
-  it("người mới đăng ký được dùng thử gói Pro vài ngày với ít lượt AI", async () => {
-    const before = Date.now();
-    const owner = await register(signUp({ name: "Dùng thử", email: `${crypto.randomUUID()}@test.local` }));
+  it("người mới đăng ký không có dùng thử: chưa có gói, chưa có lượt AI", async () => {
+    const owner = await register(signUp({ name: "Người mới", email: `${crypto.randomUUID()}@test.local` }));
     const row = await db.user.findUniqueOrThrow({ where: { id: owner.id } });
     try {
-      expect(row).toMatchObject({ planTier: "pro", planTrial: true, planAiMonthly: TRIAL_AI });
-      expect(row.planUntil!.getTime()).toBeGreaterThanOrEqual(before + TRIAL_DAYS * DAY - 1000);
-      expect(row.planUntil!.getTime()).toBeLessThanOrEqual(Date.now() + TRIAL_DAYS * DAY);
+      expect(row).toMatchObject({ planTier: null, planUntil: null, planTrial: false, planAiMonthly: 0 });
+      const plan = planOf(row);
+      expect(plan.active).toBe(false);
+      expect((await creditOf({ id: owner.id, timezone: row.timezone })).freeQuota).toBe(0);
     } finally {
       await db.wallet.deleteMany({ where: { userId: owner.id } });
       await db.user.delete({ where: { id: owner.id } });
@@ -322,6 +333,49 @@ describe("gói với DB", () => {
     // Hạng chưa có gói đang bán thì lấy lượt AI mặc định của hạng đó.
     await giftAccount(admin, ended.id, { kind: "plan", tier: "max", days: 3, note: "" });
     expect((await db.user.findUniqueOrThrow({ where: { id: ended.id } })).planAiMonthly).toBe(TIER_AI.max);
+  });
+
+  it("nâng cấp giữa chừng: trả phần chênh lệch cho ngày còn lại, admin xác nhận thì đổi hạng, giữ nguyên hạn", async () => {
+    await savePayBank(admin, BANK);
+    const plus = await db.aiPlan.create({ data: { name: "Gói Thử Plus", tier: "plus", credits: 100, price: 30000, days: 30, isActive: true } });
+    try {
+      const user = await newUser("user", { tier: "plus", days: 20 });
+      const oldUntil = (await db.user.findUniqueOrThrow({ where: { id: user.id } })).planUntil!;
+      // (49.000 - 30.000) / 30 * 20 = 12.667đ, làm tròn lên 13.000đ. Chưa có gói Max đang bán nên chỉ báo giá lên Pro.
+      expect((await myAiPlan(user)).upgrades).toEqual([{ tier: "pro", price: 13000, daysLeft: 20, until: user.plan.until, credits: 300 }]);
+      const first = await startUpgrade(user, "pro");
+      expect(first.order).toMatchObject({ upgrade: true, tier: "pro", days: 0, price: 13000, credits: 300, name: "Nâng cấp lên Pro", status: "open" });
+      expect(first.order.expiresAt).toBe(user.plan.until);
+      // Bấm lại thì dùng lại đơn cũ; mua gói Pro thường thì là đơn khác, không lẫn với đơn nâng cấp.
+      expect((await startUpgrade(user, "pro")).order.code).toBe(first.order.code);
+      const buy = await startOrder(user, planId);
+      expect(buy.order.code).not.toBe(first.order.code);
+      expect(buy.order.upgrade).toBe(false);
+      await cancelOrder(user, buy.order.id);
+      // Không nâng ngang hay xuống; gói hết hạn hay chưa có gói thì không nâng được, phải mua gói.
+      expect((await failure(startUpgrade(user, "plus"))).status).toBe(400);
+      expect((await failure(startUpgrade(await newUser("user", { tier: "plus", days: -1 }), "pro"))).status).toBe(400);
+      expect((await failure(startUpgrade(await newUser("user", null), "pro"))).status).toBe(400);
+
+      await markSent(user, first.order.id);
+      await decideOrder(admin, first.order.id, { action: "confirm" });
+      const row = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(row).toMatchObject({ planTier: "pro", planAiMonthly: 300 });
+      expect(row.planUntil).toEqual(oldUntil);
+      expect((await db.aiOrder.findUniqueOrThrow({ where: { id: first.order.id } })).expiresAt).toEqual(oldUntil);
+      expect((await creditOf(user)).freeQuota).toBe(300);
+      expect((await myAiPlan({ ...user, plan: planOf(row) })).history[0]).toMatchObject({ id: first.order.id, upgrade: true, status: "paid" });
+
+      // Đang chờ admin mà người đó đã được lên hạng ngang hay cao hơn thì không xác nhận được, admin từ chối.
+      const other = await newUser("user", { tier: "plus", days: 10 });
+      const pending = await startUpgrade(other, "pro");
+      await markSent(other, pending.order.id);
+      await giftAccount(admin, other.id, { kind: "plan", tier: "max", days: 5, note: "" });
+      expect((await failure(decideOrder(admin, pending.order.id, { action: "confirm" }))).status).toBe(409);
+      expect((await db.aiOrder.findUniqueOrThrow({ where: { id: pending.order.id } })).status).toBe("pending");
+    } finally {
+      await db.aiPlan.delete({ where: { id: plus.id } });
+    }
   });
 
   it("trang admin đếm người theo gói và người đã hết hạn", async () => {

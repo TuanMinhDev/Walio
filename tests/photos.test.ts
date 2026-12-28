@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newLedger } from "./helpers";
 import { db } from "@/server/db";
+import type { AppError } from "@/server/http/errors";
 import { withLedger } from "@/server/ledger/context";
 import { imageVariant } from "@/server/modules/cloudinary/api";
+import { assertPhotoRoom } from "@/server/modules/ai-plans/access";
 import { momentSchema } from "@/server/modules/photos/schema";
 import { listPhotoMonth, recentPhotos, removePhoto, saveMoment } from "@/server/modules/photos/service";
 import { saveSmart } from "@/server/modules/smart-entry/service";
@@ -79,6 +81,28 @@ describe("ảnh theo ngày", () => {
       await removePhoto(user.id, id);
       expect(calls[1]).toBe("https://api.cloudinary.com/v1_1/thu/image/destroy");
       expect((await db.transaction.findUniqueOrThrow({ where: { id } })).attachmentUrl).toBeNull();
+    });
+  });
+
+  it("mỗi ngày lưu được số ảnh theo gói: đủ thì chặn trước khi tải ảnh lên, một ảnh hóa đơn gắn nhiều khoản vẫn là một ảnh", async () => {
+    const { user, bank, food } = await newLedger();
+    const plus = { ...user, plan: { ...user.plan, tier: "plus" as const } };
+    const base = { type: "expense" as const, note: "", walletId: bank, categoryId: food, date: "2026-12-01" };
+    for (let i = 0; i < 4; i++) await createTransactions(user, [{ ...base, amount: 1_000 + i }], { source: "manual", attachmentUrl: URL_OF(`gioi-han-${i}`) });
+    await createTransactions(user, [{ ...base, amount: 5_000 }, { ...base, amount: 6_000 }], { source: "ocr", attachmentUrl: URL_OF("gioi-han-hoa-don") });
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(url);
+      return Response.json({ secure_url: URL_OF("khong-duoc-luu") });
+    });
+    await withLedger(WITH_CLOUD, async () => {
+      // Gói Plus 5 ảnh: đã đủ 5 ảnh khác nhau (6 khoản) nên chặn, chưa gọi Cloudinary.
+      const error = await saveMoment(plus, { ...base, amount: 7_000 }, image()).then(() => null, (e: unknown) => e as AppError);
+      expect(error?.status).toBe(403);
+      expect(error?.message).toContain("Hôm nay bạn đã lưu đủ 5 ảnh của gói Plus.");
+      expect(calls).toHaveLength(0);
+      // Gói Pro 10 ảnh: còn chỗ.
+      await expect(assertPhotoRoom(user, "")).resolves.toBeUndefined();
     });
   });
 

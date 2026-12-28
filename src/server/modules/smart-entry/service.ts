@@ -5,7 +5,7 @@ import { currentLedger, ledger } from "@/server/ledger/context";
 import { aiUnavailableReason, askGemini } from "../ai/generate";
 import { takeAiTurn } from "../ai/limit";
 import { canUse, lockMessage } from "@/lib/plans";
-import { assertCan, NEEDS_PRO } from "../ai-plans/access";
+import { assertCan, assertPhotoRoom, NEEDS_PRO } from "../ai-plans/access";
 import { creditBrief, withCredit } from "../ai-plans/credit";
 import { categoryRepo } from "../categories/repo";
 import { cloudForCurrent, uploadReceipt } from "../cloudinary/service";
@@ -136,6 +136,7 @@ export async function saveSmart(owner: Owner, input: Omit<SaveSmartInput, "split
     if (split.date > todayIn(owner.timezone)) throw badRequest("Ngày trên hóa đơn sau hôm nay, bạn sửa lại ngày", "date");
   }
   const withImage = input.source === "ocr" && input.keepImage && image && input.transactions.length > 0;
+  if (withImage) await assertPhotoRoom(owner, " Bỏ chọn lưu kèm ảnh để lưu giao dịch không kèm ảnh.");
   const origin = { source: input.source, attachmentUrl: withImage ? await uploadReceipt(owner.id, image) : null };
   const people = split?.people ?? [];
   const rows = await ledger().$transaction([

@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { z, type ZodType } from "zod";
-import { EXPIRED_MESSAGE } from "@/lib/plans";
+import { EXPIRED_MESSAGE, NO_PLAN_MESSAGE } from "@/lib/plans";
 import type { CurrentUser } from "@/lib/types";
 import { getCurrentUser } from "../auth/session";
 import { withLedger } from "../ledger/context";
@@ -77,7 +77,7 @@ function build<U, B, Q>(access: Access, schemas: Schemas<B, Q>, run: (ctx: Conte
       if (access === "admin" && user?.role !== "admin") throw forbidden();
       if (access === "user" && user?.role === "admin") throw new AppError(403, "Tài khoản quản trị chỉ quản lý hệ thống, không có sổ thu chi");
       // Hết gói thì sổ chỉ xem và xuất được: chặn mọi lệnh ghi trừ những lệnh mở riêng để gia hạn.
-      if (access === "user" && user && !user.plan.active && !schemas.anyPlan && req.method !== "GET" && req.method !== "HEAD") throw new AppError(403, EXPIRED_MESSAGE);
+      if (access === "user" && user && !user.plan.active && !schemas.anyPlan && req.method !== "GET" && req.method !== "HEAD") throw new AppError(403, user.plan.tier ? EXPIRED_MESSAGE : NO_PLAN_MESSAGE);
 
       const query = schemas.query ? parse(schemas.query, Object.fromEntries(req.nextUrl.searchParams)) : undefined;
       const body = schemas.body ? parse(schemas.body, await readJson(req)) : undefined;

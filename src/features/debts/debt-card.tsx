@@ -22,7 +22,7 @@ export function DebtCard({ debt, onOpen }: { debt: DebtDto; onOpen: () => void }
         <span className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1"><b className="min-w-0 truncate">{debt.person}</b><b className="tabular">{debt.isSettled ? formatMoney(debt.amount) : `Còn ${formatMoney(debt.remaining)}`}</b></span>
         {debt.note && <small className="block truncate text-[14.5px] text-mut">{debt.note}</small>}
         <span className="mt-2 block"><Meter spent={debt.paid} limit={debt.amount} status="ok" label={`${DEBT_TEXT[debt.direction].paid} của khoản ${debt.person}`} /></span>
-        <small className="tabular mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13.5px] text-mut"><span>{DEBT_TEXT[debt.direction].paid} {formatMoney(debt.paid)} trên {formatMoney(debt.amount)}</span><DebtStatus debt={debt} /></small>
+        <small className="tabular mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13.5px] text-mut"><span>{DEBT_TEXT[debt.direction].paid} {formatMoney(debt.paid)} / {formatMoney(debt.amount)}</span><DebtStatus debt={debt} /></small>
       </span>
     </button>
   );

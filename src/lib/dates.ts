@@ -5,6 +5,15 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const todayIn = (timezone: string, now = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
+/** Lúc 0 giờ hôm nay ở múi giờ timezone, ví dụ để đếm việc đã làm trong ngày. */
+export function dayStartIn(timezone: string, now = new Date()) {
+  const midnightUtc = new Date(`${todayIn(timezone, now)}T00:00:00.000Z`);
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(midnightUtc);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)!.value);
+  const offset = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")) - midnightUtc.getTime();
+  return new Date(midnightUtc.getTime() - offset);
+}
+
 export const monthOf = (date: string) => date.slice(0, 7);
 export const toDbDate = (date: string) => new Date(`${date}T00:00:00.000Z`);
 export const fromDbDate = (date: Date) => date.toISOString().slice(0, 10);

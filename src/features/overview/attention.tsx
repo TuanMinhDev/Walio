@@ -29,7 +29,7 @@ export function Attention({ budget }: { budget: BudgetMonth }) {
       <ul className="mt-2 grid gap-0.5">
         {over.map((i) => (
           <Row key={i.name} icon={<Tile tone="danger"><CircleAlert aria-hidden /></Tile>} title={`${i.name} đã vượt ngân sách`}
-            text={`Chi ${formatMoney(i.spent)} trên ${formatMoney(i.limit!)}, vượt ${formatMoney(i.spent - i.limit!)}`} />
+            text={`Chi ${formatMoney(i.spent)} / ${formatMoney(i.limit!)}, vượt ${formatMoney(i.spent - i.limit!)}`} />
         ))}
         {near.map((i) => (
           <Row key={i.name} icon={<Tile tone="warn"><TriangleAlert aria-hidden /></Tile>} title={`${i.name} đã dùng ${formatPercent((i.spent / i.limit!) * 100)}`}

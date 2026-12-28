@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { budgetStatus } from "@/lib/budget-status";
-import { addMonths, daysInMonth, daysPassed, formatDayTitle, isRealDate, todayIn } from "@/lib/dates";
+import { addMonths, dayStartIn, daysInMonth, daysPassed, formatDayTitle, isRealDate, todayIn } from "@/lib/dates";
 import { formatCompact, formatMoney, parseAmount } from "@/lib/money";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { clearFailures, isLimited, recordFailure } from "@/server/auth/rate-limit";
@@ -18,6 +18,13 @@ describe("tiền", () => {
 });
 
 describe("ngày", () => {
+  it("0 giờ hôm nay theo múi giờ của người dùng", () => {
+    // 23 giờ ngày 28/12 ở Việt Nam (UTC+7) vẫn là ngày 28: 0 giờ là 17 giờ UTC ngày 27.
+    expect(dayStartIn("Asia/Ho_Chi_Minh", new Date("2026-12-28T16:00:00Z")).toISOString()).toBe("2026-12-27T17:00:00.000Z");
+    // 1 giờ sáng ngày 29 ở Việt Nam là 18 giờ UTC ngày 28: đã sang ngày mới.
+    expect(dayStartIn("Asia/Ho_Chi_Minh", new Date("2026-12-28T18:00:00Z")).toISOString()).toBe("2026-12-28T17:00:00.000Z");
+    expect(dayStartIn("UTC", new Date("2026-12-28T10:30:00Z")).toISOString()).toBe("2026-12-28T00:00:00.000Z");
+  });
   it("lấy hôm nay theo múi giờ người dùng", () => {
     const lateUtc = new Date("2026-12-31T18:00:00Z");
     expect(todayIn("Asia/Ho_Chi_Minh", lateUtc)).toBe("2027-01-01");

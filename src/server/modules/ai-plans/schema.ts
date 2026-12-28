@@ -39,7 +39,8 @@ export const bankSchema = z.object({
 /** Admin đổi tài khoản nhận tiền mua gói. */
 export const billingSchema = z.object({ bank: bankSchema });
 
-export const startOrderSchema = z.object({ planId: z.number("Chọn gói").int().positive("Chọn gói") });
+/** Bấm mua một gói, hoặc nâng gói đang dùng lên một hạng cao hơn. */
+export const startOrderSchema = z.union([z.object({ planId: z.number("Chọn gói").int().positive("Chọn gói") }), z.object({ upgrade: tier })], "Chọn gói");
 /** Người dùng bấm Tôi đã chuyển khoản. */
 export const sentSchema = z.object({ sent: z.literal(true) });
 

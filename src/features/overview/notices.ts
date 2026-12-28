@@ -9,7 +9,7 @@ export function overviewNotices({ budget, recent, today }: Pick<Overview, "budge
   const watched = [...budget.items, ...(budget.limit ? [total] : [])];
   const notices: Notice[] = [];
   for (const i of watched.filter((w) => w.status === "over")) {
-    notices.push({ key: `over-${i.name}`, tone: "danger", sticker: "ui-fire", href: "/ngan-sach", title: `${i.name} đã vượt ngân sách`, text: `Chi ${formatMoney(i.spent)} trên ${formatMoney(i.limit!)}, vượt ${formatMoney(i.spent - i.limit!)}` });
+    notices.push({ key: `over-${i.name}`, tone: "danger", sticker: "ui-fire", href: "/ngan-sach", title: `${i.name} đã vượt ngân sách`, text: `Chi ${formatMoney(i.spent)} / ${formatMoney(i.limit!)}, vượt ${formatMoney(i.spent - i.limit!)}` });
   }
   for (const i of watched.filter((w) => w.status === "near")) {
     notices.push({ key: `near-${i.name}`, tone: "warn", sticker: "ui-warning", href: "/ngan-sach", title: `${i.name} đã dùng ${formatPercent((i.spent / i.limit!) * 100)}`, text: `Còn ${formatMoney(i.limit! - i.spent)}${budget.daysLeft ? ` cho ${budget.daysLeft} ngày tới` : ""}` });

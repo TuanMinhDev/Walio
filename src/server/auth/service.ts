@@ -1,7 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { toDbDate } from "@/lib/dates";
 import { normalizePhone, PHONE_RE } from "@/lib/phone";
-import { TRIAL_AI, TRIAL_DAYS, TRIAL_TIER } from "@/lib/plans";
 import { db } from "../db";
 import { ledgerFor } from "../ledger/resolve";
 import { claimImageStore } from "../modules/accounts/image-stores";
@@ -67,12 +66,8 @@ export async function register(input: RegisterInput): Promise<TokenOwner> {
         birthday: toDbDate(input.birthday),
         gender: input.gender,
         avatar: image ? uploadedAvatar() : input.avatar,
+        // Không có dùng thử: người mới chưa có gói, mua gói rồi mới ghi được.
         passwordHash,
-        // Người mới được dùng thử gói Pro vài ngày, hết hạn thì mua gói để ghi tiếp.
-        planTier: TRIAL_TIER,
-        planUntil: new Date(Date.now() + TRIAL_DAYS * 86_400_000),
-        planTrial: true,
-        planAiMonthly: TRIAL_AI,
         ...(image ? { avatarImage: { create: image } } : {}),
       },
       select: { id: true, tokenVersion: true, email: true, username: true, phone: true, name: true, timezone: true, currency: true },

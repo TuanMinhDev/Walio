@@ -50,10 +50,10 @@ export const LONG_TERM = {
   ],
 };
 
-export type PriceTier = { name: string; month: string; year: string; ai: string; photos: string; badge?: string };
+export type PriceTier = { name: string; month: string; year: string; ai: string; photos: string; highlight?: boolean };
 export const TIERS: PriceTier[] = [
   { name: "Plus", month: "70.000đ", year: "840.000đ", ai: "100 lượt", photos: "5 ảnh" },
-  { name: "Pro", month: "129.000đ", year: "1.548.000đ", ai: "250 lượt", photos: "10 ảnh", badge: "Dùng thử 7 ngày" },
+  { name: "Pro", month: "129.000đ", year: "1.548.000đ", ai: "250 lượt", photos: "10 ảnh", highlight: true },
   { name: "Max", month: "249.000đ", year: "2.988.000đ", ai: "450 lượt", photos: "20 ảnh" },
 ];
 
@@ -81,7 +81,7 @@ export const FEATURES: { title: string; rows: [string, [boolean, boolean, boolea
   },
 ];
 
-export const PLAN_NOTES = { yes: ["Người mới được dùng thử gói Pro 7 ngày, 30 lượt AI", "Hết gói vẫn xem và xuất được sổ cũ, gia hạn là ghi tiếp"], no: "Không gồm chỉnh sửa, làm tính năng riêng theo yêu cầu", feature: "250.000đ" };
+export const PLAN_NOTES = { yes: ["Nâng cấp lên gói cao hơn bất cứ lúc nào, chỉ trả phần chênh lệch cho số ngày còn lại", "Hết gói vẫn xem và xuất được sổ cũ, gia hạn là ghi tiếp"], no: "Không gồm chỉnh sửa, làm tính năng riêng theo yêu cầu", feature: "250.000đ" };
 
 export const QUICK: { label: string; long: string; plan: string; strong?: boolean }[] = [
   { label: "Trả trước", long: "Một lần 5.000.000đ", plan: "Theo tháng hoặc năm, từ 70.000đ" },
@@ -90,3 +90,6 @@ export const QUICK: { label: string; long: string; plan: string; strong?: boolea
   { label: "Làm tính năng mới", long: "100.000đ / tính năng", plan: "250.000đ / tính năng", strong: true },
   { label: "Hợp với", long: "Người muốn trả một lần, dùng lâu dài", plan: "Người muốn dùng ngay, trả ít mỗi tháng" },
 ];
+
+/** Dòng cuối mục Liên hệ mua. */
+export const REFERRAL = { rate: "10%", text: "Giới thiệu người mua app, hoặc người cần làm app, web: bạn nhận hoa hồng" };

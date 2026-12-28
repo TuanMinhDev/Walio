@@ -4,12 +4,13 @@ import type { CurrentUser, PhotoDto, PhotoMonth } from "@/lib/types";
 import { badRequest, notFound } from "@/server/http/errors";
 import { ledger } from "@/server/ledger/context";
 import { imageVariant } from "../cloudinary/api";
+import { assertPhotoRoom } from "../ai-plans/access";
 import { removeReceipt, uploadPhoto } from "../cloudinary/service";
 import { transactionSelect, type TransactionRow } from "../transactions/repo";
 import { createTransactions, toTransactionDto } from "../transactions/service";
 import type { MomentInput } from "./schema";
 
-type Owner = Pick<CurrentUser, "id" | "timezone">;
+type Owner = Pick<CurrentUser, "id" | "timezone" | "plan">;
 
 /** Ảnh nhỏ vuông cho ô lịch và dải ảnh; ảnh lớn cho màn xem, đủ nét trên điện thoại mà nhẹ hơn ảnh gốc. */
 const THUMB = "c_fill,w_240,h_240";
@@ -51,10 +52,13 @@ export async function recentPhotos(userId: number, limit: number) {
   return rows.map(toPhotoDto);
 }
 
-/** Chụp món: kiểm số tiền, danh mục, ví trước, đúng hết mới tải ảnh lên rồi lưu thành một giao dịch kèm ảnh. */
+/** Chụp món: kiểm số tiền, danh mục, ví trước, rồi kiểm còn lượt ảnh hôm nay, đúng hết mới tải ảnh lên rồi lưu thành một giao dịch kèm ảnh. */
 export async function saveMoment(owner: Owner, input: MomentInput, image: Blob | null) {
   if (!image) throw badRequest("Chụp hoặc chọn một ảnh", "image");
-  const [saved] = await createTransactions(owner, [input], async () => ({ source: "manual", attachmentUrl: await uploadPhoto(owner.id, image, "moment") }));
+  const [saved] = await createTransactions(owner, [input], async () => {
+    await assertPhotoRoom(owner, "");
+    return { source: "manual", attachmentUrl: await uploadPhoto(owner.id, image, "moment") };
+  });
   return { id: saved.id };
 }
 

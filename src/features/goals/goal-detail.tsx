@@ -49,7 +49,7 @@ function GoalDetail({ goal }: { goal: GoalDto }) {
           <GoalRing goal={goal} />
           <div>
             <p className="tabular text-[30px] leading-tight font-semibold tracking-tight">{formatMoney(goal.saved)}</p>
-            <p className="tabular text-mut">trên {formatMoney(goal.target)}</p>
+            <p className="tabular text-mut">/ {formatMoney(goal.target)}</p>
           </div>
           <dl className="grid w-full gap-1.5 sm:grid-cols-3 sm:gap-2">
             {goal.purchase ? <>

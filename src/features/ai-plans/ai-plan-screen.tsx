@@ -1,5 +1,5 @@
 "use client";
-import { Bot, Check, ChevronRight, Info, Infinity as Unlimited, Mic, ReceiptText } from "lucide-react";
+import { Bot, Check, ChevronRight, CircleArrowUp, Info, Infinity as Unlimited, Mic, ReceiptText } from "lucide-react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -13,9 +13,9 @@ import { useUser } from "@/components/user-provider";
 import { dayOf, isYearly, shortDate, usedTotal, yearlySaving } from "@/lib/ai-plans";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber } from "@/lib/money";
-import { daysLeft, planName, RENEW_DAYS, TIER_NAMES, TIER_PERKS, TIERS } from "@/lib/plans";
-import type { AiCredit, AiOrderDto, AiPlanDto, MyAiPlan, PlanTier, UserPlan } from "@/lib/types";
-import { BuySheet } from "./buy-sheet";
+import { daysLeft, planName, RENEW_DAYS, TIER_NAMES, TIER_PERKS, TIER_PHOTOS, TIERS } from "@/lib/plans";
+import type { AiCredit, AiOrderDto, AiPlanDto, MyAiPlan, PlanTier, UpgradeQuote, UserPlan } from "@/lib/types";
+import { BuySheet, type Start } from "./buy-sheet";
 import { useMyAiPlan } from "./use-ai-plan";
 
 const USAGE = [["voice", "Nói", Mic], ["receipt", "Hóa đơn", ReceiptText], ["assistant", "Trợ lý", Bot]] as const;
@@ -36,7 +36,7 @@ function PlanState({ plan }: { plan: UserPlan }) {
         <Sticker name="ui-warning" size={30} />
         <span className="min-w-0">
           <b className="block text-[16px]">{plan.until ? `${planName(plan)} đã hết hạn ngày ${dayOf(plan.until)}` : "Bạn chưa có gói"}</b>
-          <small className="block text-[14px]">Sổ cũ vẫn xem và xuất được. Chọn một gói bên dưới để ghi tiếp.</small>
+          <small className="block text-[14px]">{plan.until ? "Sổ cũ vẫn xem và xuất được. Chọn một gói bên dưới để ghi tiếp." : "Chọn một gói bên dưới để bắt đầu ghi sổ."}</small>
         </span>
       </div>
     );
@@ -89,9 +89,12 @@ function Quota({ credit }: { credit: AiCredit }) {
 
 type Saving = ReturnType<typeof yearlySaving>;
 
-/** Một hạng gói: giá theo kỳ đang chọn, lượt AI mỗi tháng, những gì có. Gói đang dùng có nhãn và nút Gia hạn. */
-function TierCard({ tier, plan, saving, current, disabled, index, onBuy }: {
-  tier: PlanTier; plan: AiPlanDto; saving: Saving; current: boolean; disabled: boolean; index: number; onBuy: () => void;
+/**
+ * Một hạng gói: giá theo kỳ đang chọn, lượt AI mỗi tháng, những gì có. Gói đang dùng có nhãn và nút Gia hạn.
+ * Hạng cao hơn gói đang dùng có thêm nút Nâng cấp: trả phần chênh lệch cho số ngày còn lại, giữ nguyên hạn.
+ */
+function TierCard({ tier, plan, saving, current, upgrade, disabled, index, onBuy, onUpgrade }: {
+  tier: PlanTier; plan: AiPlanDto; saving: Saving; current: boolean; upgrade?: UpgradeQuote; disabled: boolean; index: number; onBuy: () => void; onUpgrade: () => void;
 }) {
   const yearly = isYearly(plan.days);
   return (
@@ -109,7 +112,7 @@ function TierCard({ tier, plan, saving, current, disabled, index, onBuy }: {
             <span className="text-[14.5px] text-mut">{yearly ? "/năm" : plan.days >= 28 && plan.days <= 31 ? "/tháng" : `/${plan.days} ngày`}</span>
           </p>
           <small className="block text-[13.5px] text-mut">
-            {yearly ? `≈${formatMoney(Math.round(plan.price / 1200) * 100)} mỗi tháng · ` : ""}{formatNumber(plan.credits)} lượt AI mỗi tháng
+            {yearly ? `≈${formatMoney(Math.round(plan.price / 1200) * 100)} mỗi tháng · ` : ""}{formatNumber(plan.credits)} lượt AI mỗi tháng · {TIER_PHOTOS[tier]} ảnh mỗi ngày
           </small>
         </div>
         <ul className="grid flex-1 content-start gap-1.5 text-[14.5px]">
@@ -117,9 +120,20 @@ function TierCard({ tier, plan, saving, current, disabled, index, onBuy }: {
             <li key={perk} className="flex items-start gap-2"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-good" />{perk}</li>
           ))}
         </ul>
+        {upgrade && (
+          <div className="grid gap-2 rounded-xl bg-good-bg p-3 text-good">
+            <p className="text-[14px] leading-snug">
+              Nâng cấp ngay: trả thêm <b>{formatMoney(upgrade.price)}</b> cho {upgrade.daysLeft} ngày còn lại, giữ hạn tới {dayOf(upgrade.until)}.
+            </p>
+            <button type="button" onClick={onUpgrade} disabled={disabled}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-good px-4 font-semibold text-white transition-[filter,opacity] hover:brightness-110 disabled:opacity-50">
+              <CircleArrowUp aria-hidden className="size-5" />Nâng cấp lên {TIER_NAMES[tier]}
+            </button>
+          </div>
+        )}
         <button type="button" onClick={onBuy} disabled={disabled}
-          className={cn("min-h-11 w-full rounded-xl px-4 font-semibold transition-opacity disabled:opacity-50", current || plan.popular ? "accent-bg text-white" : "bg-tint text-strong hover:bg-tint/70")}>
-          {current ? `Gia hạn ${TIER_NAMES[tier]}` : `Chọn ${TIER_NAMES[tier]}`}
+          className={cn("min-h-11 w-full rounded-xl px-4 font-semibold transition-opacity disabled:opacity-50", !upgrade && (current || plan.popular) ? "accent-bg text-white" : "bg-tint text-strong hover:bg-tint/70")}>
+          {current ? `Gia hạn ${TIER_NAMES[tier]}` : upgrade ? `Mua gói ${TIER_NAMES[tier]} ${isYearly(plan.days) ? "1 năm" : "1 tháng"}` : `Chọn ${TIER_NAMES[tier]}`}
         </button>
       </div>
     </li>
@@ -129,7 +143,7 @@ function TierCard({ tier, plan, saving, current, disabled, index, onBuy }: {
 type Period = "month" | "year";
 
 /** Các hạng gói theo kỳ đang chọn. Có cả gói tháng và gói năm thì có nút chọn kỳ hạn, gói năm ghi mức đỡ so với 12 tháng. */
-function Plans({ data, onBuy }: { data: MyAiPlan; onBuy: (planId: number) => void }) {
+function Plans({ data, onBuy, onUpgrade }: { data: MyAiPlan; onBuy: (planId: number) => void; onUpgrade: (tier: PlanTier) => void }) {
   const [period, setPeriod] = useState<Period>(data.plan.active && !data.plan.trial && data.history.some((o) => o.tier && o.status === "paid" && isYearly(o.days)) ? "year" : "month");
   const yearly = data.plans.filter((p) => isYearly(p.days));
   const both = yearly.length > 0 && yearly.length < data.plans.length;
@@ -143,7 +157,7 @@ function Plans({ data, onBuy }: { data: MyAiPlan; onBuy: (planId: number) => voi
   const current = data.plan.active && !data.plan.trial ? data.plan.tier : null;
   return (
     <section className="@container grid gap-3">
-      <SectionHead title={data.plan.active && !data.plan.trial ? "Gia hạn hoặc đổi gói" : "Chọn gói"} />
+      <SectionHead title={data.plan.active && !data.plan.trial ? (data.upgrades.length ? "Gia hạn hoặc nâng cấp gói" : "Gia hạn hoặc đổi gói") : "Chọn gói"} />
       {both && (
         <Segmented label="Kỳ hạn gói" value={period} onChange={setPeriod} className="sm:max-w-sm"
           options={[["month", "Theo tháng"], ["year", best ? `Theo năm · −${best}%` : "Theo năm"]]} />
@@ -153,7 +167,8 @@ function Plans({ data, onBuy }: { data: MyAiPlan; onBuy: (planId: number) => voi
         <ul className="grid gap-3 pt-1 @2xl:grid-cols-3">
           {cards.map(({ tier, plan }, i) => (
             <TierCard key={plan.id} tier={tier} plan={plan} index={i} current={tier === current} disabled={!data.canBuy}
-              saving={isYearly(plan.days) ? yearlySaving(plan, data.plans) : null} onBuy={() => onBuy(plan.id)} />
+              upgrade={data.upgrades.find((q) => q.tier === tier)} saving={isYearly(plan.days) ? yearlySaving(plan, data.plans) : null}
+              onBuy={() => onBuy(plan.id)} onUpgrade={() => onUpgrade(tier)} />
           ))}
         </ul>
       ) : (
@@ -162,8 +177,9 @@ function Plans({ data, onBuy }: { data: MyAiPlan; onBuy: (planId: number) => voi
       <p className="flex items-start gap-2 rounded-2xl bg-soft px-3.5 py-2.5 text-[14px] text-mut">
         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
-          Gia hạn cùng gói thì cộng nối tiếp hạn cũ. Đổi sang gói khác thì ngày còn lại được quy theo giá sang gói mới.
-          Lượt AI làm mới ngày 1 hằng tháng, kể cả gói năm. AI lỗi hay đọc không ra thì không trừ lượt.
+          Gia hạn cùng gói thì cộng nối tiếp hạn cũ. Nâng cấp lên gói cao hơn thì chỉ trả phần chênh lệch cho số ngày còn lại, hạn giữ nguyên.
+          Mua gói khác hạng thì ngày còn lại được quy theo giá sang gói mới.
+          Lượt AI làm mới ngày 1 hằng tháng, kể cả gói năm; lượt lưu ảnh làm mới mỗi ngày. AI lỗi hay đọc không ra thì không trừ lượt.
         </span>
       </p>
     </section>
@@ -178,7 +194,7 @@ function orderLine(o: AiOrderDto): { title: string; sub: string; tag: [tone: "wa
   if (o.tier) {
     const until = o.expiresAt ? ` · hạn tới ${dayOf(o.expiresAt)}` : "";
     if (o.gift) return { title: `Admin tặng ${o.days} ngày gói ${TIER_NAMES[o.tier]}`, sub: `${day}${note}${until}`, tag: ["good", "Đã bật"] };
-    return { title: `${o.name} · ${formatMoney(o.price)}`, sub: `${day}${until}`, tag: ["good", "Đã bật"] };
+    return { title: `${o.name} · ${formatMoney(o.price)}`, sub: `${day}${until}`, tag: ["good", o.upgrade ? "Đã nâng cấp" : "Đã bật"] };
   }
   const expired = o.expiresAt !== null && new Date(o.expiresAt) <= new Date();
   const left = o.remaining === 0 ? "đã dùng hết" : expired ? `hết hạn ${dayOf(o.expiresAt!)}` : `còn ${formatNumber(o.remaining)}, dùng tới ${dayOf(o.expiresAt!)}`;
@@ -225,7 +241,7 @@ export function AiPlanScreen() {
   const query = useMyAiPlan();
   const user = useUser();
   const router = useRouter();
-  const [buying, setBuying] = useState<{ planId: number } | { orderId: number } | null>(null);
+  const [buying, setBuying] = useState<Start | null>(null);
   const data = query.data;
   const changed = data && (data.plan.tier !== user.plan.tier || data.plan.until !== user.plan.until);
   useEffect(() => {
@@ -241,7 +257,7 @@ export function AiPlanScreen() {
             <PlanState plan={data.plan} />
             <Quota credit={data.credit} />
           </motion.div>
-          <Plans data={data} onBuy={(planId) => setBuying({ planId })} />
+          <Plans data={data} onBuy={(planId) => setBuying({ planId })} onUpgrade={(upgrade) => setBuying({ upgrade })} />
           <History orders={data.history} onOpen={(orderId) => setBuying({ orderId })} />
         </>
       )}

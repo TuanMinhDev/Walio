@@ -28,7 +28,7 @@ export function DebtDetail({ debt, onEdit, onClose }: { debt: DebtDto; onEdit: (
       <div className="grid gap-2">
         <p className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="text-mut">{debt.isSettled ? "Tổng khoản nợ" : "Còn lại"}</span><b className="tabular text-[26px] leading-tight">{formatMoney(debt.isSettled ? debt.amount : debt.remaining)}</b></p>
         <Meter spent={debt.paid} limit={debt.amount} status="ok" label={`${text.paid} của khoản ${debt.person}`} />
-        <p className="tabular flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[14.5px] text-mut"><span>{text.paid} {formatMoney(debt.paid)} trên {formatMoney(debt.amount)}</span><DebtStatus debt={debt} /></p>
+        <p className="tabular flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[14.5px] text-mut"><span>{text.paid} {formatMoney(debt.paid)} / {formatMoney(debt.amount)}</span><DebtStatus debt={debt} /></p>
         <p className="text-[14.5px] text-mut">{text.start} {formatDate(debt.startDate)}{debt.wallet ? `, ${debt.direction === "borrowed" ? "tiền vào ví" : "tiền lấy từ ví"} ${debt.wallet.name}` : ", không gắn ví"}{debt.note ? `. ${debt.note}` : ""}</p>
       </div>
       {!debt.isSettled && <PaymentForm key={debt.remaining} debt={debt} />}
