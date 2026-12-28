@@ -75,7 +75,7 @@ export function LoginForm() {
   return (
     <>
       <AuthForm sticker="ui-key" title="Đăng nhập" subtitle="Mừng bạn quay lại sổ của mình." action="Đăng nhập" busy={busy} error={formError} onSubmit={(form) => submit(form)}
-        footer={<>Chưa có tài khoản? <TextLink href="/dang-ky">Đăng ký</TextLink><span aria-hidden className="mx-1.5">·</span><TextLink href="/bang-gia">Xem bảng giá</TextLink></>} extra={<FaceIdLogin />}>
+        footer={<>Chưa có tài khoản? <TextLink href="/dang-ky">Đăng ký</TextLink><span className="block"><TextLink href="/bang-gia">Xem bảng giá</TextLink></span></>} extra={<FaceIdLogin />}>
         <Input label="Số điện thoại hoặc email" name="account" autoComplete="username" autoCapitalize="none" spellCheck={false} className={BIG} error={errorOf("account")} />
         <PasswordInput label="Mật khẩu" name="password" className={BIG} autoComplete="current-password" error={errorOf("password")} />
         <TextButton className="-mt-1.5 justify-self-end" onClick={() => setForgot(true)}>Quên mật khẩu?</TextButton>
