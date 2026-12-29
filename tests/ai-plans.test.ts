@@ -9,7 +9,8 @@ import { NEEDS_PRO } from "@/server/modules/ai-plans/access";
 import { creditBrief, creditOf, OUT_OF_CREDIT, summarize, withCredit } from "@/server/modules/ai-plans/credit";
 import { cancelOrder, decideOrder, giftAccount, markSent, myAiPlan, newCode, startOrder, startUpgrade } from "@/server/modules/ai-plans/orders";
 import { bankSchema, holderName } from "@/server/modules/ai-plans/schema";
-import { savePayBank } from "@/server/modules/ai-plans/settings";
+import { toPublicTiers } from "@/server/modules/ai-plans/pricing";
+import { pricingShowsTiers, savePayBank, savePricingShowsTiers } from "@/server/modules/ai-plans/settings";
 import { crc16, vietQrPayload } from "@/server/modules/ai-plans/vietqr";
 import { chat } from "@/server/modules/assistant/service";
 import { saveSmartSchema } from "@/server/modules/smart-entry/schema";
@@ -107,6 +108,19 @@ describe("gói thành viên", () => {
     // Còn ít ngày thì vẫn ít nhất 1.000đ, vì mã QR cần số tiền.
     expect(upgradePrice({ price: 30000, days: 30 }, { price: 30300, days: 30 }, 1)).toBe(1000);
   });
+  it("bảng giá công khai gom các gói đang bán theo hạng: giá tháng, giá năm, lượt AI của gói tháng; hạng không có gói thì bỏ", () => {
+    const tiers = toPublicTiers([
+      { tier: "plus", days: 30, price: 79000, credits: 100 },
+      { tier: "plus", days: 365, price: 840000, credits: 100 },
+      { tier: "max", days: 365, price: 2988000, credits: 450 },
+      { tier: null, days: 30, price: 30000, credits: 100 },
+      { tier: "pro", days: 7, price: 5000, credits: 20 },
+    ]);
+    expect(tiers).toEqual([
+      { tier: "plus", month: 79000, year: 840000, credits: 100, photos: 5 },
+      { tier: "max", month: null, year: 2988000, credits: 450, photos: 20 },
+    ]);
+  });
 });
 
 describe("gói với DB", () => {
@@ -126,6 +140,7 @@ describe("gói với DB", () => {
   });
   afterAll(async () => {
     await db.appSetting.deleteMany({ where: { key: { in: SETTING_KEYS } } });
+    await db.appSetting.deleteMany({ where: { key: "pricing_show_tiers" } });
     await db.aiOrder.deleteMany({ where: { planId: { in: plans } } });
     await db.aiPlan.deleteMany({ where: { id: { in: plans } } });
   });
@@ -137,6 +152,16 @@ describe("gói với DB", () => {
     expect((await creditOf(ended)).freeQuota).toBe(0);
     await setAccountAi(ended.id, { mode: "custom", credits: 7 });
     expect((await creditOf(ended)).freeQuota).toBe(7);
+  });
+
+  it("công tắc phần gói trên trang Bảng giá: chưa đặt là hiện, admin tắt rồi bật lại được", async () => {
+    await db.appSetting.deleteMany({ where: { key: "pricing_show_tiers" } });
+    expect(await pricingShowsTiers()).toBe(true);
+    await savePricingShowsTiers(admin, false);
+    expect(await pricingShowsTiers()).toBe(false);
+    expect((await adminAiOverview()).showPricingTiers).toBe(false);
+    await savePricingShowsTiers(admin, true);
+    expect(await pricingShowsTiers()).toBe(true);
   });
 
   it("người mới đăng ký không có dùng thử: chưa có gói, chưa có lượt AI", async () => {

@@ -286,7 +286,11 @@ export type AdminAiOverview = {
   members: Record<PlanTier, number> & { trial: number; expired: number };
   custom: AiCustomQuota[];
   bank: AiBank | null;
+  /** Trang Bảng giá có hiện phần gói Plus, Pro, Max không. */
+  showPricingTiers: boolean;
 };
+/** Một hạng trên trang Bảng giá, lấy từ các gói đang bán. Giá null là hạng đó chưa bán kỳ hạn này. */
+export type PublicTier = { tier: PlanTier; month: number | null; year: number | null; credits: number; photos: number };
 /**
  * Tab Gói trong modal Người dùng. plan: gói đang dùng. mode: lượt AI theo gói, đặt riêng (custom), hay không giới hạn.
  * planAi: lượt AI mỗi tháng của gói đang dùng. orders: các gói đã kích hoạt hoặc được tặng, mới nhất trước.

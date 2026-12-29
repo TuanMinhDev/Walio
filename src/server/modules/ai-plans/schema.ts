@@ -38,6 +38,8 @@ export const bankSchema = z.object({
 
 /** Admin đổi tài khoản nhận tiền mua gói. */
 export const billingSchema = z.object({ bank: bankSchema });
+/** Công tắc phần gói trên trang Bảng giá. */
+export const pricingSchema = z.object({ showTiers: z.boolean("Chọn bật hoặc tắt") });
 
 /** Bấm mua một gói, hoặc nâng gói đang dùng lên một hạng cao hơn. */
 export const startOrderSchema = z.union([z.object({ planId: z.number("Chọn gói").int().positive("Chọn gói") }), z.object({ upgrade: tier })], "Chọn gói");

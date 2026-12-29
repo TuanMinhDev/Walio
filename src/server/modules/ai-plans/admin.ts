@@ -7,7 +7,7 @@ import { creditOf, monthIn } from "./credit";
 import { toOrderDto } from "./dto";
 import { plansWithPopular } from "./orders";
 import type { AccountAiInput, PlanInput } from "./schema";
-import { payBank, savePayBank } from "./settings";
+import { payBank, pricingShowsTiers, savePayBank, savePricingShowsTiers } from "./settings";
 
 /** Số liệu tháng của trang admin tính theo giờ Việt Nam (không có giờ mùa hè, lệch cố định +7). */
 const APP_TZ = "Asia/Ho_Chi_Minh";
@@ -25,7 +25,7 @@ const toAdminOrder = ({ user, ...o }: OrderWithUser): AdminAiOrder => ({
 export async function adminAiOverview(now = new Date()): Promise<AdminAiOverview> {
   const month = monthIn(APP_TZ, now);
   const start = new Date(`${month}-01T00:00:00+07:00`);
-  const [sold, used, pending, open, recent, plans, tiers, trial, everyone, custom, bank] = await Promise.all([
+  const [sold, used, pending, open, recent, plans, tiers, trial, everyone, custom, bank, showPricingTiers] = await Promise.all([
     db.aiOrder.aggregate({ where: { status: "paid", gift: false, decidedAt: { gte: start } }, _count: { _all: true }, _sum: { price: true } }),
     db.aiUsage.aggregate({ where: { month }, _sum: { voice: true, receipt: true, assistant: true } }),
     db.aiOrder.findMany({ where: { status: "pending" }, include: withUser, orderBy: { sentAt: "desc" } }),
@@ -37,6 +37,7 @@ export async function adminAiOverview(now = new Date()): Promise<AdminAiOverview
     db.user.count({ where: { role: "user" } }),
     db.user.findMany({ where: { role: "user", OR: [{ aiUnlimited: true }, { aiFreeMonthly: { not: null } }] }, select: { id: true, name: true, aiUnlimited: true, aiFreeMonthly: true }, orderBy: { name: "asc" } }),
     payBank(),
+    pricingShowsTiers(),
   ]);
   const sum = used._sum;
   // Đang còn hạn theo từng hạng (kể cả dùng thử); còn lại là đã hết hạn.
@@ -52,6 +53,7 @@ export async function adminAiOverview(now = new Date()): Promise<AdminAiOverview
     members,
     custom: custom.map((u) => ({ id: u.id, name: u.name, unlimited: u.aiUnlimited, free: u.aiFreeMonthly })),
     bank,
+    showPricingTiers,
   };
 }
 
@@ -69,6 +71,11 @@ export async function deletePlan(id: number) {
   if (await db.aiOrder.count({ where: { planId: id } })) throw badRequest("Gói này đã có người mua. Tắt Đang bán để ẩn gói, đơn cũ vẫn giữ.");
   const { count } = await db.aiPlan.deleteMany({ where: { id } });
   if (!count) throw notFound("gói");
+}
+
+/** Bật, tắt phần gói Plus, Pro, Max trên trang Bảng giá. */
+export async function savePricing(adminId: number, input: { showTiers: boolean }) {
+  await savePricingShowsTiers(adminId, input.showTiers);
 }
 
 export async function saveBilling(adminId: number, input: { bank: { bin: string; account: string; holder: string } }) {

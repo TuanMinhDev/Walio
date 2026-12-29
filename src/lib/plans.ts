@@ -66,6 +66,10 @@ export function renewedUntil(current: PlanRow, next: { tier: PlanTier; days: num
 }
 
 /** Thứ bậc hạng gói: Plus thấp nhất, Max cao nhất. */
+/** Gói tháng (28 tới 31 ngày) và gói năm (360 tới 366 ngày). */
+export const isMonthPlan = (p: { days: number }) => p.days >= 28 && p.days <= 31;
+export const isYearPlan = (p: { days: number }) => p.days >= 360 && p.days <= 366;
+
 const TIER_RANK: Record<PlanTier, number> = { plus: 1, pro: 2, max: 3 };
 export const isHigherTier = (tier: PlanTier, than: PlanTier) => TIER_RANK[tier] > TIER_RANK[than];
 

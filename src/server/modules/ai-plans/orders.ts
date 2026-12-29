@@ -3,7 +3,7 @@ import { Prisma, type AiOrder, type AiPlan } from "@/generated/prisma/client";
 import { dayOf, planTitle } from "@/lib/ai-plans";
 import { bankName } from "@/lib/banks";
 import { formatMoney, formatNumber } from "@/lib/money";
-import { daysLeft, isHigherTier, renewedUntil, TIER_AI, TIER_NAMES, TIERS, upgradePrice } from "@/lib/plans";
+import { daysLeft, isHigherTier, isMonthPlan, renewedUntil, TIER_AI, TIER_NAMES, TIERS, upgradePrice } from "@/lib/plans";
 import type { AiBank, AiPayment, CurrentUser, MyAiPlan, PlanTier, UpgradeQuote, UserPlan } from "@/lib/types";
 import { db } from "@/server/db";
 import { badRequest, conflict, notFound } from "@/server/http/errors";
@@ -180,7 +180,6 @@ export async function cancelOrder(owner: Owner, id: number) {
 }
 
 type Tx = Prisma.TransactionClient;
-const isMonthPlan = (p: AiPlan) => p.days >= 28 && p.days <= 31;
 
 /** Gói tháng đang bán của một hạng, không có thì gói bất kỳ cùng hạng. */
 async function sample(client: Tx, tier: PlanTier) {

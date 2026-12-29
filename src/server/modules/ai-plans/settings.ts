@@ -20,3 +20,13 @@ export async function payBank(): Promise<AiBank | null> {
 
 export const savePayBank = (adminId: number, bank: AiBank) =>
   save(adminId, BANK_KEY, JSON.stringify({ bin: bank.bin, account: bank.account, holder: bank.holder }));
+
+const PRICING_TIERS_KEY = "pricing_show_tiers";
+
+/** Trang Bảng giá có hiện phần gói Plus, Pro, Max không. Chưa đặt lần nào là hiện. */
+export async function pricingShowsTiers() {
+  const row = await db.appSetting.findUnique({ where: { key: PRICING_TIERS_KEY } });
+  return row?.value !== "0";
+}
+
+export const savePricingShowsTiers = (adminId: number, show: boolean) => save(adminId, PRICING_TIERS_KEY, show ? "1" : "0");

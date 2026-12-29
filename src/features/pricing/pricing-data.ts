@@ -1,6 +1,8 @@
-/* Nội dung trang Bảng giá (/bang-gia). Trang giới thiệu để bán app, sửa giá ở đây. Câu nói mẫu đặt trong “ ” sẽ được tô đậm. */
-
-export const PRICE_MONTH = "12/2026";
+/*
+ * Nội dung trang Bảng giá (/bang-gia). Câu nói mẫu đặt trong “ ” sẽ được tô đậm.
+ * Giá gói Plus, Pro, Max không ghi ở đây: trang đọc từ các gói đang bán, admin sửa ở mục Gói.
+ */
+import type { PlanTier } from "@/lib/types";
 
 type CompareRow = { sticker: string; task: string; old: string; ai: string };
 export const COMPARE: { title: string; rows: CompareRow[] }[] = [
@@ -42,20 +44,13 @@ export const COMPARE: { title: string; rows: CompareRow[] }[] = [
 export const LONG_TERM = {
   price: "5.000.000đ",
   feature: "100.000đ",
-  perks: ["AI miễn phí trong 18 tháng đầu", "2 tháng đầu: chỉnh sửa, thêm tính năng theo yêu cầu, không tính phí", "Từ tháng 19, lượt AI chỉ bằng nửa giá mua theo gói"],
-  half: [
-    { credits: "100 lượt", was: "70.000đ", now: "35.000đ" },
-    { credits: "250 lượt", was: "129.000đ", now: "64.500đ" },
-    { credits: "450 lượt", was: "249.000đ", now: "124.500đ" },
-  ],
+  perks: ["AI miễn phí trong 18 tháng đầu", "2 tháng đầu: chỉnh sửa, thêm tính năng theo yêu cầu, không tính phí"],
+  /** Dòng thứ ba: đang hiện giá gói thì so với gói, ẩn thì chỉ ghi giảm 50%. */
+  half: { tiers: "Từ tháng 19, lượt AI chỉ bằng nửa giá mua theo gói", alone: "Từ tháng 19, phí AI giảm 50%" },
 };
 
-export type PriceTier = { name: string; month: string; year: string; ai: string; photos: string; highlight?: boolean };
-export const TIERS: PriceTier[] = [
-  { name: "Plus", month: "70.000đ", year: "840.000đ", ai: "100 lượt", photos: "5 ảnh" },
-  { name: "Pro", month: "129.000đ", year: "1.548.000đ", ai: "250 lượt", photos: "10 ảnh", highlight: true },
-  { name: "Max", month: "249.000đ", year: "2.988.000đ", ai: "450 lượt", photos: "20 ảnh" },
-];
+/** Gói được làm nổi trên trang. */
+export const HIGHLIGHT_TIER: PlanTier = "pro";
 
 /** Có hay không ở Plus, Pro, Max. */
 export const FEATURES: { title: string; rows: [string, [boolean, boolean, boolean]][] }[] = [
@@ -83,8 +78,9 @@ export const FEATURES: { title: string; rows: [string, [boolean, boolean, boolea
 
 export const PLAN_NOTES = { yes: ["Nâng cấp lên gói cao hơn bất cứ lúc nào, chỉ trả phần chênh lệch cho số ngày còn lại", "Hết gói vẫn xem và xuất được sổ cũ, gia hạn là ghi tiếp"], no: "Không gồm chỉnh sửa, làm tính năng riêng theo yêu cầu", feature: "250.000đ" };
 
-export const QUICK: { label: string; long: string; plan: string; strong?: boolean }[] = [
-  { label: "Trả trước", long: "Một lần 5.000.000đ", plan: "Theo tháng hoặc năm, từ 70.000đ" },
+/** fromPrice: ghi thêm “từ” giá tháng rẻ nhất đang bán. */
+export const QUICK: { label: string; long: string; plan: string; strong?: boolean; fromPrice?: boolean }[] = [
+  { label: "Trả trước", long: "Một lần 5.000.000đ", plan: "Theo tháng hoặc năm", fromPrice: true },
   { label: "Phí AI", long: "Miễn phí 18 tháng, sau đó bằng 50% giá gói", plan: "Đã gồm trong gói" },
   { label: "Chỉnh sửa theo yêu cầu", long: "Miễn phí trong 2 tháng đầu", plan: "Không có" },
   { label: "Làm tính năng mới", long: "100.000đ / tính năng", plan: "250.000đ / tính năng", strong: true },

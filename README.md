@@ -52,14 +52,15 @@ Hai nút đầu màn Tổng quan. **Nói để ghi** nghe câu nói ngay trên t
 
 ## Gói
 
-App bán **gói thành viên theo tính năng**, không có gói miễn phí, không có dùng thử. Mỗi gói bán theo tháng (30 ngày) hoặc theo năm (365 ngày, giá bằng 12 tháng). Giá và tính năng khớp trang công khai **/bang-gia** (nội dung ở `src/features/pricing/pricing-data.ts`):
+App bán **gói thành viên theo tính năng**, không có gói miễn phí, không có dùng thử. Mỗi gói bán theo tháng (30 ngày) hoặc theo năm (365 ngày). Giá dưới đây là giá lúc viết; giá thật là các gói đang bán do admin đặt ở **Quản trị → Gói**:
 
 | Gói | Có gì | Giá tháng / năm | Lượt AI mỗi tháng | Ảnh mỗi ngày |
 |---|---|---|---|---|
-| Plus | Ghi sổ đủ (ví, ngân sách, mục tiêu, khoản nợ, báo cáo), lưu ảnh, Nói để ghi thu chi | 70.000đ / 840.000đ | 100 | 5 |
+| Plus | Ghi sổ đủ (ví, ngân sách, mục tiêu, khoản nợ, báo cáo), lưu ảnh, Nói để ghi thu chi | 79.000đ / 840.000đ | 100 | 5 |
 | Pro | Như Plus, thêm Chụp hóa đơn bằng AI, chia tiền, Nói để điều khiển (tạo ví, chuyển tiền, góp mục tiêu, sửa khoản đã ghi), Trợ lý | 129.000đ / 1.548.000đ | 250 | 10 |
 | Max | Như Pro | 249.000đ / 2.988.000đ | 450 | 20 |
 
+- **Trang Bảng giá** công khai **/bang-gia** (không cần đăng nhập) đọc giá tháng, giá năm và lượt AI thẳng từ các gói đang bán, nên admin sửa giá hay ẩn một gói là trang đổi theo. Chữ và bảng tính năng nằm ở `src/features/pricing/pricing-data.ts`. Ở **Quản trị → Gói**, công tắc **Trang Bảng giá** ẩn hoặc hiện phần gói Plus, Pro, Max (lưu ở `app_settings`, khóa `pricing_show_tiers`, chưa đặt là hiện); ẩn thì trang chỉ còn cách Mua dài hạn, người dùng vẫn mua gói trong app như thường.
 - **Người mới** đăng ký xong chưa có gói: xem được app nhưng chưa ghi được, mua gói rồi mới ghi. Hạng gói quyết định tính năng và số ảnh mỗi ngày (luật nằm ở `src/lib/plans.ts`); giá, số ngày và lượt AI admin sửa ở **Quản trị → Gói**.
 - **Ảnh mỗi ngày**: đếm ảnh hóa đơn và ảnh kèm khoản chi lưu trong ngày (theo múi giờ người dùng); một ảnh hóa đơn gắn vào nhiều khoản vẫn là một ảnh. Đủ số thì máy chủ chặn trước khi tải ảnh lên.
 - **Hết hạn** thì sổ chỉ xem và xuất được: máy chủ chặn mọi lệnh ghi của người đó (trừ mua gói), trên cùng app có thanh nhắc. Còn từ 3 ngày trở xuống thì thanh nhắc gia hạn.

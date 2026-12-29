@@ -5,11 +5,19 @@ import { Mascot } from "@/components/mascot";
 import { Sticker } from "@/components/sticker";
 import { ButtonLink, TextLink } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/money";
+import { TIER_NAMES, TIERS } from "@/lib/plans";
 import { SUPPORT_ZALO_LINK, SUPPORT_ZALO_TEXT } from "@/lib/support";
-import { COMPARE, FEATURES, LONG_TERM, PLAN_NOTES, PRICE_MONTH, QUICK, REFERRAL, TIERS } from "./pricing-data";
+import type { PublicTier } from "@/lib/types";
+import { COMPARE, FEATURES, HIGHLIGHT_TIER, LONG_TERM, PLAN_NOTES, QUICK, REFERRAL } from "./pricing-data";
 
-/** Trang Bảng giá: ai cũng mở được, không cần đăng nhập. */
-export function PricingPage() {
+export type Pricing = { showTiers: boolean; tiers: PublicTier[] };
+
+/**
+ * Trang Bảng giá: ai cũng mở được, không cần đăng nhập. Giá gói lấy từ các gói đang bán.
+ * Admin tắt phần gói thì trang chỉ còn cách Mua dài hạn, bỏ luôn mục so hai cách.
+ */
+export function PricingPage({ pricing, month }: { pricing: Pricing; month: string }) {
   return (
     <div className="pb-16">
       <header className="page-x flex items-center justify-between gap-3 pt-5">
@@ -22,12 +30,12 @@ export function PricingPage() {
       <main className="page-x mt-4 grid grid-cols-[minmax(0,1fr)] gap-5">
         <Hero />
         <Compare />
-        <Plans />
-        <Quick />
-        <Contact />
+        <Plans pricing={pricing} />
+        {pricing.showTiers && <Quick tiers={pricing.tiers} />}
+        <Contact n={pricing.showTiers ? 4 : 3} />
         <footer className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-1 text-[14px] leading-relaxed text-mut">
           <p><b className="text-ink">1 lượt AI</b> = 1 lần nói, 1 hóa đơn hoặc 1 câu hỏi Trợ lý. Lượt AI làm mới ngày 1 hằng tháng, lượt ảnh làm mới mỗi ngày.</p>
-          <p>Bảng giá tháng {PRICE_MONTH}</p>
+          <p>Bảng giá tháng {month}</p>
         </footer>
       </main>
     </div>
@@ -142,10 +150,22 @@ function Bar({ tone, className, children }: { tone: "good" | "goodSoft" | "main"
   return <span className={cn("grid min-h-11 place-items-center rounded-xl px-2 py-1 text-center text-[13px] leading-tight font-semibold sm:text-[14px]", tones[tone], className)}>{children}</span>;
 }
 
-function Plans() {
+/** Giá năm so với trả 12 tháng: rẻ hơn thì ghi số tiền tiết kiệm. */
+function yearNote(t: PublicTier) {
+  if (t.year === null || t.month === null) return null;
+  const twelve = t.month * 12;
+  if (t.year < twelve) return `tiết kiệm ${formatMoney(twelve - t.year)}`;
+  return t.year === twelve ? "đủ 12 tháng" : null;
+}
+
+function Plans({ pricing }: { pricing: Pricing }) {
+  const { showTiers, tiers } = pricing;
+  // Mua dài hạn: từ tháng 19 lượt AI bằng nửa giá gói tháng. Đang ẩn giá gói thì không ghi giá gốc.
+  const half = tiers.flatMap((t) => (t.month === null ? [] : [{ credits: `${t.credits} lượt`, was: formatMoney(t.month), now: formatMoney(Math.round(t.month / 2)) }]));
+  const features = FEATURES.map((group) => ({ ...group, rows: group.rows.map(([name, has]) => [name, tiers.map((t) => has[TIERS.indexOf(t.tier)])] as const) }));
   return (
     <section id="hai-cach-mua" className="card scroll-mt-4">
-      <SectionTitle n={2}>Hai cách mua</SectionTitle>
+      <SectionTitle n={2}>{showTiers ? "Hai cách mua" : "Cách mua"}</SectionTitle>
 
       <article className="mt-5 grid gap-6 rounded-[24px] bg-gradient-to-b from-tint/60 to-white p-4 ring-2 ring-primary sm:p-5 md:p-6 lg:grid-cols-2 lg:gap-8">
         <div className="grid content-start gap-4">
@@ -161,7 +181,7 @@ function Plans() {
             <span className="text-[15px] font-medium text-mut">Giá một lần</span>
             <b className="text-[30px] text-strong tabular">{LONG_TERM.price}</b>
           </p>
-          <ul className="grid gap-2">{LONG_TERM.perks.map((perk) => <Perk key={perk}>{perk}</Perk>)}</ul>
+          <ul className="grid gap-2">{[...LONG_TERM.perks, showTiers ? LONG_TERM.half.tiers : LONG_TERM.half.alone].map((perk) => <Perk key={perk}>{perk}</Perk>)}</ul>
           <DarkPrice label="Tính năng mới, từ tháng 3" price={LONG_TERM.feature} />
         </div>
         <div className="grid content-start gap-4">
@@ -176,22 +196,24 @@ function Plans() {
             <span className="text-[12.5px] font-medium text-mut">Tháng 3</span>
             <span className="text-[12.5px] font-medium text-mut">Tháng 19</span>
           </div>
-          <div>
-            <p className="text-[14.5px] font-semibold">Lượt AI mỗi tháng từ tháng 19</p>
-            <ul className="mt-2.5 grid grid-cols-3 gap-2">
-              {LONG_TERM.half.map((item) => (
-                <li key={item.credits} className="rounded-2xl bg-white px-2 py-3 text-center ring-1 ring-line">
-                  <span className="block text-[13px] font-medium text-mut">{item.credits}</span>
-                  <s className="block text-[13px] text-mut/80">{item.was}</s>
-                  <b className="block text-[16px] text-strong tabular sm:text-[18px]">{item.now}</b>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {half.length > 0 && (
+            <div>
+              <p className="text-[14.5px] font-semibold">Lượt AI mỗi tháng từ tháng 19</p>
+              <ul className={cn("mt-2.5 grid gap-2", half.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+                {half.map((item) => (
+                  <li key={item.credits} className="rounded-2xl bg-white px-2 py-3 text-center ring-1 ring-line">
+                    <span className="block text-[13px] font-medium text-mut">{item.credits}</span>
+                    {showTiers && <s className="block text-[13px] text-mut/80">{item.was}</s>}
+                    <b className="block text-[16px] text-strong tabular sm:text-[18px]">{item.now}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </article>
 
-      <article className="mt-7 grid gap-5 sm:mt-5 sm:rounded-[24px] sm:p-5 sm:ring-1 sm:ring-line md:p-6">
+      {showTiers && <article className="mt-7 grid gap-5 sm:mt-5 sm:rounded-[24px] sm:p-5 sm:ring-1 sm:ring-line md:p-6">
         <div className="flex items-start gap-3">
           <Sticker name="ui-calendar" size={46} />
           <div>
@@ -199,19 +221,27 @@ function Plans() {
             <p className="mt-0.5 text-[15px] text-mut">Dùng ngay, trả theo tháng hoặc năm. Gói nào cũng đã gồm máy chủ, lưu ảnh và AI.</p>
           </div>
         </div>
-        <ul className="grid gap-3 sm:grid-cols-3">
-          {TIERS.map((tier) => {
-            const pro = Boolean(tier.highlight);
+        <ul className={cn("grid gap-3", tiers.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+          {tiers.map((tier) => {
+            const pro = tier.tier === HIGHLIGHT_TIER;
+            const soft = pro ? "text-white/80" : "text-mut";
+            const note = yearNote(tier);
             return (
-              <li key={tier.name} className={cn("grid content-start gap-3 rounded-[22px] p-5", pro ? "accent-bg text-white shadow-[0_16px_30px_-16px_var(--primary)]" : "bg-soft")}>
-                <b className={cn("text-[22px]", !pro && "text-primary")}>{tier.name}</b>
+              <li key={tier.tier} className={cn("grid content-start gap-3 rounded-[22px] p-5", pro ? "accent-bg text-white shadow-[0_16px_30px_-16px_var(--primary)]" : "bg-soft")}>
+                <b className={cn("text-[22px]", !pro && "text-primary")}>{TIER_NAMES[tier.tier]}</b>
                 <div>
-                  <p><b className="text-[26px] tabular">{tier.month}</b><span className={cn("text-[14px]", pro ? "text-white/80" : "text-mut")}> / tháng</span></p>
-                  <p className={cn("text-[14px]", pro ? "text-white/80" : "text-mut")}>{tier.year} / năm (đủ 12 tháng)</p>
+                  {tier.month !== null ? (
+                    <p><b className="text-[26px] tabular">{formatMoney(tier.month)}</b><span className={cn("text-[14px]", soft)}> / tháng</span></p>
+                  ) : (
+                    <p><b className="text-[26px] tabular">{formatMoney(tier.year!)}</b><span className={cn("text-[14px]", soft)}> / năm</span></p>
+                  )}
+                  {tier.month !== null && tier.year !== null && (
+                    <p className={cn("text-[14px]", soft)}>{formatMoney(tier.year)} / năm{note && <> · <span className={cn("font-semibold", pro ? "text-white" : "text-good")}>{note}</span></>}</p>
+                  )}
                 </div>
                 <dl className={cn("grid gap-1.5 border-t pt-3 text-[14.5px]", pro ? "border-white/25" : "border-line")}>
-                  <div className="flex justify-between gap-2"><dt className={pro ? "text-white/80" : "text-mut"}>Lượt AI mỗi tháng</dt><dd className="font-semibold">{tier.ai}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className={pro ? "text-white/80" : "text-mut"}>Lưu ảnh mỗi ngày</dt><dd className="font-semibold">{tier.photos}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className={soft}>Lượt AI mỗi tháng</dt><dd className="font-semibold">{tier.credits} lượt</dd></div>
+                  <div className="flex justify-between gap-2"><dt className={soft}>Lưu ảnh mỗi ngày</dt><dd className="font-semibold">{tier.photos} ảnh</dd></div>
                 </dl>
               </li>
             );
@@ -223,19 +253,19 @@ function Plans() {
             <thead>
               <tr className="bg-soft">
                 <th scope="col" className="px-3 py-3 text-[14px] font-semibold text-mut sm:px-4 md:px-5">Tính năng</th>
-                {TIERS.map((tier) => (
-                  <th key={tier.name} scope="col" className={cn("w-[46px] py-3 text-center text-[14px] font-semibold sm:w-[120px] sm:text-[15px]", tier.highlight ? "accent-bg text-white" : "text-primary")}>{tier.name}</th>
+                {tiers.map((tier) => (
+                  <th key={tier.tier} scope="col" className={cn("w-[46px] py-3 text-center text-[14px] font-semibold sm:w-[120px] sm:text-[15px]", tier.tier === HIGHLIGHT_TIER ? "accent-bg text-white" : "text-primary")}>{TIER_NAMES[tier.tier]}</th>
                 ))}
               </tr>
             </thead>
-            {FEATURES.map((group) => (
+            {features.map((group) => (
               <tbody key={group.title}>
-                <tr><th colSpan={4} scope="colgroup" className="border-t border-line px-3 pt-3 pb-2 sm:px-4 text-[13.5px] font-semibold tracking-wide text-deep uppercase md:px-5">{group.title}</th></tr>
+                <tr><th colSpan={tiers.length + 1} scope="colgroup" className="border-t border-line px-3 pt-3 pb-2 sm:px-4 text-[13.5px] font-semibold tracking-wide text-deep uppercase md:px-5">{group.title}</th></tr>
                 {group.rows.map(([name, has]) => (
                   <tr key={name} className="border-t border-line">
                     <th scope="row" className="px-3 py-3 text-[14.5px] font-normal leading-snug sm:px-4 sm:text-[15px] md:px-5">{name}</th>
                     {has.map((yes, i) => (
-                      <td key={TIERS[i].name} className={cn("text-center", TIERS[i].highlight && "bg-tint/50")}>
+                      <td key={tiers[i].tier} className={cn("text-center", tiers[i].tier === HIGHLIGHT_TIER && "bg-tint/50")}>
                         {yes ? <Check aria-label="Có" className="mx-auto size-5 text-good" /> : <Minus aria-label="Không" className="mx-auto size-5 text-mut/50" />}
                       </td>
                     ))}
@@ -252,12 +282,14 @@ function Plans() {
           </ul>
           <DarkPrice label="Tính năng mới theo yêu cầu" price={PLAN_NOTES.feature} />
         </div>
-      </article>
+      </article>}
     </section>
   );
 }
 
-function Quick() {
+function Quick({ tiers }: { tiers: PublicTier[] }) {
+  const months = tiers.flatMap((t) => (t.month === null ? [] : [t.month]));
+  const from = months.length ? `, từ ${formatMoney(Math.min(...months))}` : "";
   return (
     <section className="card">
       <SectionTitle n={3}>So nhanh hai cách</SectionTitle>
@@ -271,7 +303,7 @@ function Quick() {
           <dl key={row.label} className="grid gap-1 border-t border-line px-4 py-3.5 first-of-type:border-t-0 md:grid-cols-[240px_1fr_1fr] md:gap-0 md:p-0 md:first-of-type:border-t">
             <dt className="font-semibold text-mut md:bg-soft md:px-5 md:py-3.5">{row.label}</dt>
             <dd className={cn("text-[15px] md:px-5 md:py-3.5", row.strong && "font-semibold text-strong")}><span className="font-semibold text-ink md:hidden">Mua dài hạn: </span>{row.long}</dd>
-            <dd className={cn("text-[15px] md:px-5 md:py-3.5", row.strong && "font-semibold text-strong")}><span className="font-semibold text-ink md:hidden">Mua theo gói: </span>{row.plan}</dd>
+            <dd className={cn("text-[15px] md:px-5 md:py-3.5", row.strong && "font-semibold text-strong")}><span className="font-semibold text-ink md:hidden">Mua theo gói: </span>{row.plan}{row.fromPrice && from}</dd>
           </dl>
         ))}
       </div>
@@ -279,13 +311,13 @@ function Quick() {
   );
 }
 
-function Contact() {
+function Contact({ n }: { n: number }) {
   return (
     <section id="lien-he" className="card scroll-mt-4">
       <div className="flex flex-col items-center gap-5 text-center md:flex-row md:text-left">
         <span aria-hidden className="grid size-24 shrink-0 place-items-center rounded-full bg-tint"><Mascot wave size={68} /></span>
         <div className="min-w-0 flex-1">
-          <SectionTitle n={4} className="justify-center md:justify-start">Liên hệ mua</SectionTitle>
+          <SectionTitle n={n} className="justify-center md:justify-start">Liên hệ mua</SectionTitle>
           <p className="mt-2 text-[16px] leading-relaxed text-mut">Nhắn Zalo để được tư vấn, chọn cách mua hợp với bạn và mở gói ngay.</p>
           <p className="mt-1 text-[16px]">Zalo: <b className="text-[19px] text-strong tabular">{SUPPORT_ZALO_TEXT}</b></p>
         </div>

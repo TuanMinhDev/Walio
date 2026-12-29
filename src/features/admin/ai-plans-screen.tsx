@@ -1,11 +1,14 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Info, Plus } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, ExternalLink, Info, Plus } from "lucide-react";
 import { useState } from "react";
 import { Columns, Page, SectionHead } from "@/components/page";
-import { Button, TextButton } from "@/components/ui/button";
+import { Sticker } from "@/components/sticker";
+import { Button, TextButton, TextLink } from "@/components/ui/button";
 import { LoadError, Loading } from "@/components/ui/empty";
+import { Switch } from "@/components/ui/switch";
 import { Tag } from "@/components/ui/tag";
+import { useToast } from "@/components/ui/toast";
 import { planTitle } from "@/lib/ai-plans";
 import { api } from "@/lib/api";
 import { bankName } from "@/lib/banks";
@@ -13,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber } from "@/lib/money";
 import { TIER_NAMES, TIERS } from "@/lib/plans";
 import type { AdminAiOrder, AdminAiOverview, AiOrderDto, AiPlanDto } from "@/lib/types";
+import { useAction } from "@/lib/use-action";
 import { AccountModal } from "./account-detail";
 import { BankDialog, OrderSheet, PlanDialog } from "./ai-plan-dialogs";
 
@@ -142,6 +146,44 @@ function BankSection({ data, onEdit }: { data: AdminAiOverview; onEdit: () => vo
   );
 }
 
+/**
+ * Công tắc phần gói Plus, Pro, Max trên trang Bảng giá công khai. Bấm là đổi ngay, lỗi thì trả về như cũ.
+ * Giá trên trang đó lấy thẳng từ các gói đang bán bên dưới.
+ */
+function PricingSection({ show }: { show: boolean }) {
+  const queries = useQueryClient();
+  const toast = useToast();
+  const save = useAction(async (next: boolean) => {
+    queries.setQueryData<AdminAiOverview>(["admin-ai"], (d) => d && { ...d, showPricingTiers: next });
+    try {
+      await api.put("/admin/pricing", { showTiers: next });
+    } catch (error) {
+      queries.setQueryData<AdminAiOverview>(["admin-ai"], (d) => d && { ...d, showPricingTiers: !next });
+      throw error;
+    }
+    return next;
+  }, { onDone: (next) => toast(next ? "Trang Bảng giá đã hiện giá gói" : "Trang Bảng giá đã ẩn giá gói", "success") });
+  return (
+    <section className="grid gap-3">
+      <SectionHead title="Trang Bảng giá">
+        <TextLink href="/bang-gia" target="_blank" rel="noopener noreferrer">Mở trang<ExternalLink aria-hidden /></TextLink>
+      </SectionHead>
+      <div className={cn("flex items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors", show ? "bg-tint" : "bg-soft")}>
+        <Sticker name="ui-calendar" size={34} />
+        <span className="min-w-0 flex-1">
+          <b className="block">Hiện giá gói Plus, Pro, Max</b>
+          <small className="block text-[13.5px] text-mut">{show ? "Đang hiện trên trang" : "Đang ẩn, trang chỉ còn Mua dài hạn"}</small>
+        </span>
+        <Switch checked={show} onChange={(next) => save.run(next)} disabled={save.pending} label="Hiện giá gói Plus, Pro, Max trên trang Bảng giá" />
+      </div>
+      <p className="flex items-start gap-2 rounded-2xl bg-soft px-3.5 py-2.5 text-[14px] text-mut">
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <span>Giá trên trang lấy từ các gói đang bán ở mục Các gói. Sửa giá hay ẩn một gói là trang đổi theo ngay. Chỉ ẩn trên trang Bảng giá, người dùng vẫn mua gói trong app.</span>
+      </p>
+    </section>
+  );
+}
+
 function PlansSection({ plans, onEdit }: { plans: AiPlanDto[]; onEdit: (plan: AiPlanDto | null) => void }) {
   return (
     <section>
@@ -218,7 +260,10 @@ export function AiPlansScreen() {
             <MembersSection data={d} onOpenUser={setUserId} />
             <BankSection data={d} onEdit={() => setBankOpen(true)} />
           </Columns>
-          <PlansSection plans={d.plans} onEdit={setPlan} />
+          <Columns className="xl:grid-cols-[1.45fr_1fr]">
+            <PlansSection plans={d.plans} onEdit={setPlan} />
+            <PricingSection show={d.showPricingTiers} />
+          </Columns>
           <Recent orders={d.recent} />
         </>
       )}
