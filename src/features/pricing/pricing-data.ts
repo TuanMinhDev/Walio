@@ -36,7 +36,7 @@ export const COMPARE: { title: string; rows: CompareRow[] }[] = [
   },
   {
     title: "Chi phí",
-    rows: [{ sticker: "coin", task: "Chi phí chạy app", old: "Chủ yếu là tiền máy chủ", ai: "Thêm phí AI cho mỗi lượt dùng, đã tính vào giá gói" }],
+    rows: [{ sticker: "coin", task: "Chi phí chạy app", old: "Chủ yếu là tiền máy chủ", ai: "Thêm phí AI cho mỗi lượt dùng, đã tính vào giá bạn trả" }],
   },
 ];
 
@@ -89,3 +89,58 @@ export const QUICK: { label: string; long: string; plan: string; strong?: boolea
 
 /** Dòng cuối mục Liên hệ mua. */
 export const REFERRAL = { rate: "10%", text: "Giới thiệu người mua app, hoặc người cần làm app, web: bạn nhận hoa hồng" };
+
+/** Dải số nổi bật ngay dưới phần đầu trang. */
+export const HIGHLIGHTS: { value: string; label: string }[] = [
+  { value: "1 câu", label: "nói ra được nhiều khoản" },
+  { value: "200+", label: "hình riêng cho từng khoản" },
+  { value: "18 tháng", label: "AI miễn phí khi mua dài hạn" },
+  { value: "2 tháng", label: "chỉnh sửa theo ý bạn, miễn phí" },
+];
+
+/** Vì sao nên dùng: điều người dùng được, không phải tên tính năng. */
+export const BENEFITS: { sticker: string; title: string; text: string }[] = [
+  { sticker: "ui-mic", title: "Ghi sổ trong vài giây", text: "Nói một câu hay chụp hóa đơn là xong, không phải gõ từng ô. Ghi nhanh thì ghi đều, sổ mới đúng." },
+  { sticker: "ui-magnify", title: "Biết rõ tiền đi đâu", text: "Báo cáo theo tháng, theo danh mục. Hỏi Trợ lý là có câu trả lời theo đúng sổ của bạn." },
+  { sticker: "ui-target", title: "Không tiêu lố ngân sách", text: "Đặt hạn mức cho từng mục. Chạm 80% là app nhắc, vượt là báo ngay lúc ghi." },
+  { sticker: "piggy", title: "Để dành có mục tiêu", text: "Lập quỹ cho chiếc laptop, chuyến đi, quỹ khẩn cấp. Góp từng ít, nhìn thanh tiến độ đầy dần." },
+  { sticker: "hand-coins", title: "Không quên ai nợ ai", text: "Ghi khoản cho vay, đi vay kèm hạn trả, đến hạn app nhắc. Đi ăn nhóm thì chia tiền, app ghi luôn phần bạn bè nợ." },
+  { sticker: "ui-bell", title: "Không quên ghi", text: "Tối nào chưa ghi khoản nào, khoảng 20 giờ app gửi thông báo nhắc, như tin nhắn trên điện thoại." },
+];
+
+/** Trong app có gì, chia theo nhóm. */
+export const INSIDE: { sticker: string; title: string; items: string[] }[] = [
+  { sticker: "ui-sparkles", title: "AI làm thay", items: ["Nói để ghi, một câu ra nhiều khoản", "Chụp hóa đơn: đọc tổng tiền, ngày, nơi mua, từng món", "Nói để tạo ví, chuyển tiền, góp quỹ, sửa khoản cũ", "Trợ lý trả lời câu hỏi về tiền của bạn"] },
+  { sticker: "ui-wallet", title: "Sổ thu chi đủ dùng", items: ["Nhiều ví: tiền mặt, ngân hàng, ví điện tử, tiết kiệm", "Danh mục và danh mục phụ, hơn 200 hình cho từng khoản", "Ngân sách tháng, mục tiêu tiết kiệm, khoản nợ", "Báo cáo, biểu đồ theo tháng"] },
+  { sticker: "ui-photos", title: "Lưu ảnh theo ngày", items: ["Chụp món ăn, món đồ kèm số tiền là thành khoản chi", "Ảnh hóa đơn lưu cùng khoản chi", "Lịch tháng: mỗi ngày một ô ảnh, bấm để xem lại"] },
+  { sticker: "ui-bell", title: "Nhắc như app thật", items: ["Nhắc ghi sổ buổi tối", "Báo ngân sách sắp hết, khoản nợ đến hạn", "Nhận thông báo trên Android và iPhone"] },
+  { sticker: "shield", title: "Riêng tư, an toàn", items: ["Đăng nhập bằng mật khẩu, Face ID hoặc vân tay", "Sổ và ảnh lưu trên máy chủ đám mây, đổi máy không mất", "Xuất sổ ra file CSV mở bằng Excel, hoặc sao lưu toàn bộ"] },
+  { sticker: "smartphone", title: "Dùng ở đâu cũng được", items: ["Mở bằng trình duyệt trên điện thoại hoặc máy tính", "Thêm vào màn hình chính là có biểu tượng như app", "Lần đầu có hướng dẫn từng bước, robot trợ lý chỉ chỗ"] },
+];
+
+/** Hợp với ai. */
+export const FOR_WHO: { sticker: string; who: string; text: string }[] = [
+  { sticker: "briefcase", who: "Người đi làm", text: "Muốn biết lương tháng này đi đâu, cuối tháng để dành được bao nhiêu." },
+  { sticker: "graduation-cap", who: "Sinh viên", text: "Tiền tiêu có hạn, cần hạn mức để không cạn tiền giữa tháng." },
+  { sticker: "house", who: "Người lo việc nhà", text: "Chợ búa, điện nước, học phí con: ghi nhanh, cuối tháng xem tốn vào đâu." },
+  { sticker: "cheers", who: "Hay đi ăn nhóm", text: "Chụp hóa đơn rồi chia tiền, app nhớ giúp ai còn nợ bạn." },
+];
+
+/** Các bước mua. */
+export const STEPS: { title: string; text: string }[] = [
+  { title: "Nhắn Zalo", text: "Kể nhu cầu của bạn, được tư vấn cách mua hợp lý." },
+  { title: "Chốt giá và tính năng", text: "Thống nhất giá và những chỗ bạn muốn chỉnh trong app." },
+  { title: "Chuyển khoản", text: "Nhận thông tin chuyển khoản, có xác nhận rõ ràng." },
+  { title: "Bắt đầu dùng", text: "Mua dài hạn: 2 tháng đầu chỉnh sửa, thêm tính năng miễn phí." },
+];
+
+/** Câu hỏi thường gặp. */
+export const FAQ: { q: string; a: string }[] = [
+  { q: "Có phải tải app trên CH Play hay App Store không?", a: "Không cần. Mở bằng trình duyệt trên điện thoại hoặc máy tính là dùng được. Thêm vào màn hình chính thì có biểu tượng và nhận thông báo như app." },
+  { q: "Không quen nói, không dùng AI có ghi được không?", a: "Được. App vẫn có nhập tay đầy đủ: số tiền, danh mục, ví, ngày, ghi chú. AI chỉ giúp ghi nhanh hơn." },
+  { q: "AI đọc sai thì sao?", a: "AI chỉ điền sẵn, bạn xem lại rồi mới bấm Lưu. Lưu rồi vẫn sửa, xóa hoặc hoàn tác được. AI lỗi hay ảnh không phải hóa đơn thì không trừ lượt." },
+  { q: "Đổi điện thoại có mất dữ liệu không?", a: "Không. Sổ và ảnh lưu trên máy chủ đám mây, máy mới chỉ cần đăng nhập lại. Bạn cũng xuất được sổ ra file để giữ riêng." },
+  { q: "Sau 18 tháng thì phí AI tính thế nào?", a: "Từ tháng 19 bạn trả lượt AI theo tháng, chỉ bằng nửa giá, chọn số lượt hợp nhu cầu. Giá từng mức nằm ở phần Mua dài hạn bên trên." },
+  { q: "Muốn thêm tính năng riêng thì sao?", a: "Mua dài hạn được chỉnh sửa, thêm tính năng miễn phí trong 2 tháng đầu, sau đó 100.000đ mỗi tính năng." },
+  { q: "Thanh toán thế nào?", a: "Chuyển khoản ngân hàng. Nhắn Zalo để nhận thông tin và được hỗ trợ." },
+];

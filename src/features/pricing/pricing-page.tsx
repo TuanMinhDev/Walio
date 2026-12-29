@@ -1,4 +1,4 @@
-import { Check, MessageCircle, Minus } from "lucide-react";
+import { Check, ChevronDown, MessageCircle, Minus } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Mascot } from "@/components/mascot";
@@ -9,7 +9,7 @@ import { formatMoney } from "@/lib/money";
 import { TIER_NAMES, TIERS } from "@/lib/plans";
 import { SUPPORT_ZALO_LINK, SUPPORT_ZALO_TEXT } from "@/lib/support";
 import type { PublicTier } from "@/lib/types";
-import { COMPARE, FEATURES, HIGHLIGHT_TIER, LONG_TERM, PLAN_NOTES, QUICK, REFERRAL } from "./pricing-data";
+import { BENEFITS, COMPARE, FAQ, FEATURES, FOR_WHO, HIGHLIGHT_TIER, HIGHLIGHTS, INSIDE, LONG_TERM, PLAN_NOTES, QUICK, REFERRAL, STEPS } from "./pricing-data";
 
 export type Pricing = { showTiers: boolean; tiers: PublicTier[] };
 
@@ -18,6 +18,9 @@ export type Pricing = { showTiers: boolean; tiers: PublicTier[] };
  * Admin tắt phần gói thì trang chỉ còn cách Mua dài hạn, bỏ luôn mục so hai cách.
  */
 export function PricingPage({ pricing, month }: { pricing: Pricing; month: string }) {
+  // Số thứ tự các mục chạy liền nhau, kể cả khi ẩn mục so hai cách.
+  const order = ["benefits", "compare", "inside", "who", "plans", ...(pricing.showTiers ? ["quick"] : []), "steps", "faq", "contact"];
+  const n = (key: string) => order.indexOf(key) + 1;
   return (
     <div className="pb-16">
       <header className="page-x flex items-center justify-between gap-3 pt-5">
@@ -29,12 +32,18 @@ export function PricingPage({ pricing, month }: { pricing: Pricing; month: strin
       </header>
       <main className="page-x mt-4 grid grid-cols-[minmax(0,1fr)] gap-5">
         <Hero />
-        <Compare />
-        <Plans pricing={pricing} />
-        {pricing.showTiers && <Quick tiers={pricing.tiers} />}
-        <Contact n={pricing.showTiers ? 4 : 3} />
+        <Highlights />
+        <Benefits n={n("benefits")} />
+        <Compare n={n("compare")} />
+        <Inside n={n("inside")} />
+        <ForWho n={n("who")} />
+        <Plans n={n("plans")} pricing={pricing} />
+        {pricing.showTiers && <Quick n={n("quick")} tiers={pricing.tiers} />}
+        <Steps n={n("steps")} />
+        <Faq n={n("faq")} />
+        <Contact n={n("contact")} />
         <footer className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-1 text-[14px] leading-relaxed text-mut">
-          <p><b className="text-ink">1 lượt AI</b> = 1 lần nói, 1 hóa đơn hoặc 1 câu hỏi Trợ lý. Lượt AI làm mới ngày 1 hằng tháng, lượt ảnh làm mới mỗi ngày.</p>
+          <p><b className="text-ink">1 lượt AI</b> = 1 lần nói, 1 hóa đơn hoặc 1 câu hỏi Trợ lý. Lượt AI làm mới ngày 1 hằng tháng{pricing.showTiers && ", lượt ảnh làm mới mỗi ngày"}.</p>
           <p>Bảng giá tháng {month}</p>
         </footer>
       </main>
@@ -69,6 +78,11 @@ function Hero() {
           <ZaloButton variant="light" />
           <a href="#hai-cach-mua" className="inline-flex min-h-12 items-center rounded-xl bg-white/14 px-5 font-semibold ring-1 ring-white/30 transition-colors hover:bg-white/22">Xem giá</a>
         </div>
+        <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[14.5px] font-medium text-hero-mut">
+          {["Dùng ngay trên trình duyệt", "Điện thoại và máy tính", "Có thông báo nhắc như app"].map((text) => (
+            <li key={text} className="flex items-center gap-1.5"><Check aria-hidden className="size-[18px] shrink-0" />{text}</li>
+          ))}
+        </ul>
       </div>
       <Mascot wave size={190} className="absolute right-10 bottom-8 hidden drop-shadow-[0_24px_30px_#0d1f5c66] lg:block" />
     </section>
@@ -93,10 +107,115 @@ function SectionTitle({ n, children, lead, className }: { n: number; children: R
   );
 }
 
-function Compare() {
+/** Dải số nổi bật dưới phần đầu trang. */
+function Highlights() {
+  return (
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {HIGHLIGHTS.map((h) => (
+        <li key={h.value} className="card grid content-start gap-0.5 text-center">
+          <b className="text-[26px] leading-tight text-strong tabular md:text-[30px]">{h.value}</b>
+          <span className="text-[14px] leading-snug text-mut md:text-[15px]">{h.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Benefits({ n }: { n: number }) {
   return (
     <section className="card">
-      <SectionTitle n={1} lead="Cùng là sổ thu chi, nhưng phần việc mất thời gian nhất thì AI làm thay.">App thường và app có AI khác nhau ở đâu</SectionTitle>
+      <SectionTitle n={n} lead="Không chỉ là chỗ ghi số: app giúp bạn tiêu có kế hoạch và để dành được tiền.">Vì sao nên dùng</SectionTitle>
+      <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {BENEFITS.map((b) => (
+          <li key={b.title} className="flex items-start gap-3.5 rounded-[22px] bg-soft p-4 sm:p-5">
+            <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white"><Sticker name={b.sticker} size={36} /></span>
+            <span className="min-w-0">
+              <b className="block text-[17px]">{b.title}</b>
+              <span className="mt-1 block text-[15px] leading-relaxed text-mut">{b.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Inside({ n }: { n: number }) {
+  return (
+    <section className="card">
+      <SectionTitle n={n} lead="Ghi chép, theo dõi và nhắc nhở đều nằm trong một app, không phải dùng thêm app khác.">Trong app có gì</SectionTitle>
+      <div className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {INSIDE.map((g) => (
+          <article key={g.title} className="rounded-[22px] p-4 ring-1 ring-line sm:p-5">
+            <h3 className="flex items-center gap-2.5 text-[17px] font-semibold"><Sticker name={g.sticker} size={30} />{g.title}</h3>
+            <ul className="mt-3 grid gap-2">{g.items.map((item) => <Perk key={item}>{item}</Perk>)}</ul>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ForWho({ n }: { n: number }) {
+  return (
+    <section className="card">
+      <SectionTitle n={n}>Hợp với ai</SectionTitle>
+      <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {FOR_WHO.map((p) => (
+          <li key={p.who} className="grid content-start justify-items-start gap-2 rounded-[22px] bg-gradient-to-b from-tint/70 to-white p-4 ring-1 ring-line/60 sm:p-5">
+            <Sticker name={p.sticker} size={44} />
+            <b className="text-[17px]">{p.who}</b>
+            <p className="text-[15px] leading-relaxed text-mut">{p.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Steps({ n }: { n: number }) {
+  return (
+    <section className="card">
+      <SectionTitle n={n} lead="Có người hỗ trợ từ lúc hỏi tới lúc dùng.">Mua thế nào</SectionTitle>
+      <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {STEPS.map((step, i) => (
+          <li key={step.title} className="flex items-start gap-3 rounded-[22px] bg-soft p-4 sm:p-5">
+            <span aria-hidden className="accent-bg grid size-10 shrink-0 place-items-center rounded-full text-[17px] font-semibold text-white">{i + 1}</span>
+            <span className="min-w-0">
+              <b className="block text-[16.5px]">{step.title}</b>
+              <span className="mt-1 block text-[15px] leading-relaxed text-mut">{step.text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Câu hỏi thường gặp: bấm để mở, câu đầu mở sẵn. Không cần JavaScript. */
+function Faq({ n }: { n: number }) {
+  return (
+    <section className="card">
+      <SectionTitle n={n}>Câu hỏi thường gặp</SectionTitle>
+      <div className="mt-3 divide-y divide-line">
+        {FAQ.map((item, i) => (
+          <details key={item.q} open={i === 0} className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 text-[16px] font-semibold [&::-webkit-details-marker]:hidden">
+              {item.q}
+              <ChevronDown aria-hidden className="size-5 shrink-0 text-mut transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="pb-4 text-[15.5px] leading-relaxed text-mut">{item.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Compare({ n }: { n: number }) {
+  return (
+    <section className="card">
+      <SectionTitle n={n} lead="Cùng là sổ thu chi, nhưng phần việc mất thời gian nhất thì AI làm thay.">App thường và app có AI khác nhau ở đâu</SectionTitle>
       <div className="mt-5 overflow-hidden rounded-[22px] ring-1 ring-line">
         <div className="hidden grid-cols-[230px_1fr_1.2fr] text-[15px] font-semibold md:grid">
           <span />
@@ -150,22 +269,17 @@ function Bar({ tone, className, children }: { tone: "good" | "goodSoft" | "main"
   return <span className={cn("grid min-h-11 place-items-center rounded-xl px-2 py-1 text-center text-[13px] leading-tight font-semibold sm:text-[14px]", tones[tone], className)}>{children}</span>;
 }
 
-/** Giá năm so với trả 12 tháng: rẻ hơn thì ghi số tiền tiết kiệm. */
-function yearNote(t: PublicTier) {
-  if (t.year === null || t.month === null) return null;
-  const twelve = t.month * 12;
-  if (t.year < twelve) return `tiết kiệm ${formatMoney(twelve - t.year)}`;
-  return t.year === twelve ? "đủ 12 tháng" : null;
-}
+/** Giá năm đúng bằng 12 tháng thì ghi "đủ 12 tháng"; khác thì chỉ ghi giá, không so. */
+const yearNote = (t: PublicTier) => (t.month !== null && t.year === t.month * 12 ? "đủ 12 tháng" : null);
 
-function Plans({ pricing }: { pricing: Pricing }) {
+function Plans({ n, pricing }: { n: number; pricing: Pricing }) {
   const { showTiers, tiers } = pricing;
   // Mua dài hạn: từ tháng 19 lượt AI bằng nửa giá gói tháng. Đang ẩn giá gói thì không ghi giá gốc.
   const half = tiers.flatMap((t) => (t.month === null ? [] : [{ credits: `${t.credits} lượt`, was: formatMoney(t.month), now: formatMoney(Math.round(t.month / 2)) }]));
   const features = FEATURES.map((group) => ({ ...group, rows: group.rows.map(([name, has]) => [name, tiers.map((t) => has[TIERS.indexOf(t.tier)])] as const) }));
   return (
     <section id="hai-cach-mua" className="card scroll-mt-4">
-      <SectionTitle n={2}>{showTiers ? "Hai cách mua" : "Cách mua"}</SectionTitle>
+      <SectionTitle n={n}>{showTiers ? "Hai cách mua" : "Cách mua"}</SectionTitle>
 
       <article className="mt-5 grid gap-6 rounded-[24px] bg-gradient-to-b from-tint/60 to-white p-4 ring-2 ring-primary sm:p-5 md:p-6 lg:grid-cols-2 lg:gap-8">
         <div className="grid content-start gap-4">
@@ -287,12 +401,12 @@ function Plans({ pricing }: { pricing: Pricing }) {
   );
 }
 
-function Quick({ tiers }: { tiers: PublicTier[] }) {
+function Quick({ n, tiers }: { n: number; tiers: PublicTier[] }) {
   const months = tiers.flatMap((t) => (t.month === null ? [] : [t.month]));
   const from = months.length ? `, từ ${formatMoney(Math.min(...months))}` : "";
   return (
     <section className="card">
-      <SectionTitle n={3}>So nhanh hai cách</SectionTitle>
+      <SectionTitle n={n}>So nhanh hai cách</SectionTitle>
       <div className="mt-5 overflow-hidden rounded-[22px] ring-1 ring-line">
         <div className="hidden grid-cols-[240px_1fr_1fr] text-[15px] font-semibold md:grid">
           <span />
@@ -318,7 +432,7 @@ function Contact({ n }: { n: number }) {
         <span aria-hidden className="grid size-24 shrink-0 place-items-center rounded-full bg-tint"><Mascot wave size={68} /></span>
         <div className="min-w-0 flex-1">
           <SectionTitle n={n} className="justify-center md:justify-start">Liên hệ mua</SectionTitle>
-          <p className="mt-2 text-[16px] leading-relaxed text-mut">Nhắn Zalo để được tư vấn, chọn cách mua hợp với bạn và mở gói ngay.</p>
+          <p className="mt-2 text-[16px] leading-relaxed text-mut">Nhắn Zalo để được tư vấn, chọn cách mua hợp với bạn và bắt đầu dùng ngay.</p>
           <p className="mt-1 text-[16px]">Zalo: <b className="text-[19px] text-strong tabular">{SUPPORT_ZALO_TEXT}</b></p>
         </div>
         <ZaloButton className="w-full md:w-auto" />
