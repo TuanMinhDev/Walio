@@ -24,7 +24,7 @@ import { DraftCard } from "./draft-card";
 import { draftProblem, outflowOf, withKeys, type EditDraft } from "./drafts";
 import { SpeakGuide, TipCard, WalletNudge } from "./speak-tips";
 import { PersonAvatar } from "./split-bill";
-import { useListen, type Heard } from "./use-listen";
+import { useListen, type Heard, type ListenMode } from "./use-listen";
 import { useSmartStatus } from "./use-smart-status";
 import { OutOfCredit } from "../ai-plans/out-of-credit";
 import { isOutOfCredit, isPlanBlocked } from "../ai-plans/use-ai-plan";
@@ -56,7 +56,9 @@ function Bars() {
   );
 }
 
-type ListeningProps = { text: string; mode: "speech" | "record"; wallets: WalletDto[]; onStop: () => void; onType: () => void; onGuide: () => void; tips?: boolean };
+const LISTEN_HINT: Record<ListenMode, string> = { speech: "Mời bạn nói…", opening: "Đang mở micro, chờ chút nhé…", record: "Mời bạn nói, nói xong bấm Xong" };
+
+type ListeningProps = { text: string; mode: ListenMode; wallets: WalletDto[]; onStop: () => void; onType: () => void; onGuide: () => void; tips?: boolean };
 
 function Listening({ text, mode, wallets, onStop, onType, onGuide, tips = true }: ListeningProps) {
   return (
@@ -70,7 +72,7 @@ function Listening({ text, mode, wallets, onStop, onType, onGuide, tips = true }
       </button>
       <Bars />
       <p className="min-h-[3.2em] max-w-[26em] text-[19px] leading-snug font-medium text-balance" aria-live="polite">
-        {text ? `“${text}”` : mode === "record" ? "Đang ghi âm, nói xong bấm Xong" : "Mời bạn nói…"}
+        {text ? `“${text}”` : LISTEN_HINT[mode]}
       </p>
       {!text && tips && <TipCard wallets={wallets} onMore={onGuide} />}
       <div className="flex flex-wrap justify-center gap-2.5">
@@ -404,7 +406,7 @@ export function VoiceSheet({ onClose }: { onClose: () => void }) {
 
 function form(audio: Blob, history: VoiceTurn[]) {
   const data = new FormData();
-  data.set("audio", audio, `ghi-am.${audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm"}`);
+  data.set("audio", audio, `ghi-am.${audio.type.includes("wav") ? "wav" : audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm"}`);
   if (history.length) data.set("history", JSON.stringify(history));
   return data;
 }
